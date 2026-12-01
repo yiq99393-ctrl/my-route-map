@@ -1,0 +1,2188 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#121212" />
+  <title>Route Memo</title>
+  <link rel="manifest" href="manifest.json" />
+  <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #121212;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      color: #0f172a;
+    }
+
+    /* =======================================================
+       ログイン画面（2枚目画像 EFI Pocket 風ダークUI）
+       ======================================================= */
+    #loginOverlay {
+      position: fixed; inset: 0; z-index: 9999;
+      background: #121212;
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: calc(env(safe-area-inset-top, 16px) + 18px) 24px calc(env(safe-area-inset-bottom, 16px) + 22px);
+      color: #ffffff;
+    }
+    .login-brand-header {
+      text-align: left;
+    }
+    .login-brand-logo {
+      font-size: 24px; font-weight: 900; letter-spacing: -0.02em; line-height: 1.1;
+    }
+    .login-brand-logo .brand-red { color: #dc2626; }
+    .login-brand-logo .brand-white { color: #ffffff; }
+    .login-brand-sub {
+      font-size: 11px; color: #9ca3af; font-weight: 600; margin-top: 4px;
+    }
+
+    .login-center-box {
+      width: 100%; max-width: 360px; margin: 0 auto;
+      text-align: center;
+    }
+    .login-prompt-title {
+      font-size: 16px; font-weight: 800; color: #f3f4f6; margin: 0 0 6px;
+    }
+    .login-prompt-sub {
+      font-size: 12px; color: #9ca3af; margin: 0 0 20px;
+    }
+    .login-input {
+      width: 100%; padding: 15px 16px; font-size: 20px; font-weight: 700;
+      text-align: center; letter-spacing: 0.2em;
+      background: #1e1e1e; color: #ffffff;
+      border: 1px solid #333333; border-radius: 10px; outline: none;
+      margin-bottom: 14px;
+    }
+    .login-input::placeholder {
+      color: #6b7280; letter-spacing: 0.05em; font-size: 15px; font-weight: 500;
+    }
+    .login-input:focus { border-color: #dc2626; }
+    .login-btn {
+      width: 100%; padding: 15px; font-size: 15px; font-weight: 800;
+      background: #dc2626; color: #ffffff; border: none; border-radius: 10px;
+      cursor: pointer;
+    }
+    .login-btn:active { background: #b91c1c; }
+    .login-err { color: #f87171; font-size: 12px; min-height: 18px; margin-top: 10px; }
+
+    .login-version-footer {
+      text-align: center; font-size: 13px; color: #6b7280; font-weight: 600;
+    }
+
+    /* 地図コンテナ */
+    #map { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+    /* 左上：時刻・担当バッジ */
+    #topLeftBadge {
+      position: fixed; top: calc(env(safe-area-inset-top, 10px) + 8px);
+      left: 12px; z-index: 120;
+      background: rgba(255, 255, 255, 0.95);
+      border: 1px solid #cbd5e1; border-radius: 10px;
+      padding: 5px 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+      display: flex; align-items: center; gap: 8px;
+      font-size: 12px; font-weight: 800; color: #1e293b;
+    }
+    body.nav-active #topLeftBadge { display: none; }
+
+    /* 右側縦並びコントロール */
+    #rightMapStack {
+      position: fixed; right: 12px;
+      top: calc(env(safe-area-inset-top, 10px) + 8px);
+      z-index: 150; display: flex; flex-direction: column; align-items: center; gap: 10px;
+      transition: top 0.2s;
+    }
+    body.nav-active #rightMapStack {
+      top: calc(env(safe-area-inset-top, 10px) + 138px);
+    }
+    .map-white-circle {
+      width: 44px; height: 44px; border-radius: 50%;
+      background: #ffffff; color: #1e293b;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.2);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; font-weight: 800; cursor: pointer;
+    }
+    .map-white-circle.active { background: #0d9488; color: #fff; border-color: #0d9488; }
+    .zoom-pill {
+      background: #ffffff; border: 1px solid #e2e8f0;
+      border-radius: 22px; box-shadow: 0 3px 10px rgba(0,0,0,0.2);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .zoom-btn {
+      width: 44px; height: 42px; background: #ffffff; color: #334155;
+      border: none; font-size: 22px; font-weight: 500; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .zoom-btn:first-child { border-bottom: 1px solid #f1f5f9; }
+    .zoom-btn:active { background: #f1f5f9; }
+
+    /* 左下：速度計＆制限速度標識（検索UI格納に合わせて自動スライド） */
+    #speedWidget {
+      position: fixed; left: 12px; bottom: 266px;
+      z-index: 140; display: flex; align-items: center; gap: 8px;
+      background: rgba(255, 255, 255, 0.95); border: 2px solid #cbd5e1;
+      border-radius: 14px; padding: 6px 10px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+      transition: bottom 0.28s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s;
+    }
+    body.dock-collapsed #speedWidget {
+      bottom: calc(env(safe-area-inset-bottom, 12px) + 86px);
+    }
+    body.nav-active #speedWidget {
+      bottom: calc(env(safe-area-inset-bottom, 12px) + 84px);
+    }
+    #speedWidget.overspeed {
+      background: #dc2626; border-color: #fecaca; color: #ffffff;
+      animation: pulseWarn 0.8s infinite alternate;
+    }
+    @keyframes pulseWarn {
+      from { transform: scale(1); }
+      to { transform: scale(1.04); }
+    }
+    .speed-current { text-align: center; min-width: 40px; }
+    .speed-val { font-size: 21px; font-weight: 900; line-height: 1; }
+    .speed-unit { font-size: 9px; font-weight: 700; opacity: 0.75; }
+    .speed-limit-sign {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: #ffffff; border: 3.5px solid #dc2626;
+      color: #0f172a; font-size: 14px; font-weight: 900;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+    }
+
+    /* =======================================================
+       下部メインドックシート（下に引き下げ・折り畳み対応）
+       ======================================================= */
+    #mainBottomDock {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 220;
+      background: #ffffff; color: #0f172a;
+      border-radius: 22px 22px 0 0;
+      padding: 8px 16px calc(env(safe-area-inset-bottom, 12px) + 12px);
+      box-shadow: 0 -6px 24px rgba(0,0,0,0.18);
+      transform: translateY(0);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #mainBottomDock.collapsed {
+      transform: translateY(calc(100% - 76px));
+    }
+    body.nav-active #mainBottomDock { display: none; }
+
+    .dock-drag-area {
+      padding: 4px 0 10px; cursor: pointer; touch-action: none;
+    }
+    .dock-handle {
+      width: 42px; height: 5px; background: #cbd5e1;
+      border-radius: 4px; margin: 0 auto;
+    }
+    .dock-search-row {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
+    }
+    .dock-search-wrap {
+      flex: 1; display: flex; align-items: center; gap: 8px;
+      background: #f8fafc; border: 1.5px solid #cbd5e1;
+      border-radius: 24px; padding: 0 14px; height: 42px;
+    }
+    .dock-search-input {
+      flex: 1; border: none; background: transparent;
+      font-size: 14px; font-weight: 600; color: #0f172a; outline: none;
+      min-width: 0;
+    }
+    .dock-circle-btn {
+      width: 40px; height: 40px; border-radius: 50%;
+      background: #f1f5f9; border: 1px solid #cbd5e1;
+      color: #0d9488; font-size: 17px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; flex-shrink: 0;
+    }
+
+    /* 3つのアイコンアクション */
+    .dock-action-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+      padding-bottom: 12px; border-bottom: 1px solid #f1f5f9;
+      margin-bottom: 10px;
+    }
+    .dock-action-item {
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      background: none; border: none; cursor: pointer; padding: 4px;
+    }
+    .dock-action-icon { font-size: 20px; color: #0284c7; font-weight: 900; }
+    .dock-action-label { font-size: 11px; font-weight: 700; color: #475569; }
+
+    /* 配達地点ヘッダー＋直近ピンカード */
+    .dock-section-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px;
+    }
+    .dock-section-title { font-size: 13px; font-weight: 800; color: #334155; }
+    .teal-list-btn {
+      background: #0d9488; color: #ffffff; border: none;
+      border-radius: 16px; padding: 5px 12px;
+      font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .featured-pin-card {
+      background: #ffffff; border: 1px solid #e2e8f0;
+      border-radius: 14px; padding: 10px 14px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .pin-num-circle {
+      width: 30px; height: 30px; border-radius: 50%;
+      background: #fff7ed; border: 2px solid #f97316;
+      color: #ea580c; font-size: 13px; font-weight: 900;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .featured-pin-info { flex: 1; min-width: 0; cursor: pointer; }
+    .featured-pin-name {
+      font-size: 15px; font-weight: 900; color: #0f172a;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .featured-pin-addr {
+      font-size: 12px; color: #64748b; font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .mini-nav-trigger {
+      display: flex; flex-direction: column; align-items: center;
+      background: none; border: none; color: #0284c7;
+      font-size: 11px; font-weight: 900; cursor: pointer; padding: 4px 8px;
+    }
+    .mini-nav-trigger span { font-size: 16px; line-height: 1.1; }
+
+    /* =======================================================
+       ルート検索結果プレビューバー（デモ走行 / ナビ開始）
+       ======================================================= */
+    #routePreviewBar {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 260;
+      background: #ffffff; color: #0f172a;
+      border-radius: 20px 20px 0 0;
+      padding: 14px 16px calc(env(safe-area-inset-bottom, 12px) + 14px);
+      box-shadow: 0 -6px 24px rgba(0,0,0,0.22);
+      display: none; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .preview-eta-time { font-size: 22px; font-weight: 900; color: #0f172a; line-height: 1.1; }
+    .preview-eta-sub { font-size: 12px; color: #64748b; font-weight: 700; }
+    .preview-btn-group { display: flex; align-items: center; gap: 8px; }
+    .outline-teal-btn {
+      padding: 10px 14px; border-radius: 22px;
+      background: #ffffff; color: #0d9488;
+      border: 1.5px solid #0d9488; font-size: 13px; font-weight: 800;
+      cursor: pointer;
+    }
+    .solid-teal-btn {
+      padding: 10px 18px; border-radius: 22px;
+      background: #0d9488; color: #ffffff;
+      border: none; font-size: 14px; font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* =======================================================
+       ナビ案内中トップHUD（Googleマップ風グリーンバナー＋レーン誘導）
+       ======================================================= */
+    #navHudTop {
+      position: fixed; top: calc(env(safe-area-inset-top, 8px) + 6px);
+      left: 10px; right: 10px; z-index: 200;
+      display: none; flex-direction: column;
+    }
+    .nav-main-card {
+      background: #0b6e4f; color: #ffffff;
+      border-radius: 16px; padding: 14px 16px;
+      display: flex; align-items: center; gap: 14px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+    .nav-arrow-box {
+      display: flex; flex-direction: column; align-items: center; min-width: 68px;
+    }
+    .nav-arrow-icon { font-size: 36px; line-height: 1; font-weight: 900; }
+    .nav-dist-text { font-size: 20px; font-weight: 800; margin-top: 4px; }
+    .nav-instruction-box { flex: 1; min-width: 0; }
+    .nav-action-label { font-size: 13px; color: #a7f3d0; font-weight: 700; }
+    .nav-street-name {
+      font-size: 20px; font-weight: 800; line-height: 1.25;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .nav-sub-row { display: flex; gap: 8px; margin-left: 14px; }
+    .nav-then-pill {
+      margin-top: 6px; background: #064e3b; color: #ecfdf5;
+      padding: 5px 12px; border-radius: 0 0 12px 12px;
+      font-size: 13px; font-weight: 700;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+      display: none;
+    }
+    .nav-lane-bar {
+      margin-top: 6px; background: rgba(15, 23, 42, 0.94);
+      border: 1px solid #334155; border-radius: 10px;
+      padding: 6px 12px; display: none; align-items: center; gap: 10px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    }
+    .lane-arrow {
+      font-size: 18px; font-weight: 900; color: #475569;
+      padding: 2px 6px; border-radius: 6px;
+    }
+    .lane-arrow.active {
+      color: #38bdf8; background: rgba(56, 189, 248, 0.18);
+      border: 1px solid #38bdf8;
+    }
+
+    /* ナビ中ボトムバー */
+    #navHudBottom {
+      position: fixed; left: 10px; right: 10px;
+      bottom: calc(env(safe-area-inset-bottom, 10px) + 8px);
+      z-index: 200; background: #ffffff; color: #0f172a;
+      border: 1px solid #cbd5e1; border-radius: 16px;
+      padding: 12px 16px; display: none;
+      align-items: center; justify-content: space-between;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+    }
+    .eta-time { font-size: 22px; font-weight: 900; color: #0d9488; line-height: 1.1; }
+    .eta-sub { font-size: 13px; color: #475569; font-weight: 700; margin-top: 2px; }
+    .end-nav-btn {
+      background: #dc2626; color: #fff; border: none;
+      padding: 10px 20px; border-radius: 20px;
+      font-size: 14px; font-weight: 800; cursor: pointer;
+    }
+
+    /* =======================================================
+       お絵描きモード（ペンの太さ調節＋塗りつぶし図形のサイズ調節）
+       ======================================================= */
+    #drawTopBar {
+      position: fixed; top: calc(env(safe-area-inset-top, 12px) + 8px);
+      left: 12px; right: 12px; z-index: 350;
+      display: none; justify-content: space-between; align-items: center;
+      pointer-events: none;
+    }
+    .draw-pill-btn {
+      pointer-events: auto;
+      padding: 10px 18px; border-radius: 22px; font-size: 14px; font-weight: 800;
+      border: none; box-shadow: 0 4px 12px rgba(0,0,0,0.3); cursor: pointer;
+    }
+    .draw-cancel-btn { background: #334155; color: #f8fafc; }
+    .draw-save-btn { background: #0d9488; color: #ffffff; }
+
+    #drawPaletteSheet {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 350;
+      background: #ffffff; color: #0f172a;
+      border-radius: 20px 20px 0 0;
+      padding: 10px 16px calc(env(safe-area-inset-bottom, 12px) + 12px);
+      box-shadow: 0 -8px 28px rgba(0,0,0,0.28);
+      display: none;
+    }
+    .draw-tabs {
+      display: flex; justify-content: space-around;
+      border-bottom: 1px solid #e2e8f0; margin-bottom: 10px;
+    }
+    .draw-tab {
+      flex: 1; text-align: center; padding: 8px 4px;
+      font-size: 13px; font-weight: 800; color: #64748b;
+      border-bottom: 3px solid transparent; cursor: pointer;
+    }
+    .draw-tab.active { color: #0d9488; border-bottom-color: #0d9488; }
+    .draw-colors {
+      display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 10px;
+    }
+    .color-dot {
+      width: 28px; height: 28px; border-radius: 50%; border: 3px solid transparent; cursor: pointer;
+    }
+    .color-dot.selected { border-color: #0f172a; transform: scale(1.15); }
+    .slider-control-box {
+      background: #f8fafc; border: 1px solid #e2e8f0;
+      border-radius: 12px; padding: 8px 12px; margin-bottom: 6px;
+    }
+    .slider-row {
+      display: flex; align-items: center; gap: 10px; margin: 4px 0;
+      font-size: 12px; font-weight: 800; color: #334155;
+    }
+    .slider-row input[type="range"] { flex: 1; accent-color: #0d9488; }
+    .stamp-grid {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+    }
+    .stamp-item {
+      background: #f1f5f9; border: 2px solid transparent; border-radius: 10px;
+      padding: 8px 4px; text-align: center; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .stamp-item.selected { border-color: #0d9488; background: #ccfbf1; }
+    .stamp-emoji { font-size: 20px; display: block; margin-bottom: 2px; }
+    .draw-floating-actions {
+      position: fixed; left: 12px; bottom: 215px; z-index: 350;
+      display: none; flex-direction: column; gap: 8px;
+    }
+    .draw-mini-btn {
+      width: 42px; height: 42px; border-radius: 10px;
+      background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1;
+      font-size: 18px; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2); cursor: pointer;
+    }
+
+    /* =======================================================
+       配達カード＆登録シート
+       ======================================================= */
+    .modal-sheet {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 550;
+      background: #ffffff; color: #0f172a;
+      border-radius: 22px 22px 0 0;
+      padding: 14px 18px calc(env(safe-area-inset-bottom, 16px) + 16px);
+      box-shadow: 0 -10px 30px rgba(0,0,0,0.35);
+      display: none; max-height: 82vh; overflow-y: auto;
+    }
+    .sheet-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .sheet-title { font-size: 18px; font-weight: 900; margin: 0; }
+    .close-btn { background: #f1f5f9; color: #334155; border: none; border-radius: 50%; width: 32px; height: 32px; font-size: 16px; font-weight: 800; cursor: pointer; }
+    .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .form-input, .form-textarea {
+      width: 100%; background: #f8fafc; color: #0f172a; border: 1.5px solid #cbd5e1;
+      border-radius: 10px; padding: 10px 12px; font-size: 14px; font-weight: 600; margin-bottom: 8px;
+    }
+    .btn-row { display: flex; gap: 8px; margin-top: 8px; }
+    .btn-primary { flex: 1; padding: 12px; background: #0d9488; color: #fff; border: none; border-radius: 12px; font-size: 15px; font-weight: 800; cursor: pointer; }
+    .btn-nav { flex: 1; padding: 12px; background: #0284c7; color: #fff; border: none; border-radius: 12px; font-size: 15px; font-weight: 800; cursor: pointer; }
+    .btn-danger { padding: 12px 14px; background: #fee2e2; color: #dc2626; border: none; border-radius: 12px; font-size: 14px; font-weight: 800; cursor: pointer; }
+
+    .pizza-room-card {
+      background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #0d9488;
+      border-radius: 12px; padding: 12px; margin-bottom: 8px; cursor: pointer;
+    }
+
+    /* 地図上の番号ピン */
+    .num-badge-pin {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: #ffffff; border: 2.5px solid #f97316;
+      color: #0f172a; font-size: 13px; font-weight: 900;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.3);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+    }
+    .map-sticky-note {
+      background: #fef08a; color: #0f172a;
+      border: 1.5px solid #ca8a04; border-radius: 4px;
+      padding: 2px 6px; font-size: 11px; font-weight: 900;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+      white-space: nowrap;
+    }
+    .map-stamp-badge {
+      background: #ffffff; border: 2px solid #0d9488;
+      border-radius: 8px; padding: 2px 6px;
+      font-size: 13px; font-weight: 900; color: #0f172a;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+    }
+
+    /* 自車マーカー */
+    .car-marker {
+      width: 34px; height: 34px;
+      display: flex; align-items: center; justify-content: center;
+      color: #dc2626; font-size: 28px;
+      text-shadow: 0 0 6px #ffffff, 0 2px 6px rgba(0,0,0,0.45);
+    }
+
+    @media (orientation: landscape) {
+      #mainBottomDock, #routePreviewBar { max-width: 420px; left: 12px; right: auto; }
+      #navHudTop { max-width: 440px; }
+      #navHudBottom { left: auto; right: 12px; width: 340px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 2枚目画像準拠：ダークログイン画面 -->
+  <div id="loginOverlay">
+    <div class="login-brand-header">
+      <div class="login-brand-logo">
+        <span class="brand-red">Route</span> <span class="brand-white">Memo</span>
+      </div>
+      <div class="login-brand-sub">デリバリー支援・地図メモシステム</div>
+    </div>
+
+    <div class="login-center-box">
+      <div class="login-prompt-title">スタッフコードを入力してください</div>
+      <div class="login-prompt-sub">ログインすると地図と配達メモを利用できます</div>
+      <form id="loginForm" autocomplete="off">
+        <input type="password" id="staffCodeInput" class="login-input" inputmode="numeric" pattern="[0-9]*" placeholder="スタッフコード" autocomplete="new-password" />
+        <button type="submit" class="login-btn">ログイン</button>
+      </form>
+      <div id="loginError" class="login-err"></div>
+    </div>
+
+    <div class="login-version-footer">Ver 2.4.0</div>
+  </div>
+
+  <!-- 地図 -->
+  <div id="map"></div>
+
+  <!-- 左上ステータスバッジ -->
+  <div id="topLeftBadge">
+    <span style="color:#0d9488;">●</span>
+    <span id="clockBadgeText">--:--</span>
+    <span style="color:#cbd5e1;">|</span>
+    <span id="staffBadgeText">担当</span>
+  </div>
+
+  <!-- 右側コントロール縦並び -->
+  <div id="rightMapStack">
+    <button class="map-white-circle" id="drawModeBtn" title="地図メモ・建物図形">✏️</button>
+    <button class="map-white-circle active" id="voiceToggleBtn" title="音声案内">🔊</button>
+    <div class="zoom-pill">
+      <button class="zoom-btn" id="zoomInBtn" title="拡大">＋</button>
+      <button class="zoom-btn" id="zoomOutBtn" title="縮小">－</button>
+    </div>
+    <button class="map-white-circle" id="locateBtn" title="現在地" style="color:#0284c7;">➤</button>
+    <button class="map-white-circle" id="rerouteBtn" title="再検索" style="display:none; color:#0d9488;">🔄</button>
+  </div>
+
+  <!-- 速度計＆制限速度 -->
+  <div id="speedWidget">
+    <div class="speed-current">
+      <div class="speed-val" id="speedValue">0</div>
+      <div class="speed-unit">km/h</div>
+    </div>
+    <div class="speed-limit-sign" id="speedLimitSign" title="タップで制限速度切替">50</div>
+  </div>
+
+  <!-- 下部メインドックシート（スワイプ＆ボタンで下に格納可能） -->
+  <div id="mainBottomDock">
+    <div class="dock-drag-area" id="dockDragArea">
+      <div class="dock-handle"></div>
+    </div>
+    <div class="dock-search-row">
+      <div class="dock-search-wrap">
+        <span style="color:#64748b;">🔍</span>
+        <input type="text" id="searchInput" class="dock-search-input" placeholder="住所・建物名・メモで検索" autocomplete="off" />
+      </div>
+      <button class="dock-circle-btn" id="toggleDockBtn" title="検索パネルを下に下げる">⌄</button>
+      <button class="dock-circle-btn" id="menuBtn" title="メニュー・ログアウト">☰</button>
+    </div>
+
+    <div class="dock-action-grid">
+      <button class="dock-action-item" id="addressJumpBtn">
+        <span class="dock-action-icon">〒</span>
+        <span class="dock-action-label">住所検索</span>
+      </button>
+      <button class="dock-action-item" id="qrBtn">
+        <span class="dock-action-icon">📷</span>
+        <span class="dock-action-label">QR読み取り</span>
+      </button>
+      <button class="dock-action-item" id="mySpotsBtn">
+        <span class="dock-action-icon">★</span>
+        <span class="dock-action-label">My配達地点 (<span id="pinCount">0</span>)</span>
+      </button>
+    </div>
+
+    <div class="dock-section-header">
+      <div class="dock-section-title">配達地点</div>
+      <button class="teal-list-btn" id="openListBtn">📋 配達リスト</button>
+    </div>
+
+    <div class="featured-pin-card" id="featuredPinCard">
+      <div class="pin-num-circle" id="featuredPinNum">-</div>
+      <div class="featured-pin-info" id="featuredPinInfo">
+        <div class="featured-pin-name" id="featuredPinName">地図をタップして登録</div>
+        <div class="featured-pin-addr" id="featuredPinAddr">登録済みの配達先がここに表示されます</div>
+      </div>
+      <button class="mini-nav-trigger" id="featuredPinNavBtn">
+        <span>▲</span>ナビ
+      </button>
+    </div>
+  </div>
+
+  <!-- ルート検索結果プレビューバー（デモ走行 / ナビ開始） -->
+  <div id="routePreviewBar">
+    <div>
+      <div class="preview-eta-time" id="previewArrivalText">--:-- <span style="font-size:13px; font-weight:700;">到着予定</span></div>
+      <div class="preview-eta-sub" id="previewDistDurText">所要 --分 ・ -- km</div>
+    </div>
+    <div class="preview-btn-group">
+      <button class="outline-teal-btn" id="cancelPreviewBtn">戻る</button>
+      <button class="outline-teal-btn" id="previewSimBtn" style="display:none;">デモ走行</button>
+      <button class="solid-teal-btn" id="confirmStartNavBtn">ナビ開始</button>
+    </div>
+  </div>
+
+  <!-- ナビ中トップHUD -->
+  <div id="navHudTop">
+    <div class="nav-main-card">
+      <div class="nav-arrow-box">
+        <div class="nav-arrow-icon" id="navArrowIcon">⬆</div>
+        <div class="nav-dist-text" id="navStepDist">--m</div>
+      </div>
+      <div class="nav-instruction-box">
+        <div class="nav-action-label" id="navActionLabel">直進</div>
+        <div class="nav-street-name" id="navStreetName">ルート案内中</div>
+      </div>
+    </div>
+    <div class="nav-sub-row">
+      <div class="nav-then-pill" id="navThenPill">その先 ↱ 右方向</div>
+      <div class="nav-lane-bar" id="navLaneBar"></div>
+    </div>
+  </div>
+
+  <!-- ナビ中ボトムバー -->
+  <div id="navHudBottom">
+    <div>
+      <div class="eta-time" id="etaDuration">-- 分</div>
+      <div class="eta-sub" id="etaDistance">-- km ・ --:-- 到着予定</div>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <button class="outline-teal-btn" id="activeSimBtn" style="display:none;">デモ停止</button>
+      <button class="end-nav-btn" id="endNavBtn">ナビ終了</button>
+    </div>
+  </div>
+
+  <!-- お絵描きモード上部バー -->
+  <div id="drawTopBar">
+    <button class="draw-pill-btn draw-cancel-btn" id="exitDrawBtn">キャンセル</button>
+    <button class="draw-pill-btn draw-save-btn" id="saveDrawBtn">保存</button>
+  </div>
+
+  <!-- お絵描きモード取消・ゴミ箱 -->
+  <div class="draw-floating-actions" id="drawFloatingActions">
+    <button class="draw-mini-btn" id="undoDrawBtn" title="1つ戻す">↩</button>
+    <button class="draw-mini-btn" id="clearDrawBtn" title="全消去">🗑</button>
+  </div>
+
+  <!-- お絵描きモード下部ツールパレット（バイク便項目削除済） -->
+  <div id="drawPaletteSheet">
+    <div class="draw-tabs">
+      <div class="draw-tab active" data-tool="stamp">スタンプ</div>
+      <div class="draw-tab" data-tool="sticky">付箋</div>
+      <div class="draw-tab" data-tool="building">建物ぬり図形</div>
+      <div class="draw-tab" data-tool="marker">マーカーペン</div>
+    </div>
+
+    <div class="draw-colors">
+      <div class="color-dot selected" data-color="#3b82f6" style="background:#3b82f6;"></div>
+      <div class="color-dot" data-color="#84cc16" style="background:#84cc16;"></div>
+      <div class="color-dot" data-color="#facc15" style="background:#facc15;"></div>
+      <div class="color-dot" data-color="#f87171" style="background:#f87171;"></div>
+      <div class="color-dot" data-color="#a855f7" style="background:#a855f7;"></div>
+    </div>
+
+    <!-- スタンプ選択（バイク項目なし） -->
+    <div class="stamp-grid" id="stampGrid">
+      <div class="stamp-item selected" data-stamp="🅿️ 駐車"><span class="stamp-emoji">🅿️</span>駐車場</div>
+      <div class="stamp-item" data-stamp="🚪 入口"><span class="stamp-emoji">🚪</span>入口</div>
+      <div class="stamp-item" data-stamp="🚗 停車"><span class="stamp-emoji">🚗</span>停車位置</div>
+      <div class="stamp-item" data-stamp="🔐 オートロック"><span class="stamp-emoji">🔐</span>オートロック</div>
+      <div class="stamp-item" data-stamp="⚠️ 注意"><span class="stamp-emoji">⚠️</span>注意</div>
+    </div>
+
+    <!-- 付箋ヒント -->
+    <div id="stickyHintBox" style="display:none; text-align:center; font-size:13px; font-weight:700; color:#334155; padding:8px 0;">
+      地図上の貼りたい場所をタップして建物名・表札を入力します
+    </div>
+
+    <!-- 建物ぬり図形サイズ調節パネル -->
+    <div id="buildingSizePanel" class="slider-control-box" style="display:none;">
+      <div style="font-size:11px; color:#0d9488; font-weight:800; margin-bottom:4px;">地図をタップして図形を配置後、下のバーで大きさ・向きを調節できます</div>
+      <div class="slider-row">
+        <span style="width:46px;">横幅</span>
+        <input type="range" id="shapeWidthSlider" min="5" max="80" value="18" />
+      </div>
+      <div class="slider-row">
+        <span style="width:46px;">縦幅</span>
+        <input type="range" id="shapeHeightSlider" min="5" max="80" value="14" />
+      </div>
+      <div class="slider-row">
+        <span style="width:46px;">回転</span>
+        <input type="range" id="shapeAngleSlider" min="0" max="180" value="0" />
+      </div>
+    </div>
+
+    <!-- マーカーペン太さ調節パネル -->
+    <div id="penWidthPanel" class="slider-control-box" style="display:none;">
+      <div style="font-size:11px; color:#0d9488; font-weight:800; margin-bottom:4px;">地図上を指でなぞってルートや矢印を描けます</div>
+      <div class="slider-row">
+        <span style="width:58px;">ペン太さ</span>
+        <input type="range" id="penWidthSlider" min="2" max="18" value="6" />
+        <span id="penWidthLabel">6px</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 建物・配達先カードシート -->
+  <div class="modal-sheet" id="deliveryCardSheet">
+    <div class="sheet-header">
+      <div>
+        <h3 class="sheet-title" id="cardBuildingName">建物名</h3>
+        <div style="font-size:12px; color:#64748b; font-weight:700;" id="cardAddressTitle">住所</div>
+        <div style="font-size:12px; color:#0d9488; font-weight:800; margin-top:2px;" id="cardFacilityText"></div>
+      </div>
+      <button class="solid-teal-btn" id="cardPreviewNavBtn">▲ ルート確認</button>
+    </div>
+    <div id="packageCardsContainer"></div>
+    <div class="btn-row">
+      <button class="close-btn" style="width:auto; padding:0 16px; border-radius:12px;" onclick="closeSheets()">閉じる</button>
+      <button class="btn-primary" id="addMoreRoomBtn">＋ この建物に部屋・メモを追加</button>
+    </div>
+  </div>
+
+  <!-- シンプル登録＆編集フォームシート（バイク便文言なし） -->
+  <div class="modal-sheet" id="pinSheet">
+    <div class="sheet-header">
+      <h3 class="sheet-title" id="pinSheetTitle">配達先メモ登録</h3>
+      <button class="close-btn" onclick="closeSheets()">✕</button>
+    </div>
+    <input type="hidden" id="editPinId" />
+    <input type="hidden" id="editPinLat" />
+    <input type="hidden" id="editPinLng" />
+
+    <input type="text" id="pinAddressInput" class="form-input" placeholder="住所（例：札幌市東区北22条東22...）" />
+    <div class="form-grid-2">
+      <input type="text" id="pinNameInput" class="form-input" placeholder="建物名・表札名" />
+      <input type="text" id="pinRoomInput" class="form-input" placeholder="部屋番号・階（例：302号室）" />
+    </div>
+    <input type="text" id="pinFacilityInput" class="form-input" placeholder="建物情報（例：オートロック有・裏口から入る）" />
+    <textarea id="pinMemoInput" class="form-textarea" rows="3" placeholder="配達メモ（例：インターホン鳴らさずノック、車は道路沿いへ停車）"></textarea>
+
+    <div class="btn-row">
+      <button class="btn-nav" id="startNavFromPinBtn">▲ ルート確認</button>
+      <button class="btn-primary" id="savePinBtn">💾 保存</button>
+      <button class="btn-danger" id="deletePinBtn" style="display:none;">削除</button>
+    </div>
+  </div>
+
+  <!-- 一覧・管理メニューシート -->
+  <div class="modal-sheet" id="listSheet">
+    <div class="sheet-header">
+      <h3 class="sheet-title" id="listSheetTitle">配達リスト</h3>
+      <button class="close-btn" onclick="closeSheets()">✕</button>
+    </div>
+    <div id="pinListContainer"></div>
+    <div style="margin-top:14px; display:flex; justify-content:space-between; align-items:center;">
+      <button class="outline-teal-btn" id="syncBtn">🔄 最新データ同期</button>
+      <button class="btn-danger" id="logoutBtn">ログアウト</button>
+    </div>
+  </div>
+
+  <!-- QRスキャナーシート -->
+  <div class="modal-sheet" id="qrSheet">
+    <div class="sheet-header">
+      <h3 class="sheet-title">QRコード読み取り</h3>
+      <button class="close-btn" onclick="stopQrScan()">✕</button>
+    </div>
+    <video id="qrVideo" style="width:100%; border-radius:12px; background:#000;" playsinline></video>
+    <canvas id="qrCanvas" style="display:none;"></canvas>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. 基本設定・スタッフリスト
+    // ==========================================
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbxJnOzcP3Hq_oljFrjz_7TmkK3D17l4cDLcUNAjfQmiZqfzEzv4c3InT16mPh2Vrc8j/exec";
+
+    const STAFF_LIST = {
+      "1001": { name: "管理者", isAdmin: true },
+      "29772": { name: "千葉", isAdmin: false }
+    };
+
+    let currentUser = null;
+    let isAdminMode = false;
+    let savedPins = [];
+    let pinMarkers = [];
+    let groupedPins = [];
+
+    // 地図・ナビ状態
+    let map = null;
+    let carMarker = null;
+    let userPos = null;
+    let followUser = true;
+    let voiceEnabled = true;
+
+    // ナビ経路状態
+    let isPreviewingRoute = false;
+    let isNavigating = false;
+    let navDestination = null;
+    let routeCoords = [];
+    let routeSteps = [];
+    let currentStepIndex = 0;
+    let spokenFlags = {};
+    let hasSpokenInitialMove = false;
+
+    // リルート制御
+    let offRouteCount = 0;
+    let isRerouting = false;
+    let lastRerouteTime = 0;
+
+    // 速度制限キャッシュ
+    let currentSpeedLimit = 50;
+    let routeSpeedSegments = [];
+    let routeTrafficSignals = [];
+    let lastOverspeedSpoken = 0;
+    const LIMIT_CYCLE = [30, 40, 50, 60, 80];
+
+    // 管理者デモ走行
+    let simTimer = null;
+    let simProgressIdx = 0;
+
+    // お絵描きマップ状態
+    let isDrawMode = false;
+    let activeDrawTool = "stamp";
+    let activeDrawColor = "#3b82f6";
+    let activeStampText = "🅿️ 駐車";
+    let activePenWidth = 6;
+    let mapAnnotations = JSON.parse(localStorage.getItem("routeMemoAnnotations") || "[]");
+    let annotationMarkers = [];
+    let markerStrokePoints = [];
+    let isDrawingStroke = false;
+
+    // ==========================================
+    // 2. 下部検索ドックの上下スライド（下に引き下げ・格納）
+    // ==========================================
+    const mainBottomDock = document.getElementById("mainBottomDock");
+    const toggleDockBtn = document.getElementById("toggleDockBtn");
+    let isDockCollapsed = false;
+
+    function setDockCollapsed(collapsed) {
+      isDockCollapsed = collapsed;
+      mainBottomDock.classList.toggle("collapsed", collapsed);
+      document.body.classList.toggle("dock-collapsed", collapsed);
+      toggleDockBtn.textContent = collapsed ? "⌃" : "⌄";
+    }
+
+    toggleDockBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setDockCollapsed(!isDockCollapsed);
+    });
+
+    // 検索入力をタップしたら自動で展開する
+    document.getElementById("searchInput").addEventListener("focus", () => {
+      if (isDockCollapsed) setDockCollapsed(false);
+    });
+
+    // ハンドルバーのタップ＆上下スワイプ検知
+    let touchStartY = 0;
+    const dockDragArea = document.getElementById("dockDragArea");
+    dockDragArea.addEventListener("touchstart", (e) => {
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+    dockDragArea.addEventListener("touchend", (e) => {
+      const diffY = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(diffY) < 12) {
+        setDockCollapsed(!isDockCollapsed);
+      } else if (diffY > 20) {
+        setDockCollapsed(true);
+      } else if (diffY < -20) {
+        setDockCollapsed(false);
+      }
+    });
+    dockDragArea.addEventListener("click", () => {
+      setDockCollapsed(!isDockCollapsed);
+    });
+
+    // ==========================================
+    // 3. 時計・ログイン制御
+    // ==========================================
+    setInterval(() => {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      document.getElementById("clockBadgeText").textContent = `${hh}:${mm}`;
+    }, 1000);
+
+    window.addEventListener("pageshow", () => {
+      document.getElementById("staffCodeInput").value = "";
+    });
+
+    document.getElementById("loginForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const inputEl = document.getElementById("staffCodeInput");
+      const code = inputEl.value.trim();
+      inputEl.value = "";
+
+      if (STAFF_LIST[code]) {
+        currentUser = STAFF_LIST[code].name;
+        isAdminMode = STAFF_LIST[code].isAdmin;
+        document.getElementById("staffBadgeText").textContent = currentUser;
+        document.getElementById("loginOverlay").style.display = "none";
+        document.getElementById("loginError").textContent = "";
+        initApp();
+      } else {
+        document.getElementById("loginError").textContent = "スタッフコードが正しくありません";
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      stopNavigation();
+      cancelRoutePreview();
+      stopSimulation();
+      exitDrawMode();
+      currentUser = null;
+      isAdminMode = false;
+      document.getElementById("staffCodeInput").value = "";
+      closeSheets();
+      document.getElementById("loginOverlay").style.display = "flex";
+    });
+
+    // ==========================================
+    // 4. 地図初期化（MapLibre GL JS）
+    // ==========================================
+    function initApp() {
+      if (!map) {
+        map = new maplibregl.Map({
+          container: "map",
+          style: {
+            version: 8,
+            sources: {
+              osm: {
+                type: "raster",
+                tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+                tileSize: 256,
+                attribution: "© OpenStreetMap"
+              }
+            },
+            layers: [{ id: "osm", type: "raster", source: "osm" }]
+          },
+          center: [141.3545, 43.0618],
+          zoom: 15,
+          pitch: 0
+        });
+
+        map.on("load", () => {
+          map.addSource("route", {
+            type: "geojson",
+            data: { type: "Feature", geometry: { type: "LineString", coordinates: [] } }
+          });
+          map.addLayer({
+            id: "route-outline",
+            type: "line",
+            source: "route",
+            layout: { "line-join": "round", "line-cap": "round" },
+            paint: { "line-color": "#1e3a8a", "line-width": 11 }
+          });
+          map.addLayer({
+            id: "route-line",
+            type: "line",
+            source: "route",
+            layout: { "line-join": "round", "line-cap": "round" },
+            paint: { "line-color": "#3b82f6", "line-width": 7 }
+          });
+
+          // 建物ぬり図形レイヤー
+          map.addSource("custom-buildings", {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] }
+          });
+          map.addLayer({
+            id: "custom-buildings-fill",
+            type: "fill",
+            source: "custom-buildings",
+            paint: {
+              "fill-color": ["get", "color"],
+              "fill-opacity": 0.48
+            }
+          });
+          map.addLayer({
+            id: "custom-buildings-line",
+            type: "line",
+            source: "custom-buildings",
+            paint: {
+              "line-color": ["get", "color"],
+              "line-width": 2.5
+            }
+          });
+
+          // 手書きマーカーペンレイヤー
+          map.addSource("custom-markers", {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] }
+          });
+          map.addLayer({
+            id: "custom-markers-line",
+            type: "line",
+            source: "custom-markers",
+            layout: { "line-join": "round", "line-cap": "round" },
+            paint: {
+              "line-color": ["get", "color"],
+              "line-width": ["get", "width"],
+              "line-opacity": 0.88
+            }
+          });
+
+          renderAnnotations();
+        });
+
+        map.on("dragstart", () => { followUser = false; });
+
+        map.on("click", (e) => {
+          if (isNavigating || isPreviewingRoute) return;
+          if (isDrawMode) {
+            handleDrawMapClick(e.lngLat.lat, e.lngLat.lng);
+            return;
+          }
+          openPinEditModal(null, e.lngLat.lat, e.lngLat.lng);
+        });
+
+        // マーカーペン手書き操作
+        map.on("mousedown", (e) => {
+          if (isDrawMode && activeDrawTool === "marker") {
+            isDrawingStroke = true;
+            map.dragPan.disable();
+            markerStrokePoints = [[e.lngLat.lng, e.lngLat.lat]];
+          }
+        });
+        map.on("mousemove", (e) => {
+          if (isDrawingStroke && activeDrawTool === "marker") {
+            markerStrokePoints.push([e.lngLat.lng, e.lngLat.lat]);
+            renderAnnotations(true);
+          }
+        });
+        map.on("mouseup", () => finishMarkerStroke());
+        map.on("touchstart", (e) => {
+          if (isDrawMode && activeDrawTool === "marker" && e.points.length === 1) {
+            isDrawingStroke = true;
+            map.dragPan.disable();
+            markerStrokePoints = [[e.lngLat.lng, e.lngLat.lat]];
+          }
+        });
+        map.on("touchmove", (e) => {
+          if (isDrawingStroke && activeDrawTool === "marker") {
+            markerStrokePoints.push([e.lngLat.lng, e.lngLat.lat]);
+            renderAnnotations(true);
+          }
+        });
+        map.on("touchend", () => finishMarkerStroke());
+
+        const el = document.createElement("div");
+        el.className = "car-marker";
+        el.textContent = "▲";
+        carMarker = new maplibregl.Marker({ element: el, rotationAlignment: "map" })
+          .setLngLat([141.3545, 43.0618])
+          .addTo(map);
+
+        startGpsTracking();
+      }
+      fetchPins();
+    }
+
+    function finishMarkerStroke() {
+      if (!isDrawingStroke) return;
+      isDrawingStroke = false;
+      map.dragPan.enable();
+      if (markerStrokePoints.length >= 2) {
+        mapAnnotations.push({
+          type: "marker",
+          color: activeDrawColor,
+          width: activePenWidth,
+          coords: [...markerStrokePoints]
+        });
+        saveAnnotationsLocal();
+      }
+      markerStrokePoints = [];
+      renderAnnotations();
+    }
+
+    // ==========================================
+    // 5. お絵描きモード
+    // ==========================================
+    document.getElementById("drawModeBtn").addEventListener("click", () => {
+      if (isNavigating || isPreviewingRoute) return;
+      closeSheets();
+      isDrawMode = true;
+      document.getElementById("mainBottomDock").style.display = "none";
+      document.getElementById("speedWidget").style.display = "none";
+      document.getElementById("drawTopBar").style.display = "flex";
+      document.getElementById("drawPaletteSheet").style.display = "block";
+      document.getElementById("drawFloatingActions").style.display = "flex";
+      updateDrawToolUI();
+    });
+
+    function exitDrawMode() {
+      isDrawMode = false;
+      markerStrokePoints = [];
+      if (map) map.dragPan.enable();
+      document.getElementById("drawTopBar").style.display = "none";
+      document.getElementById("drawPaletteSheet").style.display = "none";
+      document.getElementById("drawFloatingActions").style.display = "none";
+      if (!isNavigating && !isPreviewingRoute) {
+        document.getElementById("mainBottomDock").style.display = "block";
+      }
+      document.getElementById("speedWidget").style.display = "flex";
+      renderAnnotations();
+    }
+
+    document.getElementById("exitDrawBtn").addEventListener("click", exitDrawMode);
+
+    document.getElementById("saveDrawBtn").addEventListener("click", async () => {
+      saveAnnotationsLocal();
+      try {
+        await fetch(GAS_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "save_annotations",
+            staff: currentUser,
+            annotations: mapAnnotations
+          })
+        });
+      } catch (e) {}
+      exitDrawMode();
+    });
+
+    document.querySelectorAll(".draw-tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".draw-tab").forEach(t => t.classList.remove("active"));
+        tab.classList.add("active");
+        activeDrawTool = tab.dataset.tool;
+        updateDrawToolUI();
+      });
+    });
+
+    document.querySelectorAll(".color-dot").forEach(dot => {
+      dot.addEventListener("click", () => {
+        document.querySelectorAll(".color-dot").forEach(d => d.classList.remove("selected"));
+        dot.classList.add("selected");
+        activeDrawColor = dot.dataset.color;
+        const last = mapAnnotations[mapAnnotations.length - 1];
+        if (activeDrawTool === "building" && last && last.type === "building") {
+          last.color = activeDrawColor;
+          renderAnnotations();
+        }
+      });
+    });
+
+    document.querySelectorAll(".stamp-item").forEach(item => {
+      item.addEventListener("click", () => {
+        document.querySelectorAll(".stamp-item").forEach(i => i.classList.remove("selected"));
+        item.classList.add("selected");
+        activeStampText = item.dataset.stamp;
+      });
+    });
+
+    function updateDrawToolUI() {
+      document.getElementById("stampGrid").style.display = activeDrawTool === "stamp" ? "grid" : "none";
+      document.getElementById("stickyHintBox").style.display = activeDrawTool === "sticky" ? "block" : "none";
+      document.getElementById("buildingSizePanel").style.display = activeDrawTool === "building" ? "block" : "none";
+      document.getElementById("penWidthPanel").style.display = activeDrawTool === "marker" ? "block" : "none";
+    }
+
+    document.getElementById("penWidthSlider").addEventListener("input", (e) => {
+      activePenWidth = parseInt(e.target.value, 10);
+      document.getElementById("penWidthLabel").textContent = `${activePenWidth}px`;
+    });
+
+    ["shapeWidthSlider", "shapeHeightSlider", "shapeAngleSlider"].forEach(id => {
+      document.getElementById(id).addEventListener("input", () => {
+        const last = mapAnnotations[mapAnnotations.length - 1];
+        if (!last || last.type !== "building") return;
+        last.wMeters = parseInt(document.getElementById("shapeWidthSlider").value, 10);
+        last.hMeters = parseInt(document.getElementById("shapeHeightSlider").value, 10);
+        last.angle = parseInt(document.getElementById("shapeAngleSlider").value, 10);
+        last.coords = buildRotatedRectangleCoords(last.centerLat, last.centerLng, last.wMeters, last.hMeters, last.angle);
+        saveAnnotationsLocal();
+        renderAnnotations();
+      });
+    });
+
+    function handleDrawMapClick(lat, lng) {
+      if (activeDrawTool === "stamp") {
+        mapAnnotations.push({ type: "stamp", lat, lng, text: activeStampText });
+        saveAnnotationsLocal();
+        renderAnnotations();
+      } else if (activeDrawTool === "sticky") {
+        const label = prompt("付箋に表示する文字（建物名・表札など）:");
+        if (label && label.trim()) {
+          mapAnnotations.push({ type: "sticky", lat, lng, text: label.trim(), color: activeDrawColor });
+          saveAnnotationsLocal();
+          renderAnnotations();
+        }
+      } else if (activeDrawTool === "building") {
+        const wMeters = parseInt(document.getElementById("shapeWidthSlider").value, 10);
+        const hMeters = parseInt(document.getElementById("shapeHeightSlider").value, 10);
+        const angle = parseInt(document.getElementById("shapeAngleSlider").value, 10);
+        const coords = buildRotatedRectangleCoords(lat, lng, wMeters, hMeters, angle);
+        mapAnnotations.push({
+          type: "building",
+          color: activeDrawColor,
+          centerLat: lat,
+          centerLng: lng,
+          wMeters,
+          hMeters,
+          angle,
+          coords
+        });
+        saveAnnotationsLocal();
+        renderAnnotations();
+      }
+    }
+
+    function buildRotatedRectangleCoords(lat, lng, wMeters, hMeters, angleDeg) {
+      const rad = (angleDeg * Math.PI) / 180;
+      const cosA = Math.cos(rad);
+      const sinA = Math.sin(rad);
+      const halfW = wMeters / 2;
+      const halfH = hMeters / 2;
+
+      const corners = [
+        [-halfW, -halfH],
+        [halfW, -halfH],
+        [halfW, halfH],
+        [-halfW, halfH],
+        [-halfW, -halfH]
+      ];
+
+      const metersPerDegLat = 111320;
+      const metersPerDegLng = 111320 * Math.cos((lat * Math.PI) / 180);
+
+      return corners.map(([x, y]) => {
+        const rx = x * cosA - y * sinA;
+        const ry = x * sinA + y * cosA;
+        return [lng + rx / metersPerDegLng, lat + ry / metersPerDegLat];
+      });
+    }
+
+    document.getElementById("undoDrawBtn").addEventListener("click", () => {
+      mapAnnotations.pop();
+      saveAnnotationsLocal();
+      renderAnnotations();
+    });
+
+    document.getElementById("clearDrawBtn").addEventListener("click", () => {
+      if (!confirm("地図上の図形・スタンプ・線をすべて消去しますか？")) return;
+      mapAnnotations = [];
+      saveAnnotationsLocal();
+      renderAnnotations();
+    });
+
+    function saveAnnotationsLocal() {
+      localStorage.setItem("routeMemoAnnotations", JSON.stringify(mapAnnotations));
+    }
+
+    function renderAnnotations(isPreviewStroke = false) {
+      if (!map) return;
+
+      annotationMarkers.forEach(m => m.remove());
+      annotationMarkers = [];
+
+      const buildingFeatures = [];
+      const markerFeatures = [];
+
+      mapAnnotations.forEach(item => {
+        if (item.type === "stamp") {
+          const el = document.createElement("div");
+          el.className = "map-stamp-badge";
+          el.textContent = item.text;
+          annotationMarkers.push(new maplibregl.Marker({ element: el }).setLngLat([item.lng, item.lat]).addTo(map));
+        } else if (item.type === "sticky") {
+          const el = document.createElement("div");
+          el.className = "map-sticky-note";
+          el.textContent = item.text;
+          annotationMarkers.push(new maplibregl.Marker({ element: el }).setLngLat([item.lng, item.lat]).addTo(map));
+        } else if (item.type === "building" && item.coords) {
+          buildingFeatures.push({
+            type: "Feature",
+            properties: { color: item.color || "#facc15" },
+            geometry: { type: "Polygon", coordinates: [item.coords] }
+          });
+        } else if (item.type === "marker" && item.coords) {
+          markerFeatures.push({
+            type: "Feature",
+            properties: { color: item.color || "#ef4444", width: item.width || 6 },
+            geometry: { type: "LineString", coordinates: item.coords }
+          });
+        }
+      });
+
+      if (isPreviewStroke && markerStrokePoints.length >= 2) {
+        markerFeatures.push({
+          type: "Feature",
+          properties: { color: activeDrawColor, width: activePenWidth },
+          geometry: { type: "LineString", coordinates: markerStrokePoints }
+        });
+      }
+
+      if (map.getSource("custom-buildings")) {
+        map.getSource("custom-buildings").setData({ type: "FeatureCollection", features: buildingFeatures });
+      }
+      if (map.getSource("custom-markers")) {
+        map.getSource("custom-markers").setData({ type: "FeatureCollection", features: markerFeatures });
+      }
+    }
+
+    // ==========================================
+    // 6. GPS追跡 ＆ 道路スナップ処理
+    // ==========================================
+    function startGpsTracking() {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.watchPosition(
+        (pos) => {
+          if (simTimer) return;
+          const { latitude, longitude, heading, speed, accuracy } = pos.coords;
+          if (accuracy && accuracy > 80 && userPos) return;
+          const speedKmh = speed !== null && speed >= 0 ? Math.round(speed * 3.6) : 0;
+          handlePositionUpdate(latitude, longitude, heading, speedKmh);
+        },
+        (err) => console.warn("GPS警告:", err),
+        { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
+      );
+    }
+
+    function handlePositionUpdate(rawLat, rawLng, rawHeading, speedKmh) {
+      let displayLat = rawLat;
+      let displayLng = rawLng;
+      let displayHeading = rawHeading || (userPos ? userPos.heading : 0) || 0;
+
+      if (isNavigating && routeCoords.length >= 2) {
+        const snap = snapToRoute(rawLat, rawLng, routeCoords);
+        if (snap.distance <= 32) {
+          displayLat = snap.lat;
+          displayLng = snap.lng;
+          displayHeading = snap.bearing;
+          offRouteCount = 0;
+        } else if (snap.distance > 65) {
+          offRouteCount++;
+          if (offRouteCount >= 3 && !isRerouting && Date.now() - lastRerouteTime > 12000) {
+            offRouteCount = 0;
+            triggerReroute();
+          }
+        } else {
+          offRouteCount = 0;
+        }
+      }
+
+      userPos = { lat: displayLat, lng: displayLng, heading: displayHeading, speedKmh };
+
+      carMarker.setLngLat([displayLng, displayLat]);
+      carMarker.setRotation(displayHeading);
+
+      if (followUser && map) {
+        map.easeTo({
+          center: [displayLng, displayLat],
+          bearing: isNavigating ? displayHeading : 0,
+          pitch: isNavigating ? 48 : 0,
+          zoom: isNavigating ? 17.5 : map.getZoom(),
+          duration: 600
+        });
+      }
+
+      updateSpeedAndLimit(displayLat, displayLng, speedKmh);
+
+      if (isNavigating) {
+        updateNavigationProgress(displayLat, displayLng, speedKmh);
+      }
+    }
+
+    function snapToRoute(lat, lng, coords) {
+      let minDist = Infinity;
+      let bestLat = lat;
+      let bestLng = lng;
+      let bestBearing = 0;
+
+      for (let i = 0; i < coords.length - 1; i++) {
+        const [x1, y1] = coords[i];
+        const [x2, y2] = coords[i + 1];
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        let t = 0;
+        if (lenSq > 0) {
+          t = ((lng - x1) * dx + (lat - y1) * dy) / lenSq;
+          t = Math.max(0, Math.min(1, t));
+        }
+        const projLng = x1 + t * dx;
+        const projLat = y1 + t * dy;
+        const dist = calcDistanceMeters(lat, lng, projLat, projLng);
+
+        if (dist < minDist) {
+          minDist = dist;
+          bestLat = projLat;
+          bestLng = projLng;
+          bestBearing = calcBearing(y1, x1, y2, x2);
+        }
+      }
+      return { distance: minDist, lat: bestLat, lng: bestLng, bearing: bestBearing };
+    }
+
+    // ==========================================
+    // 7. ルートプレビュー確認（デモ走行 / ナビ開始）＆ 本番ナビ開始
+    // ==========================================
+    async function openRoutePreview(destLat, destLng, destName) {
+      closeSheets();
+      if (!userPos) {
+        alert("現在地を取得中です。少し待ってから再度お試しください。");
+        return;
+      }
+
+      navDestination = { lat: destLat, lng: destLng, name: destName || "目的地" };
+      isPreviewingRoute = true;
+      isNavigating = false;
+
+      document.getElementById("mainBottomDock").style.display = "none";
+      document.getElementById("routePreviewBar").style.display = "flex";
+      document.getElementById("previewSimBtn").style.display = isAdminMode ? "inline-block" : "none";
+
+      await calculateRoute(userPos.lat, userPos.lng, destLat, destLng);
+
+      if (routeCoords.length >= 2 && map) {
+        const bounds = routeCoords.reduce((b, c) => b.extend(c), new maplibregl.LngLatBounds(routeCoords[0], routeCoords[0]));
+        map.fitBounds(bounds, { padding: { top: 60, bottom: 140, left: 40, right: 40 }, duration: 700 });
+      }
+    }
+
+    function cancelRoutePreview() {
+      isPreviewingRoute = false;
+      document.getElementById("routePreviewBar").style.display = "none";
+      if (!isNavigating && !isDrawMode) {
+        document.getElementById("mainBottomDock").style.display = "block";
+      }
+      if (!isNavigating && map && map.getSource("route")) {
+        map.getSource("route").setData({ type: "Feature", geometry: { type: "LineString", coordinates: [] } });
+      }
+    }
+
+    document.getElementById("cancelPreviewBtn").addEventListener("click", cancelRoutePreview);
+
+    document.getElementById("confirmStartNavBtn").addEventListener("click", () => {
+      beginTurnByTurnNavigation(false);
+    });
+
+    document.getElementById("previewSimBtn").addEventListener("click", () => {
+      beginTurnByTurnNavigation(true);
+    });
+
+    function beginTurnByTurnNavigation(withSimulation) {
+      if (!navDestination || routeCoords.length < 2) return;
+      isPreviewingRoute = false;
+      isNavigating = true;
+      followUser = true;
+      offRouteCount = 0;
+      hasSpokenInitialMove = false;
+      spokenFlags = {};
+      currentStepIndex = 0;
+
+      document.getElementById("routePreviewBar").style.display = "none";
+      document.body.classList.add("nav-active");
+      document.getElementById("navHudTop").style.display = "flex";
+      document.getElementById("navHudBottom").style.display = "flex";
+      document.getElementById("rerouteBtn").style.display = "flex";
+
+      updateHudStepDisplay();
+      speakText("ルート案内を開始します。実際の交通規制に従って走行してください。", true);
+
+      if (withSimulation) {
+        document.getElementById("activeSimBtn").style.display = "inline-block";
+        startSimulation();
+      } else {
+        document.getElementById("activeSimBtn").style.display = "none";
+      }
+    }
+
+    async function triggerReroute() {
+      if (!isNavigating || !navDestination || !userPos) return;
+      isRerouting = true;
+      lastRerouteTime = Date.now();
+      speakText("ルートを再検索しています", true);
+      await calculateRoute(userPos.lat, userPos.lng, navDestination.lat, navDestination.lng);
+      isRerouting = false;
+    }
+
+    async function calculateRoute(startLat, startLng, endLat, endLng) {
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson&steps=true&annotations=true`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!data.routes || !data.routes.length) return;
+
+        const route = data.routes[0];
+        routeCoords = route.geometry.coordinates;
+        routeSteps = route.legs[0].steps || [];
+        currentStepIndex = 0;
+        spokenFlags = {};
+
+        if (map && map.getSource("route")) {
+          map.getSource("route").setData({ type: "Feature", geometry: route.geometry });
+        }
+
+        const mins = Math.max(1, Math.round(route.duration / 60));
+        const km = (route.distance / 1000).toFixed(1);
+        const arrival = new Date(Date.now() + route.duration * 1000);
+        const hh = String(arrival.getHours()).padStart(2, "0");
+        const mm = String(arrival.getMinutes()).padStart(2, "0");
+
+        document.getElementById("previewArrivalText").innerHTML = `${hh}:${mm} <span style="font-size:13px; font-weight:700;">到着予定</span>`;
+        document.getElementById("previewDistDurText").textContent = `所要 ${mins}分 ・ ${km} km`;
+        document.getElementById("etaDuration").textContent = `${mins} 分`;
+        document.getElementById("etaDistance").textContent = `${km} km ・ ${hh}:${mm} 到着予定`;
+
+        updateHudStepDisplay();
+        prefetchRouteRoadData(routeCoords);
+      } catch (err) {
+        console.error("ルート取得エラー:", err);
+      }
+    }
+
+    async function prefetchRouteRoadData(coords) {
+      if (!coords || coords.length < 2) return;
+      let minLat = 90, maxLat = -90, minLng = 180, maxLng = -180;
+      coords.forEach(([lng, lat]) => {
+        if (lat < minLat) minLat = lat;
+        if (lat > maxLat) maxLat = lat;
+        if (lng < minLng) minLng = lng;
+        if (lng > maxLng) maxLng = lng;
+      });
+      const pad = 0.003;
+      const bbox = `${minLat - pad},${minLng - pad},${maxLat + pad},${maxLng + pad}`;
+      const query = `[out:json][timeout:10];(way["highway"]["maxspeed"](${bbox});node["highway"="traffic_signals"](${bbox}););out center;`;
+
+      try {
+        const res = await fetch("https://overpass-api.de/api/interpreter", {
+          method: "POST",
+          body: "data=" + encodeURIComponent(query)
+        });
+        const data = await res.json();
+        const speeds = [];
+        const signals = [];
+
+        (data.elements || []).forEach(el => {
+          if (el.type === "way" && el.tags && el.tags.maxspeed && el.center) {
+            const parsed = parseInt(el.tags.maxspeed, 10);
+            if (!isNaN(parsed)) speeds.push({ lat: el.center.lat, lng: el.center.lon, maxspeed: parsed });
+          } else if (el.type === "node" && el.tags && el.tags.highway === "traffic_signals") {
+            signals.push({ lat: el.lat, lng: el.lon });
+          }
+        });
+
+        routeSpeedSegments = speeds;
+        routeTrafficSignals = signals;
+      } catch (e) {}
+    }
+
+    // ==========================================
+    // 8. 自然な日本語音声案内 ＆ レーン誘導
+    // ==========================================
+    function updateNavigationProgress(lat, lng, speedKmh) {
+      if (!routeSteps.length) return;
+
+      if (!hasSpokenInitialMove && (speedKmh >= 8 || simTimer)) {
+        hasSpokenInitialMove = true;
+        const firstStep = routeSteps[0];
+        const nextStep = routeSteps[1];
+        const dirWord = getCardinalDirection(userPos ? userPos.heading : 0);
+        const roadName = firstStep.name ? `${firstStep.name}を` : "";
+        const distPhrase = formatDistanceJapanese(firstStep.distance);
+        let msg = `${dirWord}方向、${roadName}に向かって進みます。道なりにおよそ${distPhrase}進みます。`;
+        if (nextStep && nextStep.maneuver.type === "off ramp") {
+          msg = `ランプから${nextStep.name || "自動車道"}に入ります。`;
+        }
+        speakText(msg, false);
+      }
+
+      const step = routeSteps[currentStepIndex];
+      if (!step) return;
+
+      const [maneuverLng, maneuverLat] = step.maneuver.location;
+      const distToManeuver = calcDistanceMeters(lat, lng, maneuverLat, maneuverLng);
+
+      document.getElementById("navStepDist").textContent =
+        distToManeuver >= 1000 ? `${(distToManeuver / 1000).toFixed(1)}km` : `${Math.round(distToManeuver)}m`;
+
+      if (distToManeuver < 22 && currentStepIndex < routeSteps.length - 1) {
+        currentStepIndex++;
+        updateHudStepDisplay();
+        return;
+      }
+
+      if (step.maneuver.type === "arrive" && distToManeuver < 35 && !spokenFlags["arrive"]) {
+        spokenFlags["arrive"] = true;
+        const side = determineDestinationSide(lat, lng, userPos.heading, navDestination.lat, navDestination.lng);
+        speakText(`目的地は${side}です。目的地周辺です。お疲れ様でした。`, true);
+        setTimeout(() => stopNavigation(), 4500);
+        return;
+      }
+
+      if (step.maneuver.type !== "depart" && step.maneuver.type !== "arrive") {
+        const hasSignal = hasTrafficSignalNear(maneuverLat, maneuverLng);
+        const turnPhrase = buildNaturalTurnPhrase(step, hasSignal);
+        const nextTurnFollowup = buildNextTurnFollowup(currentStepIndex);
+        const laneGuidance = buildLaneGuidance(step);
+
+        const key300 = `step_${currentStepIndex}_300`;
+        if (distToManeuver <= 330 && distToManeuver > 110 && !spokenFlags[key300]) {
+          spokenFlags[key300] = true;
+          const distText = formatDistanceJapanese(Math.round(distToManeuver / 50) * 50);
+          speakText(`およそ${distText}先、${turnPhrase}${laneGuidance}`, false);
+        }
+
+        const key60 = `step_${currentStepIndex}_60`;
+        if (distToManeuver <= 95 && distToManeuver > 18 && !spokenFlags[key60]) {
+          spokenFlags[key60] = true;
+          const signalNotice = hasSignal ? "この信号です。" : "";
+          speakText(`まもなく${turnPhrase}${signalNotice}${nextTurnFollowup}`, true);
+        }
+      }
+    }
+
+    function hasTrafficSignalNear(lat, lng) {
+      return routeTrafficSignals.some(s => calcDistanceMeters(lat, lng, s.lat, s.lng) <= 35);
+    }
+
+    function buildNaturalTurnPhrase(step, hasSignal) {
+      const m = step.maneuver;
+      const mod = m.modifier || "";
+      const name = step.name ? `${step.name}方面、` : "";
+
+      if (m.type === "on ramp") return `ランプから${step.name || "自動車道"}に入ります。`;
+      if (m.type === "off ramp") return `${step.name || "出口"}を出ます。`;
+      if (m.type === "fork") {
+        const dir = mod.includes("left") ? "左方向" : "右方向";
+        return `分岐を${dir}、${name}に進みます。`;
+      }
+
+      const signalPrefix = hasSignal ? "この信号を" : "";
+      if (mod.includes("left")) return `${signalPrefix}左方向です。`;
+      if (mod.includes("right")) return `${signalPrefix}右方向です。`;
+      if (mod.includes("uturn")) return `Uターンです。`;
+      return `${name}直進方向です。`;
+    }
+
+    function buildNextTurnFollowup(idx) {
+      const next = routeSteps[idx + 1];
+      if (!next || next.maneuver.type === "arrive") return "";
+      if (next.distance <= 150) {
+        const mod = next.maneuver.modifier || "";
+        if (mod.includes("left")) return "その先、左方向です。";
+        if (mod.includes("right")) return "その先、右方向です。";
+      }
+      return "";
+    }
+
+    function buildLaneGuidance(step) {
+      if (!step.intersections || !step.intersections[0] || !step.intersections[0].lanes) return "";
+      const lanes = step.intersections[0].lanes;
+      const valid = lanes.filter(l => l.valid);
+      if (!valid.length || valid.length === lanes.length) return "";
+      if (valid[0] === lanes[0]) return "左側の車線を使用します。";
+      if (valid[valid.length - 1] === lanes[lanes.length - 1]) return "右側の車線を使用します。";
+      return "";
+    }
+
+    function determineDestinationSide(lat, lng, heading, destLat, destLng) {
+      const bearingToDest = calcBearing(lat, lng, destLat, destLng);
+      let diff = (bearingToDest - heading + 360) % 360;
+      return diff > 180 ? "左側" : "右側";
+    }
+
+    function updateHudStepDisplay() {
+      const step = routeSteps[currentStepIndex];
+      if (!step) return;
+      const mod = step.maneuver.modifier || "";
+      let arrow = "⬆";
+      let label = "直進";
+
+      if (step.maneuver.type === "arrive") {
+        arrow = "🏁"; label = "目的地周辺";
+      } else if (mod.includes("left")) {
+        arrow = "↰"; label = "左方向";
+      } else if (mod.includes("right")) {
+        arrow = "↱"; label = "右方向";
+      }
+
+      document.getElementById("navArrowIcon").textContent = arrow;
+      document.getElementById("navActionLabel").textContent = label;
+      document.getElementById("navStreetName").textContent = step.name || navDestination.name;
+
+      const laneBar = document.getElementById("navLaneBar");
+      if (step.intersections && step.intersections[0] && step.intersections[0].lanes) {
+        const lanes = step.intersections[0].lanes;
+        laneBar.innerHTML = lanes.map(l => {
+          const ind = (l.indications || [])[0] || "straight";
+          const sym = ind.includes("left") ? "↰" : ind.includes("right") ? "↱" : "⬆";
+          return `<span class="lane-arrow ${l.valid ? "active" : ""}">${sym}</span>`;
+        }).join("");
+        laneBar.style.display = "flex";
+      } else if (mod.includes("left") || mod.includes("right")) {
+        laneBar.innerHTML = mod.includes("left")
+          ? `<span class="lane-arrow active">↰</span><span class="lane-arrow">⬆</span><span class="lane-arrow">⬆</span>`
+          : `<span class="lane-arrow">⬆</span><span class="lane-arrow">⬆</span><span class="lane-arrow active">↱</span>`;
+        laneBar.style.display = "flex";
+      } else {
+        laneBar.style.display = "none";
+      }
+
+      const next = routeSteps[currentStepIndex + 1];
+      const pill = document.getElementById("navThenPill");
+      if (next && next.distance < 200 && next.maneuver.type !== "arrive") {
+        const nMod = next.maneuver.modifier || "";
+        pill.textContent = nMod.includes("left") ? "その先 ↰ 左方向" : "その先 ↱ 右方向";
+        pill.style.display = "block";
+      } else {
+        pill.style.display = "none";
+      }
+    }
+
+    function stopNavigation() {
+      stopSimulation();
+      isNavigating = false;
+      isPreviewingRoute = false;
+      navDestination = null;
+      routeCoords = [];
+      routeSteps = [];
+      document.body.classList.remove("nav-active");
+      document.getElementById("mainBottomDock").style.display = "block";
+      document.getElementById("routePreviewBar").style.display = "none";
+      document.getElementById("navHudTop").style.display = "none";
+      document.getElementById("navHudBottom").style.display = "none";
+      document.getElementById("rerouteBtn").style.display = "none";
+      if (map && map.getSource("route")) {
+        map.getSource("route").setData({ type: "Feature", geometry: { type: "LineString", coordinates: [] } });
+      }
+    }
+
+    // ==========================================
+    // 9. 制限速度の高速反映 ＆ 超過警告
+    // ==========================================
+    function updateSpeedAndLimit(lat, lng, speedKmh) {
+      document.getElementById("speedValue").textContent = speedKmh;
+
+      if (routeSpeedSegments.length > 0) {
+        let bestDist = 45;
+        let matchedLimit = null;
+        for (const seg of routeSpeedSegments) {
+          const d = calcDistanceMeters(lat, lng, seg.lat, seg.lng);
+          if (d < bestDist) {
+            bestDist = d;
+            matchedLimit = seg.maxspeed;
+          }
+        }
+        if (matchedLimit !== null && matchedLimit !== currentSpeedLimit) {
+          currentSpeedLimit = matchedLimit;
+          document.getElementById("speedLimitSign").textContent = currentSpeedLimit;
+        }
+      }
+
+      const widget = document.getElementById("speedWidget");
+      if (speedKmh > currentSpeedLimit) {
+        widget.classList.add("overspeed");
+        if (Date.now() - lastOverspeedSpoken > 10000) {
+          lastOverspeedSpoken = Date.now();
+          speakText("速度超過です", true);
+        }
+      } else {
+        widget.classList.remove("overspeed");
+      }
+    }
+
+    document.getElementById("speedLimitSign").addEventListener("click", () => {
+      const idx = LIMIT_CYCLE.indexOf(currentSpeedLimit);
+      currentSpeedLimit = LIMIT_CYCLE[(idx + 1) % LIMIT_CYCLE.length];
+      document.getElementById("speedLimitSign").textContent = currentSpeedLimit;
+    });
+
+    // ==========================================
+    // 10. 管理者（1001）デモ走行
+    // ==========================================
+    document.getElementById("activeSimBtn").addEventListener("click", () => {
+      stopSimulation();
+    });
+
+    function startSimulation() {
+      simProgressIdx = 0;
+      simTimer = setInterval(() => {
+        if (simProgressIdx >= routeCoords.length) {
+          stopSimulation();
+          return;
+        }
+        const [lng, lat] = routeCoords[simProgressIdx];
+        const nextIdx = Math.min(simProgressIdx + 1, routeCoords.length - 1);
+        const [nLng, nLat] = routeCoords[nextIdx];
+        const heading = calcBearing(lat, lng, nLat, nLng);
+        handlePositionUpdate(lat, lng, heading, 45);
+        simProgressIdx++;
+      }, 700);
+    }
+
+    function stopSimulation() {
+      if (simTimer) {
+        clearInterval(simTimer);
+        simTimer = null;
+      }
+      document.getElementById("activeSimBtn").style.display = "none";
+    }
+
+    // ==========================================
+    // 11. データ読込・カード表示・保存
+    // ==========================================
+    async function fetchPins() {
+      try {
+        const res = await fetch(GAS_URL);
+        const data = await res.json();
+        savedPins = Array.isArray(data) ? data : (data.items || []);
+        document.getElementById("pinCount").textContent = savedPins.length;
+        renderPinsOnMap();
+      } catch (e) {
+        console.error("データ取得失敗:", e);
+      }
+    }
+
+    function parsePinExtra(memoRaw) {
+      if (!memoRaw) return { text: "" };
+      const idx = memoRaw.indexOf("||JSON:");
+      if (idx === -1) return { text: memoRaw };
+      try {
+        const text = memoRaw.slice(0, idx);
+        const extra = JSON.parse(memoRaw.slice(idx + 7));
+        return { text, ...extra };
+      } catch (e) {
+        return { text: memoRaw };
+      }
+    }
+
+    function renderPinsOnMap() {
+      pinMarkers.forEach(m => m.remove());
+      pinMarkers = [];
+      groupedPins = [];
+
+      savedPins.forEach(pin => {
+        const lat = parseFloat(pin.lat);
+        const lng = parseFloat(pin.lng);
+        if (isNaN(lat) || isNaN(lng)) return;
+
+        const existing = groupedPins.find(g => calcDistanceMeters(lat, lng, g.lat, g.lng) < 12);
+        if (existing) {
+          existing.items.push(pin);
+        } else {
+          groupedPins.push({ lat, lng, num: groupedPins.length + 1, items: [pin] });
+        }
+      });
+
+      groupedPins.forEach(group => {
+        const el = document.createElement("div");
+        el.className = "num-badge-pin";
+        el.textContent = group.num;
+
+        const marker = new maplibregl.Marker({ element: el })
+          .setLngLat([group.lng, group.lat])
+          .addTo(map);
+
+        marker.getElement().addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          selectFeaturedGroup(group);
+          openDeliveryCardSheet(group);
+        });
+        pinMarkers.push(marker);
+      });
+
+      if (groupedPins.length > 0) {
+        selectFeaturedGroup(groupedPins[groupedPins.length - 1]);
+      }
+    }
+
+    function selectFeaturedGroup(group) {
+      const first = group.items[0];
+      const meta = parsePinExtra(first.memo);
+      document.getElementById("featuredPinNum").textContent = group.num;
+      document.getElementById("featuredPinName").textContent = first.name || "名称未設定";
+      document.getElementById("featuredPinAddr").textContent = meta.address || meta.text || "タップして詳細確認";
+
+      document.getElementById("featuredPinInfo").onclick = () => {
+        map.flyTo({ center: [group.lng, group.lat], zoom: 17 });
+        openDeliveryCardSheet(group);
+      };
+      document.getElementById("featuredPinNavBtn").onclick = () => {
+        openRoutePreview(group.lat, group.lng, first.name || "目的地");
+      };
+    }
+
+    function openDeliveryCardSheet(group) {
+      closeSheets();
+      const first = group.items[0];
+      const firstMeta = parsePinExtra(first.memo);
+
+      document.getElementById("cardBuildingName").textContent = first.name || "名称未設定";
+      document.getElementById("cardAddressTitle").textContent = firstMeta.address || "住所未登録";
+      document.getElementById("cardFacilityText").textContent = firstMeta.facility ? `🏢 ${firstMeta.facility}` : "";
+
+      document.getElementById("cardPreviewNavBtn").onclick = () => {
+        openRoutePreview(group.lat, group.lng, first.name || "目的地");
+      };
+
+      document.getElementById("addMoreRoomBtn").onclick = () => {
+        openPinEditModal(null, group.lat, group.lng, {
+          name: first.name,
+          address: firstMeta.address,
+          facility: firstMeta.facility
+        });
+      };
+
+      const container = document.getElementById("packageCardsContainer");
+      container.innerHTML = "";
+
+      group.items.forEach(pin => {
+        const meta = parsePinExtra(pin.memo);
+        const card = document.createElement("div");
+        card.className = "pizza-room-card";
+        card.innerHTML = `
+          <div style="font-size:16px; font-weight:900; color:#0f172a; margin-bottom:4px;">
+            ${meta.room || "表札・部屋メモ"}
+          </div>
+          <div style="font-size:13px; color:#334155; font-weight:700;">
+            ${meta.text || "メモなし"}
+          </div>
+        `;
+        card.addEventListener("click", () => {
+          openPinEditModal(pin, group.lat, group.lng);
+        });
+        container.appendChild(card);
+      });
+
+      document.getElementById("deliveryCardSheet").style.display = "block";
+    }
+
+    function openPinEditModal(pin, lat, lng, preset = {}) {
+      closeSheets();
+      const meta = pin ? parsePinExtra(pin.memo) : {};
+
+      document.getElementById("editPinId").value = pin ? pin.id : "";
+      document.getElementById("editPinLat").value = lat;
+      document.getElementById("editPinLng").value = lng;
+
+      document.getElementById("pinAddressInput").value = meta.address || preset.address || "";
+      document.getElementById("pinNameInput").value = pin ? pin.name : (preset.name || "");
+      document.getElementById("pinRoomInput").value = meta.room || "";
+      document.getElementById("pinFacilityInput").value = meta.facility || preset.facility || "";
+      document.getElementById("pinMemoInput").value = meta.text || "";
+
+      document.getElementById("pinSheetTitle").textContent = pin ? "配達先メモを編集" : "新規配達先メモを登録";
+      document.getElementById("deletePinBtn").style.display = pin ? "inline-block" : "none";
+      document.getElementById("pinSheet").style.display = "block";
+    }
+
+    document.getElementById("savePinBtn").addEventListener("click", async () => {
+      const id = document.getElementById("editPinId").value || String(Date.now());
+      const lat = document.getElementById("editPinLat").value;
+      const lng = document.getElementById("editPinLng").value;
+      const name = document.getElementById("pinNameInput").value.trim() || "名称未設定";
+      const plainMemo = document.getElementById("pinMemoInput").value.trim();
+
+      const extraObj = {
+        address: document.getElementById("pinAddressInput").value.trim(),
+        room: document.getElementById("pinRoomInput").value.trim(),
+        facility: document.getElementById("pinFacilityInput").value.trim()
+      };
+
+      const combinedMemo = `${plainMemo}||JSON:${JSON.stringify(extraObj)}`;
+      const payload = {
+        action: "save",
+        id, lat, lng, name,
+        memo: combinedMemo,
+        staff: currentUser,
+        updated: new Date().toLocaleString("ja-JP")
+      };
+
+      closeSheets();
+      await fetch(GAS_URL, { method: "POST", body: JSON.stringify(payload) });
+      await fetchPins();
+    });
+
+    document.getElementById("deletePinBtn").addEventListener("click", async () => {
+      const id = document.getElementById("editPinId").value;
+      if (!id || !confirm("この登録を削除しますか？")) return;
+      closeSheets();
+      await fetch(GAS_URL, { method: "POST", body: JSON.stringify({ action: "delete", id }) });
+      await fetchPins();
+    });
+
+    document.getElementById("startNavFromPinBtn").addEventListener("click", () => {
+      const lat = parseFloat(document.getElementById("editPinLat").value);
+      const lng = parseFloat(document.getElementById("editPinLng").value);
+      const name = document.getElementById("pinNameInput").value.trim() || "目的地";
+      openRoutePreview(lat, lng, name);
+    });
+
+    // ==========================================
+    // 12. 検索・一覧・ズーム・QR・ユーティリティ
+    // ==========================================
+    function normalizeText(str) {
+      return (str || "").toLowerCase()
+        .replace(/[Ａ-Ｚａ-ｚ０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
+        .replace(/[\u30a1-\u30f6]/g, s => String.fromCharCode(s.charCodeAt(0) - 0x60));
+    }
+
+    async function executeSearch(queryText) {
+      const q = (queryText || "").trim();
+      if (!q) return;
+
+      const tokens = normalizeText(q).split(/\s+/);
+      const matches = savedPins.filter(p => {
+        const hay = normalizeText(`${p.name} ${p.memo}`);
+        return tokens.every(t => hay.includes(t));
+      });
+
+      if (matches.length > 0) {
+        showPinList(matches, `検索結果（${matches.length}件）`);
+      } else {
+        const geoRes = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`);
+        const geo = await geoRes.json();
+        if (geo && geo[0]) {
+          const lat = parseFloat(geo[0].lat);
+          const lng = parseFloat(geo[0].lon);
+          map.flyTo({ center: [lng, lat], zoom: 17 });
+          openPinEditModal(null, lat, lng, { address: q });
+        }
+      }
+    }
+
+    document.getElementById("searchInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") executeSearch(e.target.value);
+    });
+
+    document.getElementById("addressJumpBtn").addEventListener("click", () => {
+      const addr = prompt("移動したい住所を入力してください：");
+      if (addr) executeSearch(addr);
+    });
+
+    document.getElementById("mySpotsBtn").addEventListener("click", () => {
+      showPinList(savedPins, `My配達地点（${savedPins.length}件）`);
+    });
+    document.getElementById("openListBtn").addEventListener("click", () => {
+      showPinList(savedPins, `配達リスト（${savedPins.length}件）`);
+    });
+    document.getElementById("menuBtn").addEventListener("click", () => {
+      showPinList(savedPins, `メニュー・登録一覧（担当: ${currentUser}）`);
+    });
+
+    function showPinList(list, title) {
+      closeSheets();
+      document.getElementById("listSheetTitle").textContent = title;
+      const container = document.getElementById("pinListContainer");
+      container.innerHTML = "";
+      list.forEach((p, idx) => {
+        const meta = parsePinExtra(p.memo);
+        const div = document.createElement("div");
+        div.style.cssText = "padding:12px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; gap:10px;";
+        div.innerHTML = `
+          <div style="flex:1; cursor:pointer;">
+            <div style="font-weight:900; font-size:15px;">${idx + 1}. ${p.name} ${meta.room ? `(${meta.room})` : ""}</div>
+            <div style="font-size:12px; color:#64748b;">${meta.address || ""} ${meta.text || ""}</div>
+          </div>
+          <button class="outline-teal-btn" style="padding:6px 12px;">▲ ナビ</button>
+        `;
+        div.querySelector("div").onclick = () => {
+          const lat = parseFloat(p.lat);
+          const lng = parseFloat(p.lng);
+          map.flyTo({ center: [lng, lat], zoom: 17 });
+          openDeliveryCardSheet({ lat, lng, num: idx + 1, items: [p] });
+        };
+        div.querySelector("button").onclick = () => {
+          openRoutePreview(parseFloat(p.lat), parseFloat(p.lng), p.name || "目的地");
+        };
+        container.appendChild(div);
+      });
+      document.getElementById("listSheet").style.display = "block";
+    }
+
+    // QRコード
+    let qrStream = null;
+    document.getElementById("qrBtn").addEventListener("click", async () => {
+      closeSheets();
+      document.getElementById("qrSheet").style.display = "block";
+      const video = document.getElementById("qrVideo");
+      qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      video.srcObject = qrStream;
+      video.play();
+      requestAnimationFrame(scanQrTick);
+    });
+
+    function scanQrTick() {
+      const video = document.getElementById("qrVideo");
+      const canvas = document.getElementById("qrCanvas");
+      if (!qrStream) return;
+      if (video.readyState === video.HAVE_ENOUGH_DATA) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const code = jsQR(img.data, img.width, img.height);
+        if (code && code.data) {
+          stopQrScan();
+          handleQrData(code.data);
+          return;
+        }
+      }
+      requestAnimationFrame(scanQrTick);
+    }
+
+    function stopQrScan() {
+      if (qrStream) {
+        qrStream.getTracks().forEach(t => t.stop());
+        qrStream = null;
+      }
+      document.getElementById("qrSheet").style.display = "none";
+    }
+
+    function handleQrData(text) {
+      const match = text.match(/(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)/);
+      if (match) {
+        const lat = parseFloat(match[1]);
+        const lng = parseFloat(match[2]);
+        map.flyTo({ center: [lng, lat], zoom: 17 });
+        openPinEditModal(null, lat, lng);
+      } else {
+        alert("読み取り内容: " + text);
+      }
+    }
+
+    // 右側ボタン
+    document.getElementById("zoomInBtn").addEventListener("click", () => {
+      if (map) map.zoomIn({ duration: 250 });
+    });
+    document.getElementById("zoomOutBtn").addEventListener("click", () => {
+      if (map) map.zoomOut({ duration: 250 });
+    });
+    document.getElementById("locateBtn").addEventListener("click", () => {
+      followUser = true;
+      if (userPos && map) {
+        map.easeTo({ center: [userPos.lng, userPos.lat], zoom: 17.5, duration: 500 });
+      }
+    });
+    document.getElementById("voiceToggleBtn").addEventListener("click", (e) => {
+      voiceEnabled = !voiceEnabled;
+      e.target.textContent = voiceEnabled ? "🔊" : "🔇";
+      e.target.classList.toggle("active", voiceEnabled);
+    });
+    document.getElementById("rerouteBtn").addEventListener("click", () => triggerReroute());
+    document.getElementById("syncBtn").addEventListener("click", () => fetchPins());
+    document.getElementById("endNavBtn").addEventListener("click", () => stopNavigation());
+
+    function closeSheets() {
+      document.querySelectorAll(".modal-sheet").forEach(el => el.style.display = "none");
+    }
+
+    function speakText(text, interrupt) {
+      if (!voiceEnabled || !("speechSynthesis" in window)) return;
+      if (interrupt) window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "ja-JP";
+      u.rate = 1.08;
+      window.speechSynthesis.speak(u);
+    }
+
+    function formatDistanceJapanese(meters) {
+      if (meters >= 1000) return `${(meters / 1000).toFixed(1)}キロ`;
+      return `${Math.max(50, Math.round(meters / 10) * 10)}メートル`;
+    }
+
+    function getCardinalDirection(deg) {
+      const dirs = ["北", "北東", "東", "南東", "南", "南西", "西", "北西"];
+      return dirs[Math.round(((deg % 360) / 45)) % 8];
+    }
+
+    function calcDistanceMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function calcBearing(lat1, lon1, lat2, lon2) {
+      const y = Math.sin((lon2 - lon1) * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180);
+      const x = Math.cos(lat1 * Math.PI / 180) * Math.sin(lat2 * Math.PI / 180) -
+        Math.sin(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.cos((lon2 - lon1) * Math.PI / 180);
+      return ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
+    }
+  </script>
+</body>
+</html>
