@@ -21,7 +21,7 @@
     }
 
     /* =======================================================
-       ログイン画面（2枚目画像 EFI Pocket 風ダークUI）
+       ログイン画面（ダークUI・上部ロゴ・中央ログイン・下部バージョン）
        ======================================================= */
     #loginOverlay {
       position: fixed; inset: 0; z-index: 9999;
@@ -30,9 +30,7 @@
       padding: calc(env(safe-area-inset-top, 16px) + 18px) 24px calc(env(safe-area-inset-bottom, 16px) + 22px);
       color: #ffffff;
     }
-    .login-brand-header {
-      text-align: left;
-    }
+    .login-brand-header { text-align: left; }
     .login-brand-logo {
       font-size: 24px; font-weight: 900; letter-spacing: -0.02em; line-height: 1.1;
     }
@@ -122,7 +120,7 @@
     .zoom-btn:first-child { border-bottom: 1px solid #f1f5f9; }
     .zoom-btn:active { background: #f1f5f9; }
 
-    /* 左下：速度計＆制限速度標識（検索UI格納に合わせて自動スライド） */
+    /* 左下：速度計＆制限速度標識 */
     #speedWidget {
       position: fixed; left: 12px; bottom: 266px;
       z-index: 140; display: flex; align-items: center; gap: 8px;
@@ -156,9 +154,7 @@
       cursor: pointer;
     }
 
-    /* =======================================================
-       下部メインドックシート（下に引き下げ・折り畳み対応）
-       ======================================================= */
+    /* 下部メインドックシート（下に引き下げ・折り畳み対応） */
     #mainBottomDock {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 220;
       background: #ffffff; color: #0f172a;
@@ -201,7 +197,6 @@
       cursor: pointer; flex-shrink: 0;
     }
 
-    /* 3つのアイコンアクション */
     .dock-action-grid {
       display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
       padding-bottom: 12px; border-bottom: 1px solid #f1f5f9;
@@ -214,7 +209,6 @@
     .dock-action-icon { font-size: 20px; color: #0284c7; font-weight: 900; }
     .dock-action-label { font-size: 11px; font-weight: 700; color: #475569; }
 
-    /* 配達地点ヘッダー＋直近ピンカード */
     .dock-section-header {
       display: flex; justify-content: space-between; align-items: center;
       margin-bottom: 8px;
@@ -254,9 +248,7 @@
     }
     .mini-nav-trigger span { font-size: 16px; line-height: 1.1; }
 
-    /* =======================================================
-       ルート検索結果プレビューバー（デモ走行 / ナビ開始）
-       ======================================================= */
+    /* ルート検索結果プレビューバー */
     #routePreviewBar {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 260;
       background: #ffffff; color: #0f172a;
@@ -281,9 +273,7 @@
       cursor: pointer;
     }
 
-    /* =======================================================
-       ナビ案内中トップHUD（Googleマップ風グリーンバナー＋レーン誘導）
-       ======================================================= */
+    /* ナビ中トップHUD */
     #navHudTop {
       position: fixed; top: calc(env(safe-area-inset-top, 8px) + 6px);
       left: 10px; right: 10px; z-index: 200;
@@ -347,9 +337,7 @@
       font-size: 14px; font-weight: 800; cursor: pointer;
     }
 
-    /* =======================================================
-       お絵描きモード（ペンの太さ調節＋塗りつぶし図形のサイズ調節）
-       ======================================================= */
+    /* お絵描きモード */
     #drawTopBar {
       position: fixed; top: calc(env(safe-area-inset-top, 12px) + 8px);
       left: 12px; right: 12px; z-index: 350;
@@ -418,9 +406,7 @@
       box-shadow: 0 4px 10px rgba(0,0,0,0.2); cursor: pointer;
     }
 
-    /* =======================================================
-       配達カード＆登録シート
-       ======================================================= */
+    /* 配達カード＆登録シート */
     .modal-sheet {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 550;
       background: #ffffff; color: #0f172a;
@@ -447,7 +433,6 @@
       border-radius: 12px; padding: 12px; margin-bottom: 8px; cursor: pointer;
     }
 
-    /* 地図上の番号ピン */
     .num-badge-pin {
       width: 34px; height: 34px; border-radius: 50%;
       background: #ffffff; border: 2.5px solid #f97316;
@@ -470,7 +455,6 @@
       box-shadow: 0 2px 6px rgba(0,0,0,0.25);
     }
 
-    /* 自車マーカー */
     .car-marker {
       width: 34px; height: 34px;
       display: flex; align-items: center; justify-content: center;
@@ -487,7 +471,7 @@
 </head>
 <body>
 
-  <!-- 2枚目画像準拠：ダークログイン画面 -->
+  <!-- ダークログイン画面 -->
   <div id="loginOverlay">
     <div class="login-brand-header">
       <div class="login-brand-logo">
@@ -506,7 +490,7 @@
       <div id="loginError" class="login-err"></div>
     </div>
 
-    <div class="login-version-footer">Ver 2.4.0</div>
+    <div class="login-version-footer">Ver 2.5.0</div>
   </div>
 
   <!-- 地図 -->
@@ -541,7 +525,7 @@
     <div class="speed-limit-sign" id="speedLimitSign" title="タップで制限速度切替">50</div>
   </div>
 
-  <!-- 下部メインドックシート（スワイプ＆ボタンで下に格納可能） -->
+  <!-- 下部メインドックシート -->
   <div id="mainBottomDock">
     <div class="dock-drag-area" id="dockDragArea">
       <div class="dock-handle"></div>
@@ -587,7 +571,7 @@
     </div>
   </div>
 
-  <!-- ルート検索結果プレビューバー（デモ走行 / ナビ開始） -->
+  <!-- ルート検索結果プレビューバー -->
   <div id="routePreviewBar">
     <div>
       <div class="preview-eta-time" id="previewArrivalText">--:-- <span style="font-size:13px; font-weight:700;">到着予定</span></div>
@@ -618,7 +602,7 @@
     </div>
   </div>
 
-  <!-- ナビ中ボトムバー -->
+  <!-- ナビ中ボトムバー（リアルタイム残り時間・残り距離・到着時刻更新） -->
   <div id="navHudBottom">
     <div>
       <div class="eta-time" id="etaDuration">-- 分</div>
@@ -642,7 +626,7 @@
     <button class="draw-mini-btn" id="clearDrawBtn" title="全消去">🗑</button>
   </div>
 
-  <!-- お絵描きモード下部ツールパレット（バイク便項目削除済） -->
+  <!-- お絵描きモード下部ツールパレット -->
   <div id="drawPaletteSheet">
     <div class="draw-tabs">
       <div class="draw-tab active" data-tool="stamp">スタンプ</div>
@@ -659,7 +643,6 @@
       <div class="color-dot" data-color="#a855f7" style="background:#a855f7;"></div>
     </div>
 
-    <!-- スタンプ選択（バイク項目なし） -->
     <div class="stamp-grid" id="stampGrid">
       <div class="stamp-item selected" data-stamp="🅿️ 駐車"><span class="stamp-emoji">🅿️</span>駐車場</div>
       <div class="stamp-item" data-stamp="🚪 入口"><span class="stamp-emoji">🚪</span>入口</div>
@@ -668,12 +651,10 @@
       <div class="stamp-item" data-stamp="⚠️ 注意"><span class="stamp-emoji">⚠️</span>注意</div>
     </div>
 
-    <!-- 付箋ヒント -->
     <div id="stickyHintBox" style="display:none; text-align:center; font-size:13px; font-weight:700; color:#334155; padding:8px 0;">
       地図上の貼りたい場所をタップして建物名・表札を入力します
     </div>
 
-    <!-- 建物ぬり図形サイズ調節パネル -->
     <div id="buildingSizePanel" class="slider-control-box" style="display:none;">
       <div style="font-size:11px; color:#0d9488; font-weight:800; margin-bottom:4px;">地図をタップして図形を配置後、下のバーで大きさ・向きを調節できます</div>
       <div class="slider-row">
@@ -690,7 +671,6 @@
       </div>
     </div>
 
-    <!-- マーカーペン太さ調節パネル -->
     <div id="penWidthPanel" class="slider-control-box" style="display:none;">
       <div style="font-size:11px; color:#0d9488; font-weight:800; margin-bottom:4px;">地図上を指でなぞってルートや矢印を描けます</div>
       <div class="slider-row">
@@ -718,7 +698,7 @@
     </div>
   </div>
 
-  <!-- シンプル登録＆編集フォームシート（バイク便文言なし） -->
+  <!-- 登録＆編集フォームシート -->
   <div class="modal-sheet" id="pinSheet">
     <div class="sheet-header">
       <h3 class="sheet-title" id="pinSheetTitle">配達先メモ登録</h3>
@@ -799,16 +779,20 @@
     let currentStepIndex = 0;
     let spokenFlags = {};
     let hasSpokenInitialMove = false;
+    let totalRouteDistance = 0;
+    let totalRouteDuration = 0;
 
     // リルート制御
     let offRouteCount = 0;
     let isRerouting = false;
     let lastRerouteTime = 0;
 
-    // 速度制限キャッシュ
+    // 速度制限データ（道路形状ポリライン配列で高精度マッチング）
     let currentSpeedLimit = 50;
-    let routeSpeedSegments = [];
+    let roadSpeedWays = []; // [{ coords: [[lng, lat], ...], maxspeed: 40 }]
     let routeTrafficSignals = [];
+    let lastLocalSpeedFetchPos = null;
+    let lastLocalSpeedFetchTime = 0;
     let lastOverspeedSpoken = 0;
     const LIMIT_CYCLE = [30, 40, 50, 60, 80];
 
@@ -828,7 +812,7 @@
     let isDrawingStroke = false;
 
     // ==========================================
-    // 2. 下部検索ドックの上下スライド（下に引き下げ・格納）
+    // 2. 下部検索ドックの上下スライド
     // ==========================================
     const mainBottomDock = document.getElementById("mainBottomDock");
     const toggleDockBtn = document.getElementById("toggleDockBtn");
@@ -846,12 +830,10 @@
       setDockCollapsed(!isDockCollapsed);
     });
 
-    // 検索入力をタップしたら自動で展開する
     document.getElementById("searchInput").addEventListener("focus", () => {
       if (isDockCollapsed) setDockCollapsed(false);
     });
 
-    // ハンドルバーのタップ＆上下スワイプ検知
     let touchStartY = 0;
     const dockDragArea = document.getElementById("dockDragArea");
     dockDragArea.addEventListener("touchstart", (e) => {
@@ -859,17 +841,11 @@
     }, { passive: true });
     dockDragArea.addEventListener("touchend", (e) => {
       const diffY = e.changedTouches[0].clientY - touchStartY;
-      if (Math.abs(diffY) < 12) {
-        setDockCollapsed(!isDockCollapsed);
-      } else if (diffY > 20) {
-        setDockCollapsed(true);
-      } else if (diffY < -20) {
-        setDockCollapsed(false);
-      }
+      if (Math.abs(diffY) < 12) setDockCollapsed(!isDockCollapsed);
+      else if (diffY > 20) setDockCollapsed(true);
+      else if (diffY < -20) setDockCollapsed(false);
     });
-    dockDragArea.addEventListener("click", () => {
-      setDockCollapsed(!isDockCollapsed);
-    });
+    dockDragArea.addEventListener("click", () => setDockCollapsed(!isDockCollapsed));
 
     // ==========================================
     // 3. 時計・ログイン制御
@@ -959,7 +935,6 @@
             paint: { "line-color": "#3b82f6", "line-width": 7 }
           });
 
-          // 建物ぬり図形レイヤー
           map.addSource("custom-buildings", {
             type: "geojson",
             data: { type: "FeatureCollection", features: [] }
@@ -968,22 +943,15 @@
             id: "custom-buildings-fill",
             type: "fill",
             source: "custom-buildings",
-            paint: {
-              "fill-color": ["get", "color"],
-              "fill-opacity": 0.48
-            }
+            paint: { "fill-color": ["get", "color"], "fill-opacity": 0.48 }
           });
           map.addLayer({
             id: "custom-buildings-line",
             type: "line",
             source: "custom-buildings",
-            paint: {
-              "line-color": ["get", "color"],
-              "line-width": 2.5
-            }
+            paint: { "line-color": ["get", "color"], "line-width": 2.5 }
           });
 
-          // 手書きマーカーペンレイヤー
           map.addSource("custom-markers", {
             type: "geojson",
             data: { type: "FeatureCollection", features: [] }
@@ -1014,7 +982,6 @@
           openPinEditModal(null, e.lngLat.lat, e.lngLat.lng);
         });
 
-        // マーカーペン手書き操作
         map.on("mousedown", (e) => {
           if (isDrawMode && activeDrawTool === "marker") {
             isDrawingStroke = true;
@@ -1355,11 +1322,27 @@
         });
       }
 
+      // ナビ外でも現在地周辺の道路制限速度を定期取得
+      if (!isNavigating && shouldFetchLocalRoadData(displayLat, displayLng)) {
+        fetchRoadDataAroundArea(
+          displayLat - 0.004, displayLng - 0.004,
+          displayLat + 0.004, displayLng + 0.004
+        );
+      }
+
+      // 制限速度の高速反映 ＆ 超過警告
       updateSpeedAndLimit(displayLat, displayLng, speedKmh);
 
+      // ナビ案内進行 ＆ 残り距離・到着予定時刻のリアルタイム更新
       if (isNavigating) {
         updateNavigationProgress(displayLat, displayLng, speedKmh);
       }
+    }
+
+    function shouldFetchLocalRoadData(lat, lng) {
+      if (Date.now() - lastLocalSpeedFetchTime < 15000) return false;
+      if (!lastLocalSpeedFetchPos) return true;
+      return calcDistanceMeters(lat, lng, lastLocalSpeedFetchPos.lat, lastLocalSpeedFetchPos.lng) > 250;
     }
 
     function snapToRoute(lat, lng, coords) {
@@ -1394,7 +1377,7 @@
     }
 
     // ==========================================
-    // 7. ルートプレビュー確認（デモ走行 / ナビ開始）＆ 本番ナビ開始
+    // 7. ルートプレビュー確認 ＆ 本番ナビ開始
     // ==========================================
     async function openRoutePreview(destLat, destLng, destName) {
       closeSheets();
@@ -1486,6 +1469,8 @@
         const route = data.routes[0];
         routeCoords = route.geometry.coordinates;
         routeSteps = route.legs[0].steps || [];
+        totalRouteDistance = route.distance;
+        totalRouteDuration = route.duration;
         currentStepIndex = 0;
         spokenFlags = {};
 
@@ -1501,8 +1486,7 @@
 
         document.getElementById("previewArrivalText").innerHTML = `${hh}:${mm} <span style="font-size:13px; font-weight:700;">到着予定</span>`;
         document.getElementById("previewDistDurText").textContent = `所要 ${mins}分 ・ ${km} km`;
-        document.getElementById("etaDuration").textContent = `${mins} 分`;
-        document.getElementById("etaDistance").textContent = `${km} km ・ ${hh}:${mm} 到着予定`;
+        updateEtaDisplay(route.distance, route.duration);
 
         updateHudStepDisplay();
         prefetchRouteRoadData(routeCoords);
@@ -1511,6 +1495,18 @@
       }
     }
 
+    function updateEtaDisplay(remMeters, remSeconds) {
+      const mins = Math.max(1, Math.round(remSeconds / 60));
+      const km = (remMeters / 1000).toFixed(1);
+      const arrival = new Date(Date.now() + remSeconds * 1000);
+      const hh = String(arrival.getHours()).padStart(2, "0");
+      const mm = String(arrival.getMinutes()).padStart(2, "0");
+
+      document.getElementById("etaDuration").textContent = `${mins} 分`;
+      document.getElementById("etaDistance").textContent = `${km} km ・ ${hh}:${mm} 到着予定`;
+    }
+
+    // ルート全体の道路形状（線分）と信号機を取得
     async function prefetchRouteRoadData(coords) {
       if (!coords || coords.length < 2) return;
       let minLat = 90, maxLat = -90, minLng = 180, maxLng = -180;
@@ -1521,8 +1517,15 @@
         if (lng > maxLng) maxLng = lng;
       });
       const pad = 0.003;
-      const bbox = `${minLat - pad},${minLng - pad},${maxLat + pad},${maxLng + pad}`;
-      const query = `[out:json][timeout:10];(way["highway"]["maxspeed"](${bbox});node["highway"="traffic_signals"](${bbox}););out center;`;
+      await fetchRoadDataAroundArea(minLat - pad, minLng - pad, maxLat + pad, maxLng + pad);
+    }
+
+    async function fetchRoadDataAroundArea(minLat, minLng, maxLat, maxLng) {
+      lastLocalSpeedFetchTime = Date.now();
+      lastLocalSpeedFetchPos = { lat: (minLat + maxLat) / 2, lng: (minLng + maxLng) / 2 };
+
+      const bbox = `${minLat},${minLng},${maxLat},${maxLng}`;
+      const query = `[out:json][timeout:12];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)$"](${bbox});node["highway"="traffic_signals"](${bbox}););out body;>;out skel qt;`;
 
       try {
         const res = await fetch("https://overpass-api.de/api/interpreter", {
@@ -1530,25 +1533,50 @@
           body: "data=" + encodeURIComponent(query)
         });
         const data = await res.json();
-        const speeds = [];
+        const nodesMap = {};
+        const ways = [];
         const signals = [];
 
         (data.elements || []).forEach(el => {
-          if (el.type === "way" && el.tags && el.tags.maxspeed && el.center) {
-            const parsed = parseInt(el.tags.maxspeed, 10);
-            if (!isNaN(parsed)) speeds.push({ lat: el.center.lat, lng: el.center.lon, maxspeed: parsed });
-          } else if (el.type === "node" && el.tags && el.tags.highway === "traffic_signals") {
-            signals.push({ lat: el.lat, lng: el.lon });
+          if (el.type === "node") {
+            nodesMap[el.id] = [el.lon, el.lat];
+            if (el.tags && el.tags.highway === "traffic_signals") {
+              signals.push({ lat: el.lat, lng: el.lon });
+            }
           }
         });
 
-        routeSpeedSegments = speeds;
-        routeTrafficSignals = signals;
+        (data.elements || []).forEach(el => {
+          if (el.type === "way" && el.nodes && el.tags && el.tags.highway) {
+            const wayCoords = el.nodes.map(nid => nodesMap[nid]).filter(Boolean);
+            if (wayCoords.length < 2) return;
+
+            let speed = null;
+            if (el.tags.maxspeed) {
+              const parsed = parseInt(el.tags.maxspeed, 10);
+              if (!isNaN(parsed)) speed = parsed;
+            }
+            // maxspeed未設定の道路は日本の道路種別から自動推定
+            if (!speed) {
+              const hw = el.tags.highway;
+              if (hw === "living_street" || hw === "residential") speed = 30;
+              else if (hw === "unclassified" || hw === "tertiary") speed = 40;
+              else if (hw === "secondary" || hw === "primary") speed = 50;
+              else if (hw === "trunk") speed = 60;
+              else if (hw === "motorway") speed = 80;
+              else speed = 50;
+            }
+            ways.push({ coords: wayCoords, maxspeed: speed });
+          }
+        });
+
+        if (ways.length > 0) roadSpeedWays = ways;
+        if (signals.length > 0) routeTrafficSignals = signals;
       } catch (e) {}
     }
 
     // ==========================================
-    // 8. 自然な日本語音声案内 ＆ レーン誘導
+    // 8. ナビ進行・残り距離＆到着時刻リアルタイム更新・音声案内
     // ==========================================
     function updateNavigationProgress(lat, lng, speedKmh) {
       if (!routeSteps.length) return;
@@ -1573,17 +1601,33 @@
       const [maneuverLng, maneuverLat] = step.maneuver.location;
       const distToManeuver = calcDistanceMeters(lat, lng, maneuverLat, maneuverLng);
 
+      // 次の曲がり角までの残り距離表示を更新
       document.getElementById("navStepDist").textContent =
         distToManeuver >= 1000 ? `${(distToManeuver / 1000).toFixed(1)}km` : `${Math.round(distToManeuver)}m`;
 
+      // 目的地までの残り総距離・残り総時間をリアルタイム計算して下部バー更新
+      let remainingMeters = distToManeuver;
+      let remainingSeconds = step.distance > 0
+        ? step.duration * Math.min(1, distToManeuver / step.distance)
+        : 0;
+
+      for (let i = currentStepIndex + 1; i < routeSteps.length; i++) {
+        remainingMeters += routeSteps[i].distance || 0;
+        remainingSeconds += routeSteps[i].duration || 0;
+      }
+      updateEtaDisplay(remainingMeters, remainingSeconds);
+
+      // ステップ進行判定
       if (distToManeuver < 22 && currentStepIndex < routeSteps.length - 1) {
         currentStepIndex++;
         updateHudStepDisplay();
         return;
       }
 
+      // 到着判定
       if (step.maneuver.type === "arrive" && distToManeuver < 35 && !spokenFlags["arrive"]) {
         spokenFlags["arrive"] = true;
+        updateEtaDisplay(0, 0);
         const side = determineDestinationSide(lat, lng, userPos.heading, navDestination.lat, navDestination.lng);
         speakText(`目的地は${side}です。目的地周辺です。お疲れ様でした。`, true);
         setTimeout(() => stopNavigation(), 4500);
@@ -1729,21 +1773,23 @@
     }
 
     // ==========================================
-    // 9. 制限速度の高速反映 ＆ 超過警告
+    // 9. 制限速度の線分判定マッチング ＆ 超過音声警告
     // ==========================================
     function updateSpeedAndLimit(lat, lng, speedKmh) {
       document.getElementById("speedValue").textContent = speedKmh;
 
-      if (routeSpeedSegments.length > 0) {
-        let bestDist = 45;
+      if (roadSpeedWays.length > 0) {
+        let bestDist = 35;
         let matchedLimit = null;
-        for (const seg of routeSpeedSegments) {
-          const d = calcDistanceMeters(lat, lng, seg.lat, seg.lng);
-          if (d < bestDist) {
-            bestDist = d;
-            matchedLimit = seg.maxspeed;
+
+        for (const way of roadSpeedWays) {
+          const snap = snapToRoute(lat, lng, way.coords);
+          if (snap.distance < bestDist) {
+            bestDist = snap.distance;
+            matchedLimit = way.maxspeed;
           }
         }
+
         if (matchedLimit !== null && matchedLimit !== currentSpeedLimit) {
           currentSpeedLimit = matchedLimit;
           document.getElementById("speedLimitSign").textContent = currentSpeedLimit;
@@ -1753,9 +1799,9 @@
       const widget = document.getElementById("speedWidget");
       if (speedKmh > currentSpeedLimit) {
         widget.classList.add("overspeed");
-        if (Date.now() - lastOverspeedSpoken > 10000) {
+        if (Date.now() - lastOverspeedSpoken > 9000) {
           lastOverspeedSpoken = Date.now();
-          speakText("速度超過です", true);
+          speakText(`速度超過です。${currentSpeedLimit}キロ制限です。`, true);
         }
       } else {
         widget.classList.remove("overspeed");
@@ -1786,7 +1832,9 @@
         const nextIdx = Math.min(simProgressIdx + 1, routeCoords.length - 1);
         const [nLng, nLat] = routeCoords[nextIdx];
         const heading = calcBearing(lat, lng, nLat, nLng);
-        handlePositionUpdate(lat, lng, heading, 45);
+        // デモ走行中は制限速度+5kmで走らせて超過警告も確認可能
+        const simSpeed = currentSpeedLimit + 5;
+        handlePositionUpdate(lat, lng, heading, simSpeed);
         simProgressIdx++;
       }, 700);
     }
