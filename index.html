@@ -540,7 +540,7 @@
      <div id="loginError" class="login-err"></div>
    </div>
 
-   <div class="login-version-footer">Ver 2.7.1</div>
+   <div class="login-version-footer">Ver 2.7.2</div>
  </div>
 
  <!-- 地図 -->
@@ -581,10 +581,10 @@
      <div class="dock-handle"></div>
    </div>
    <div class="dock-search-row">
-     <div class="dock-search-wrap">
-       <span style="color:#64748b;">🔍</span>
-       <input type="text" id="searchInput" class="dock-search-input" placeholder="住所・番地・建物名・メモで検索" autocomplete="off" />
-     </div>
+     <form class="dock-search-wrap" onsubmit="event.preventDefault(); executeSearch(document.getElementById('searchInput').value);">
+       <span style="color:#64748b; cursor:pointer;" onclick="executeSearch(document.getElementById('searchInput').value)">🔍</span>
+       <input type="search" id="searchInput" class="dock-search-input" placeholder="住所・番地・建物名・メモで検索" enterkeyhint="search" autocomplete="off" />
+     </form>
      <button class="dock-circle-btn" id="toggleDockBtn" title="検索パネルを下に下げる">⌄</button>
      <button class="dock-circle-btn" id="menuBtn" title="メニュー・ログアウト">☰</button>
    </div>
@@ -2326,10 +2326,10 @@ function setTargetFlag(lat, lng) {
        .replace(/[\u30a1-\u30f6]/g, s => String.fromCharCode(s.charCodeAt(0) - 0x60));
    }
 
-   function normalizeAddressQuery(str) {
+  function normalizeAddressQuery(str) {
      return (str || "")
        .replace(/[０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
-       .replace(/[ー－―‐]/g, "-")
+       .replace(/[ー－―‐−–—]/g, "-")
        .replace(/(\d+)番地?(\d+)号?/g, "$1-$2")
        .replace(/(\d+)番地?/g, "$1")
        .replace(/\s+/g, " ")
@@ -2337,8 +2337,10 @@ function setTargetFlag(lat, lng) {
    }
 
    async function executeSearch(queryText) {
-     const q = (queryText || "").trim();
+     const inputEl = document.getElementById("searchInput");
+     const q = (queryText !== undefined ? queryText : inputEl.value).trim();
      if (!q) return;
+     inputEl.blur(); // iPhoneのキーボードを閉じて地図を見やすくする
 
      // 1. 登録済み配達メモから一致検索
      const tokens = normalizeText(q).split(/\s+/);
@@ -2353,31 +2355,45 @@ function setTargetFlag(lat, lng) {
      }
 
      const cleanQ = normalizeAddressQuery(q);
+     // 「北海道虻田郡倶知安町高砂51-1」→「北海道倶知安町高砂51-1」のように郡名を除いたパターンも生成
+     const noGunQ = cleanQ.replace(/([^\s]+?[都道府県])?[^\s]+?郡([^\s]+?[町村])/g, "$1$2");
+     const baseVariants = Array.from(new Set([cleanQ, noGunQ].filter(Boolean)));
      const candidates = [];
 
      // 2. Nominatim（番地・号・建物番号まで対応）
-     try {
-       const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=jp&addressdetails=1&limit=8&q=${encodeURIComponent(cleanQ)}`;
-       const nomRes = await fetch(nomUrl);
-       if (nomRes.ok) {
-         const nomList = await nomRes.json();
-         (nomList || []).forEach(item => {
-           candidates.push({
-             source: "番地・地図一致",
-             title: cleanQ,
-             sub: item.display_name,
-             lat: parseFloat(item.lat),
-             lng: parseFloat(item.lon)
+     for (const vq of baseVariants) {
+       try {
+         const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=jp&addressdetails=1&limit=6&q=${encodeURIComponent(vq)}`;
+         const nomRes = await fetch(nomUrl);
+         if (nomRes.ok) {
+           const nomList = await nomRes.json();
+           (nomList || []).forEach(item => {
+             const lat = parseFloat(item.lat);
+             const lng = parseFloat(item.lon);
+             if (!candidates.some(c => calcDistanceMeters(c.lat, c.lng, lat, lng) < 15)) {
+               candidates.push({
+                 source: "番地・地図一致",
+                 title: cleanQ,
+                 sub: item.display_name,
+                 lat,
+                 lng
+               });
+             }
            });
-         });
-       }
-     } catch (e) {}
+         }
+       } catch (e) {}
+       if (candidates.length > 0) break;
+     }
 
-     // 3. 国土地理院 住所検索API（フル住所＋番地を除いた町丁目でもフォールバック検索）
-     const townOnlyQ = cleanQ.replace(/[\s\-]*\d+(?:-\d+)*$/, "").trim();
-     const gsiQueries = townOnlyQ && townOnlyQ !== cleanQ ? [cleanQ, townOnlyQ] : [cleanQ];
+     // 3. 国土地理院 住所検索API（フル住所 ＋ 番地を除いた町丁目でも検索）
+     const gsiQueries = [];
+     baseVariants.forEach(vq => {
+       gsiQueries.push(vq);
+       const townOnly = vq.replace(/[\s\-]*\d+(?:-\d+)*$/, "").trim();
+       if (townOnly && townOnly !== vq) gsiQueries.push(townOnly);
+     });
 
-     for (const gq of gsiQueries) {
+     for (const gq of Array.from(new Set(gsiQueries))) {
        try {
          const gsiRes = await fetch(`https://msearch.gsi.go.jp/address-search/AddressSearch?q=${encodeURIComponent(gq)}`);
          if (gsiRes.ok) {
@@ -2386,9 +2402,10 @@ function setTargetFlag(lat, lng) {
              const [lng, lat] = item.geometry.coordinates;
              const isDup = candidates.some(c => calcDistanceMeters(c.lat, c.lng, lat, lng) < 15);
              if (!isDup) {
+               const isExact = baseVariants.includes(gq);
                candidates.push({
-                 source: gq === cleanQ ? "国土地理院・一致" : "町丁目エリア（旗を微調整可）",
-                 title: gq === cleanQ ? (item.properties.title || cleanQ) : `${item.properties.title}（${cleanQ}付近）`,
+                 source: isExact ? "国土地理院・一致" : "町丁目エリア（旗を微調整可）",
+                 title: isExact ? (item.properties.title || cleanQ) : `${item.properties.title}（${cleanQ}付近）`,
                  sub: `緯度 ${lat.toFixed(5)}, 経度 ${lng.toFixed(5)}`,
                  lat,
                  lng
@@ -2400,7 +2417,7 @@ function setTargetFlag(lat, lng) {
      }
 
      if (candidates.length === 0) {
-       alert("該当する住所・番地が見つかりませんでした。市町村名から入力してみてください（例：伊達市末永町 39-8）。");
+       alert(`「${cleanQ}」が見つかりませんでした。町名まで（例：倶知安町高砂）で検索すると近くへ移動します。`);
        return;
      }
 
@@ -2443,6 +2460,19 @@ function setTargetFlag(lat, lng) {
      document.getElementById("listSheet").style.display = "block";
    }
 
+   document.getElementById("addressJumpBtn").addEventListener("click", () => {
+     const currentVal = document.getElementById("searchInput").value.trim();
+     if (currentVal) {
+       executeSearch(currentVal);
+     } else {
+       const addr = prompt("検索したい住所・番地を入力してください（例：倶知安町高砂 51-1）：");
+       if (addr) {
+         document.getElementById("searchInput").value = addr;
+         executeSearch(addr);
+       }
+     }
+   });
+  
    function showPinList(list, title) {
      closeSheets();
      document.getElementById("listSheetTitle").textContent = title;
