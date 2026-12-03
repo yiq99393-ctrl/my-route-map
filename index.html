@@ -14,8 +14,9 @@
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
+      position: fixed; inset: 0;
       margin: 0; padding: 0; width: 100%; height: 100%;
-      overflow: hidden; background: #121212;
+      overflow: hidden; background: #e5e7eb;
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
       color: #0f172a;
     }
@@ -73,8 +74,8 @@
       text-align: center; font-size: 13px; color: #6b7280; font-weight: 600;
     }
 
-    /* 地図コンテナ */
-    #map { position: absolute; inset: 0; width: 100%; height: 100%; }
+    /* 地図コンテナ（下部ホームバー最下部までフル表示） */
+    #map { position: fixed; inset: 0; width: 100%; height: 100%; }
 
     /* 左上：時刻・担当バッジ */
     #topLeftBadge {
@@ -133,7 +134,7 @@
       bottom: calc(env(safe-area-inset-bottom, 12px) + 86px);
     }
     body.nav-active #speedWidget {
-      bottom: calc(env(safe-area-inset-bottom, 12px) + 84px);
+      bottom: calc(env(safe-area-inset-bottom, 20px) + 92px);
     }
     #speedWidget.overspeed {
       background: #dc2626; border-color: #fecaca; color: #ffffff;
@@ -322,7 +323,7 @@
     /* ナビ中ボトムバー */
     #navHudBottom {
       position: fixed; left: 10px; right: 10px;
-      bottom: calc(env(safe-area-inset-bottom, 10px) + 8px);
+      bottom: calc(env(safe-area-inset-bottom, 20px) + 12px);
       z-index: 200; background: #ffffff; color: #0f172a;
       border: 1px solid #cbd5e1; border-radius: 16px;
       padding: 12px 16px; display: none;
@@ -490,7 +491,7 @@
       <div id="loginError" class="login-err"></div>
     </div>
 
-    <div class="login-version-footer">Ver 2.5.0</div>
+    <div class="login-version-footer">Ver 2.6.0</div>
   </div>
 
   <!-- 地図 -->
@@ -602,7 +603,7 @@
     </div>
   </div>
 
-  <!-- ナビ中ボトムバー（リアルタイム残り時間・残り距離・到着時刻更新） -->
+  <!-- ナビ中ボトムバー -->
   <div id="navHudBottom">
     <div>
       <div class="eta-time" id="etaDuration">-- 分</div>
@@ -710,7 +711,7 @@
 
     <input type="text" id="pinAddressInput" class="form-input" placeholder="住所（例：札幌市東区北22条東22...）" />
     <div class="form-grid-2">
-      <input type="text" id="pinNameInput" class="form-input" placeholder="建物名・表札名" />
+      <input type="text" id="pinNameInput" class="form-input" placeholder="建物名・表札名（自宅なら「自宅」）" />
       <input type="text" id="pinRoomInput" class="form-input" placeholder="部屋番号・階（例：302号室）" />
     </div>
     <input type="text" id="pinFacilityInput" class="form-input" placeholder="建物情報（例：オートロック有・裏口から入る）" />
@@ -778,23 +779,27 @@
     let routeSteps = [];
     let currentStepIndex = 0;
     let spokenFlags = {};
-    let hasSpokenInitialMove = false;
-    let totalRouteDistance = 0;
-    let totalRouteDuration = 0;
+    let lastStraightSpokenTime = 0;
 
     // リルート制御
     let offRouteCount = 0;
     let isRerouting = false;
     let lastRerouteTime = 0;
 
-    // 速度制限データ（道路形状ポリライン配列で高精度マッチング）
+    // 速度制限・道路情報キャッシュ（信号機・一時停止・踏切・ゾーン30）
     let currentSpeedLimit = 50;
-    let roadSpeedWays = []; // [{ coords: [[lng, lat], ...], maxspeed: 40 }]
+    let roadSpeedWays = []; // [{ coords: [[lng, lat], ...], maxspeed: 40, isZone30: false }]
     let routeTrafficSignals = [];
+    let routeStopSigns = [];
+    let routeLevelCrossings = [];
     let lastLocalSpeedFetchPos = null;
     let lastLocalSpeedFetchTime = 0;
     let lastOverspeedSpoken = 0;
     const LIMIT_CYCLE = [30, 40, 50, 60, 80];
+
+    // 都道府県境チェック用
+    let currentPrefecture = "";
+    let lastPrefCheckTime = 0;
 
     // 管理者デモ走行
     let simTimer = null;
@@ -812,7 +817,92 @@
     let isDrawingStroke = false;
 
     // ==========================================
-    // 2. 下部検索ドックの上下スライド
+    // 2. チャイム音「ポン♪」生成 ＆ 優しい女性声1.2倍速
+    // ==========================================
+    let audioCtx = null;
+    let selectedFemaleVoice = null;
+
+    function loadPreferredJapaneseVoice() {
+      if (!("speechSynthesis" in window)) return;
+      const voices = window.speechSynthesis.getVoices();
+      const jaVoices = voices.filter(v => v.lang && v.lang.toLowerCase().includes("ja"));
+      if (!jaVoices.length) return;
+
+      // iOS / Android / Chrome の自然な日本語女性声を優先選択
+      const preferredNames = ["kyoko", "o-ren", "nanami", "haruka", "sayaka", "female", "google 日本語"];
+      for (const kw of preferredNames) {
+        const found = jaVoices.find(v => v.name.toLowerCase().includes(kw));
+        if (found) {
+          selectedFemaleVoice = found;
+          return;
+        }
+      }
+      selectedFemaleVoice = jaVoices[0];
+    }
+
+    if ("speechSynthesis" in window) {
+      loadPreferredJapaneseVoice();
+      window.speechSynthesis.onvoiceschanged = loadPreferredJapaneseVoice;
+    }
+
+    function playChimePon() {
+      return new Promise((resolve) => {
+        try {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) {
+            resolve();
+            return;
+          }
+          if (!audioCtx) audioCtx = new AudioContextClass();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+
+          // カーナビ風の優しい「ポン♪」（F5: 約698Hz → 柔らかく減衰）
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(698.46, now);
+          osc.frequency.exponentialRampToValueAtTime(692.0, now + 0.35);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.22, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.38);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          osc.start(now);
+          osc.stop(now + 0.4);
+
+          setTimeout(resolve, 340);
+        } catch (e) {
+          resolve();
+        }
+      });
+    }
+
+    async function speakWithChime(text, interrupt = false, withPon = true) {
+      if (!voiceEnabled || !("speechSynthesis" in window)) return;
+      if (interrupt) {
+        window.speechSynthesis.cancel();
+      }
+      if (withPon) {
+        await playChimePon();
+      }
+      if (!selectedFemaleVoice) loadPreferredJapaneseVoice();
+
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "ja-JP";
+      if (selectedFemaleVoice) u.voice = selectedFemaleVoice;
+      u.rate = 1.2;    // 1.2x speed
+      u.pitch = 1.08;  // 優しく聞き取りやすい女性トーン
+      u.volume = 1.0;
+      window.speechSynthesis.speak(u);
+    }
+
+    // ==========================================
+    // 3. 下部検索ドックの上下スライド
     // ==========================================
     const mainBottomDock = document.getElementById("mainBottomDock");
     const toggleDockBtn = document.getElementById("toggleDockBtn");
@@ -848,7 +938,7 @@
     dockDragArea.addEventListener("click", () => setDockCollapsed(!isDockCollapsed));
 
     // ==========================================
-    // 3. 時計・ログイン制御
+    // 4. 時計・ログイン制御
     // ==========================================
     setInterval(() => {
       const now = new Date();
@@ -863,6 +953,13 @@
 
     document.getElementById("loginForm").addEventListener("submit", (e) => {
       e.preventDefault();
+      // ユーザー操作タイミングで音声コンテキストをアンロック
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass && !audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      } catch (err) {}
+
       const inputEl = document.getElementById("staffCodeInput");
       const code = inputEl.value.trim();
       inputEl.value = "";
@@ -892,7 +989,7 @@
     });
 
     // ==========================================
-    // 4. 地図初期化（MapLibre GL JS）
+    // 5. 地図初期化（MapLibre GL JS）
     // ==========================================
     function initApp() {
       if (!map) {
@@ -1041,7 +1138,7 @@
     }
 
     // ==========================================
-    // 5. お絵描きモード
+    // 6. お絵描きモード
     // ==========================================
     document.getElementById("drawModeBtn").addEventListener("click", () => {
       if (isNavigating || isPreviewingRoute) return;
@@ -1267,7 +1364,7 @@
     }
 
     // ==========================================
-    // 6. GPS追跡 ＆ 道路スナップ処理
+    // 7. GPS追跡 ＆ 道路スナップ処理 ＆ 県境チェック
     // ==========================================
     function startGpsTracking() {
       if (!navigator.geolocation) return;
@@ -1322,7 +1419,6 @@
         });
       }
 
-      // ナビ外でも現在地周辺の道路制限速度を定期取得
       if (!isNavigating && shouldFetchLocalRoadData(displayLat, displayLng)) {
         fetchRoadDataAroundArea(
           displayLat - 0.004, displayLng - 0.004,
@@ -1330,13 +1426,34 @@
         );
       }
 
-      // 制限速度の高速反映 ＆ 超過警告
+      // 都道府県境の定期チェック（30秒ごと）
+      if (Date.now() - lastPrefCheckTime > 30000) {
+        lastPrefCheckTime = Date.now();
+        checkPrefectureBoundary(displayLat, displayLng);
+      }
+
+      // 制限速度の高速反映（変化時の「ポン♪ 制限速度が60から30に変わりました」）＆ 超過警告
       updateSpeedAndLimit(displayLat, displayLng, speedKmh);
 
-      // ナビ案内進行 ＆ 残り距離・到着予定時刻のリアルタイム更新
+      // ナビ案内進行（事前・直前・信号数・車線・一時停止・踏切・ゾーン30・到着）
       if (isNavigating) {
         updateNavigationProgress(displayLat, displayLng, speedKmh);
       }
+    }
+
+    async function checkPrefectureBoundary(lat, lng) {
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=8&addressdetails=1`);
+        const data = await res.json();
+        const pref = data && data.address && (data.address.province || data.address.state);
+        if (pref && pref !== currentPrefecture) {
+          const prev = currentPrefecture;
+          currentPrefecture = pref;
+          if (prev && isNavigating) {
+            speakWithChime(`${pref}に入りました。`, false, true);
+          }
+        }
+      } catch (e) {}
     }
 
     function shouldFetchLocalRoadData(lat, lng) {
@@ -1377,7 +1494,7 @@
     }
 
     // ==========================================
-    // 7. ルートプレビュー確認 ＆ 本番ナビ開始
+    // 8. ルートプレビュー確認 ＆ 本番ナビ開始
     // ==========================================
     async function openRoutePreview(destLat, destLng, destName) {
       closeSheets();
@@ -1429,9 +1546,9 @@
       isNavigating = true;
       followUser = true;
       offRouteCount = 0;
-      hasSpokenInitialMove = false;
       spokenFlags = {};
       currentStepIndex = 0;
+      lastStraightSpokenTime = Date.now();
 
       document.getElementById("routePreviewBar").style.display = "none";
       document.body.classList.add("nav-active");
@@ -1440,7 +1557,11 @@
       document.getElementById("rerouteBtn").style.display = "flex";
 
       updateHudStepDisplay();
-      speakText("ルート案内を開始します。実際の交通規制に従って走行してください。", true);
+
+      // 主要経由道路名を取得して開始アナウンス
+      const viaRoad = getMainViaRoadName(routeSteps);
+      const viaPrefix = viaRoad ? `${viaRoad}を通るルートです。` : "";
+      speakWithChime(`${viaPrefix}実際の交通規制に従って走行してください。`, true, true);
 
       if (withSimulation) {
         document.getElementById("activeSimBtn").style.display = "inline-block";
@@ -1450,11 +1571,22 @@
       }
     }
 
+    function getMainViaRoadName(steps) {
+      if (!steps || !steps.length) return "";
+      let longest = null;
+      for (const s of steps) {
+        if (s.name && s.name.trim() && (!longest || s.distance > longest.distance)) {
+          longest = s;
+        }
+      }
+      return longest ? longest.name.trim() : "";
+    }
+
     async function triggerReroute() {
       if (!isNavigating || !navDestination || !userPos) return;
       isRerouting = true;
       lastRerouteTime = Date.now();
-      speakText("ルートを再検索しています", true);
+      speakWithChime("ルートを再探索します。", true, true);
       await calculateRoute(userPos.lat, userPos.lng, navDestination.lat, navDestination.lng);
       isRerouting = false;
     }
@@ -1469,8 +1601,6 @@
         const route = data.routes[0];
         routeCoords = route.geometry.coordinates;
         routeSteps = route.legs[0].steps || [];
-        totalRouteDistance = route.distance;
-        totalRouteDuration = route.duration;
         currentStepIndex = 0;
         spokenFlags = {};
 
@@ -1506,7 +1636,7 @@
       document.getElementById("etaDistance").textContent = `${km} km ・ ${hh}:${mm} 到着予定`;
     }
 
-    // ルート全体の道路形状（線分）と信号機を取得
+    // ルート上の道路形状・制限速度・信号機・一時停止・踏切・ゾーン30を一括取得
     async function prefetchRouteRoadData(coords) {
       if (!coords || coords.length < 2) return;
       let minLat = 90, maxLat = -90, minLng = 180, maxLng = -180;
@@ -1525,7 +1655,12 @@
       lastLocalSpeedFetchPos = { lat: (minLat + maxLat) / 2, lng: (minLng + maxLng) / 2 };
 
       const bbox = `${minLat},${minLng},${maxLat},${maxLng}`;
-      const query = `[out:json][timeout:12];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)$"](${bbox});node["highway"="traffic_signals"](${bbox}););out body;>;out skel qt;`;
+      const query = `[out:json][timeout:12];(
+        way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)$"](${bbox});
+        node["highway"="traffic_signals"](${bbox});
+        node["highway"="stop"](${bbox});
+        node["railway"~"^(level_crossing|crossing)$"](${bbox});
+      );out body;>;out skel qt;`;
 
       try {
         const res = await fetch("https://overpass-api.de/api/interpreter", {
@@ -1536,12 +1671,18 @@
         const nodesMap = {};
         const ways = [];
         const signals = [];
+        const stops = [];
+        const crossings = [];
 
         (data.elements || []).forEach(el => {
           if (el.type === "node") {
             nodesMap[el.id] = [el.lon, el.lat];
-            if (el.tags && el.tags.highway === "traffic_signals") {
-              signals.push({ lat: el.lat, lng: el.lon });
+            if (el.tags) {
+              if (el.tags.highway === "traffic_signals") signals.push({ lat: el.lat, lng: el.lon });
+              if (el.tags.highway === "stop") stops.push({ lat: el.lat, lng: el.lon });
+              if (el.tags.railway === "level_crossing" || el.tags.railway === "crossing") {
+                crossings.push({ lat: el.lat, lng: el.lon });
+              }
             }
           }
         });
@@ -1552,11 +1693,18 @@
             if (wayCoords.length < 2) return;
 
             let speed = null;
-            if (el.tags.maxspeed) {
-              const parsed = parseInt(el.tags.maxspeed, 10);
-              if (!isNaN(parsed)) speed = parsed;
+            let isZone30 = false;
+            if (el.tags["zone:maxspeed"] === "JP:30" || el.tags["maxspeed:type"] === "JP:zone30") {
+              speed = 30;
+              isZone30 = true;
             }
-            // maxspeed未設定の道路は日本の道路種別から自動推定
+            if (!speed && el.tags.maxspeed) {
+              const parsed = parseInt(el.tags.maxspeed, 10);
+              if (!isNaN(parsed)) {
+                speed = parsed;
+                if (parsed === 30 && el.tags.highway === "residential") isZone30 = true;
+              }
+            }
             if (!speed) {
               const hw = el.tags.highway;
               if (hw === "living_street" || hw === "residential") speed = 30;
@@ -1566,34 +1714,22 @@
               else if (hw === "motorway") speed = 80;
               else speed = 50;
             }
-            ways.push({ coords: wayCoords, maxspeed: speed });
+            ways.push({ coords: wayCoords, maxspeed: speed, isZone30 });
           }
         });
 
         if (ways.length > 0) roadSpeedWays = ways;
         if (signals.length > 0) routeTrafficSignals = signals;
+        if (stops.length > 0) routeStopSigns = stops;
+        if (crossings.length > 0) routeLevelCrossings = crossings;
       } catch (e) {}
     }
 
     // ==========================================
-    // 8. ナビ進行・残り距離＆到着時刻リアルタイム更新・音声案内
+    // 9. ナビ進行・各種カーナビ音声アナウンス
     // ==========================================
     function updateNavigationProgress(lat, lng, speedKmh) {
       if (!routeSteps.length) return;
-
-      if (!hasSpokenInitialMove && (speedKmh >= 8 || simTimer)) {
-        hasSpokenInitialMove = true;
-        const firstStep = routeSteps[0];
-        const nextStep = routeSteps[1];
-        const dirWord = getCardinalDirection(userPos ? userPos.heading : 0);
-        const roadName = firstStep.name ? `${firstStep.name}を` : "";
-        const distPhrase = formatDistanceJapanese(firstStep.distance);
-        let msg = `${dirWord}方向、${roadName}に向かって進みます。道なりにおよそ${distPhrase}進みます。`;
-        if (nextStep && nextStep.maneuver.type === "off ramp") {
-          msg = `ランプから${nextStep.name || "自動車道"}に入ります。`;
-        }
-        speakText(msg, false);
-      }
 
       const step = routeSteps[currentStepIndex];
       if (!step) return;
@@ -1601,11 +1737,11 @@
       const [maneuverLng, maneuverLat] = step.maneuver.location;
       const distToManeuver = calcDistanceMeters(lat, lng, maneuverLat, maneuverLng);
 
-      // 次の曲がり角までの残り距離表示を更新
+      // 次の曲がり角までの残り距離表示
       document.getElementById("navStepDist").textContent =
         distToManeuver >= 1000 ? `${(distToManeuver / 1000).toFixed(1)}km` : `${Math.round(distToManeuver)}m`;
 
-      // 目的地までの残り総距離・残り総時間をリアルタイム計算して下部バー更新
+      // 残り距離・残り所要時間・到着予定時刻をリアルタイム更新
       let remainingMeters = distToManeuver;
       let remainingSeconds = step.distance > 0
         ? step.duration * Math.min(1, distToManeuver / step.distance)
@@ -1624,86 +1760,116 @@
         return;
       }
 
-      // 到着判定
+      // 1) 目的地到着 / 自宅到着（ハートフル音声）
       if (step.maneuver.type === "arrive" && distToManeuver < 35 && !spokenFlags["arrive"]) {
         spokenFlags["arrive"] = true;
         updateEtaDisplay(0, 0);
-        const side = determineDestinationSide(lat, lng, userPos.heading, navDestination.lat, navDestination.lng);
-        speakText(`目的地は${side}です。目的地周辺です。お疲れ様でした。`, true);
+        const destTitle = (navDestination && navDestination.name) || "";
+        if (destTitle.includes("自宅")) {
+          speakWithChime("お疲れさまでした。", true, true);
+        } else {
+          speakWithChime("目的地周辺です。ルート案内を終了します。", true, true);
+        }
         setTimeout(() => stopNavigation(), 4500);
         return;
       }
 
-      if (step.maneuver.type !== "depart" && step.maneuver.type !== "arrive") {
-        const hasSignal = hasTrafficSignalNear(maneuverLat, maneuverLng);
-        const turnPhrase = buildNaturalTurnPhrase(step, hasSignal);
-        const nextTurnFollowup = buildNextTurnFollowup(currentStepIndex);
-        const laneGuidance = buildLaneGuidance(step);
+      // 2) 一時停止・踏切の接近案内
+      checkSafetyAlertsAhead(lat, lng);
 
-        const key300 = `step_${currentStepIndex}_300`;
-        if (distToManeuver <= 330 && distToManeuver > 110 && !spokenFlags[key300]) {
-          spokenFlags[key300] = true;
-          const distText = formatDistanceJapanese(Math.round(distToManeuver / 50) * 50);
-          speakText(`およそ${distText}先、${turnPhrase}${laneGuidance}`, false);
+      // 3) 交差点・右左折・車線・直進案内
+      if (step.maneuver.type !== "depart" && step.maneuver.type !== "arrive") {
+        const dirWord = getTurnDirectionWord(step);
+        const crossName = step.name && step.name.trim() ? `${step.name.trim()}を` : "";
+        const laneMsg = buildJapaneseLaneGuidance(step);
+
+        // 事前案内（およそ700m〜300m手前）
+        const keyFar = `step_${currentStepIndex}_far`;
+        if (distToManeuver <= 720 && distToManeuver > 220 && !spokenFlags[keyFar]) {
+          spokenFlags[keyFar] = true;
+          const roundedDist = distToManeuver >= 550 ? "700m" : `${Math.round(distToManeuver / 50) * 50}m`;
+          speakWithChime(`およそ${roundedDist}先、${crossName}${dirWord}です。${laneMsg}`, false, true);
         }
 
-        const key60 = `step_${currentStepIndex}_60`;
-        if (distToManeuver <= 95 && distToManeuver > 18 && !spokenFlags[key60]) {
-          spokenFlags[key60] = true;
-          const signalNotice = hasSignal ? "この信号です。" : "";
-          speakText(`まもなく${turnPhrase}${signalNotice}${nextTurnFollowup}`, true);
+        // 直前案内（110m〜20m手前：「2つ目の信号を、左方向です。」または「まもなく、右方向です。」）
+        const keyNear = `step_${currentStepIndex}_near`;
+        if (distToManeuver <= 115 && distToManeuver > 20 && !spokenFlags[keyNear]) {
+          spokenFlags[keyNear] = true;
+          const signalCountAhead = countSignalsBetween(lat, lng, maneuverLat, maneuverLng);
+          if (signalCountAhead >= 2 && signalCountAhead <= 4) {
+            speakWithChime(`${signalCountAhead}つ目の信号を、${dirWord}です。`, true, true);
+          } else {
+            speakWithChime(`まもなく、${dirWord}です。`, true, true);
+          }
+        }
+      } else if (distToManeuver > 1200 && Date.now() - lastStraightSpokenTime > 90000) {
+        // 長い直進区間での「このまま道なりです。」
+        lastStraightSpokenTime = Date.now();
+        speakWithChime("このまま道なりです。", false, true);
+      }
+    }
+
+    function checkSafetyAlertsAhead(lat, lng) {
+      // 一時停止（60m以内）
+      for (let i = 0; i < routeStopSigns.length; i++) {
+        const s = routeStopSigns[i];
+        const d = calcDistanceMeters(lat, lng, s.lat, s.lng);
+        if (d <= 65 && !spokenFlags[`stop_${i}`]) {
+          spokenFlags[`stop_${i}`] = true;
+          speakWithChime("この先、一時停止があります。", false, true);
+          return;
+        }
+      }
+      // 踏切（90m以内）
+      for (let i = 0; i < routeLevelCrossings.length; i++) {
+        const c = routeLevelCrossings[i];
+        const d = calcDistanceMeters(lat, lng, c.lat, c.lng);
+        if (d <= 95 && !spokenFlags[`rail_${i}`]) {
+          spokenFlags[`rail_${i}`] = true;
+          speakWithChime("踏切があります。", false, true);
+          return;
         }
       }
     }
 
-    function hasTrafficSignalNear(lat, lng) {
-      return routeTrafficSignals.some(s => calcDistanceMeters(lat, lng, s.lat, s.lng) <= 35);
+    function countSignalsBetween(lat1, lng1, lat2, lng2) {
+      const totalDist = calcDistanceMeters(lat1, lng1, lat2, lng2);
+      if (totalDist > 260) return 0;
+      let count = 0;
+      for (const s of routeTrafficSignals) {
+        const d1 = calcDistanceMeters(lat1, lng1, s.lat, s.lng);
+        const d2 = calcDistanceMeters(s.lat, s.lng, lat2, lng2);
+        if (d1 + d2 <= totalDist + 22) {
+          count++;
+        }
+      }
+      return count;
     }
 
-    function buildNaturalTurnPhrase(step, hasSignal) {
+    function getTurnDirectionWord(step) {
       const m = step.maneuver;
       const mod = m.modifier || "";
-      const name = step.name ? `${step.name}方面、` : "";
-
-      if (m.type === "on ramp") return `ランプから${step.name || "自動車道"}に入ります。`;
-      if (m.type === "off ramp") return `${step.name || "出口"}を出ます。`;
-      if (m.type === "fork") {
-        const dir = mod.includes("left") ? "左方向" : "右方向";
-        return `分岐を${dir}、${name}に進みます。`;
-      }
-
-      const signalPrefix = hasSignal ? "この信号を" : "";
-      if (mod.includes("left")) return `${signalPrefix}左方向です。`;
-      if (mod.includes("right")) return `${signalPrefix}右方向です。`;
-      if (mod.includes("uturn")) return `Uターンです。`;
-      return `${name}直進方向です。`;
+      if (m.type === "uturn" || mod.includes("uturn")) return "Uターン";
+      if (mod.includes("left")) return "左方向";
+      if (mod.includes("right")) return "右方向";
+      return "直進方向";
     }
 
-    function buildNextTurnFollowup(idx) {
-      const next = routeSteps[idx + 1];
-      if (!next || next.maneuver.type === "arrive") return "";
-      if (next.distance <= 150) {
-        const mod = next.maneuver.modifier || "";
-        if (mod.includes("left")) return "その先、左方向です。";
-        if (mod.includes("right")) return "その先、右方向です。";
-      }
-      return "";
-    }
-
-    function buildLaneGuidance(step) {
+    function buildJapaneseLaneGuidance(step) {
       if (!step.intersections || !step.intersections[0] || !step.intersections[0].lanes) return "";
       const lanes = step.intersections[0].lanes;
       const valid = lanes.filter(l => l.valid);
       if (!valid.length || valid.length === lanes.length) return "";
-      if (valid[0] === lanes[0]) return "左側の車線を使用します。";
-      if (valid[valid.length - 1] === lanes[lanes.length - 1]) return "右側の車線を使用します。";
+      if (valid.length === 1 && valid[0] === lanes[0]) {
+        return "一番左の車線にお進みください。";
+      }
+      if (valid[0] === lanes[0]) {
+        return "この先、左車線をお進みください。";
+      }
+      if (valid[valid.length - 1] === lanes[lanes.length - 1]) {
+        return "この先、右車線をお進みください。";
+      }
       return "";
-    }
-
-    function determineDestinationSide(lat, lng, heading, destLat, destLng) {
-      const bearingToDest = calcBearing(lat, lng, destLat, destLng);
-      let diff = (bearingToDest - heading + 360) % 360;
-      return diff > 180 ? "左側" : "右側";
     }
 
     function updateHudStepDisplay() {
@@ -1773,26 +1939,33 @@
     }
 
     // ==========================================
-    // 9. 制限速度の線分判定マッチング ＆ 超過音声警告
+    // 10. 制限速度の変化通知（「ポン♪ 制限速度が60から30に変わりました」）＆ ゾーン30 ＆ 超過警告
     // ==========================================
     function updateSpeedAndLimit(lat, lng, speedKmh) {
       document.getElementById("speedValue").textContent = speedKmh;
 
       if (roadSpeedWays.length > 0) {
         let bestDist = 35;
-        let matchedLimit = null;
+        let matchedWay = null;
 
         for (const way of roadSpeedWays) {
           const snap = snapToRoute(lat, lng, way.coords);
           if (snap.distance < bestDist) {
             bestDist = snap.distance;
-            matchedLimit = way.maxspeed;
+            matchedWay = way;
           }
         }
 
-        if (matchedLimit !== null && matchedLimit !== currentSpeedLimit) {
-          currentSpeedLimit = matchedLimit;
+        if (matchedWay && matchedWay.maxspeed !== currentSpeedLimit) {
+          const prevLimit = currentSpeedLimit;
+          currentSpeedLimit = matchedWay.maxspeed;
           document.getElementById("speedLimitSign").textContent = currentSpeedLimit;
+
+          if (matchedWay.isZone30) {
+            speakWithChime("ゾーン30に入ります。", false, true);
+          } else {
+            speakWithChime(`制限速度が${prevLimit}から${currentSpeedLimit}に変わりました。`, false, true);
+          }
         }
       }
 
@@ -1801,7 +1974,7 @@
         widget.classList.add("overspeed");
         if (Date.now() - lastOverspeedSpoken > 9000) {
           lastOverspeedSpoken = Date.now();
-          speakText(`速度超過です。${currentSpeedLimit}キロ制限です。`, true);
+          speakWithChime(`速度超過です。${currentSpeedLimit}キロ制限です。`, true, true);
         }
       } else {
         widget.classList.remove("overspeed");
@@ -1809,13 +1982,15 @@
     }
 
     document.getElementById("speedLimitSign").addEventListener("click", () => {
+      const prevLimit = currentSpeedLimit;
       const idx = LIMIT_CYCLE.indexOf(currentSpeedLimit);
       currentSpeedLimit = LIMIT_CYCLE[(idx + 1) % LIMIT_CYCLE.length];
       document.getElementById("speedLimitSign").textContent = currentSpeedLimit;
+      speakWithChime(`制限速度が${prevLimit}から${currentSpeedLimit}に変わりました。`, false, true);
     });
 
     // ==========================================
-    // 10. 管理者（1001）デモ走行
+    // 11. 管理者（1001）デモ走行
     // ==========================================
     document.getElementById("activeSimBtn").addEventListener("click", () => {
       stopSimulation();
@@ -1832,9 +2007,7 @@
         const nextIdx = Math.min(simProgressIdx + 1, routeCoords.length - 1);
         const [nLng, nLat] = routeCoords[nextIdx];
         const heading = calcBearing(lat, lng, nLat, nLng);
-        // デモ走行中は制限速度+5kmで走らせて超過警告も確認可能
-        const simSpeed = currentSpeedLimit + 5;
-        handlePositionUpdate(lat, lng, heading, simSpeed);
+        handlePositionUpdate(lat, lng, heading, currentSpeedLimit);
         simProgressIdx++;
       }, 700);
     }
@@ -1848,7 +2021,7 @@
     }
 
     // ==========================================
-    // 11. データ読込・カード表示・保存
+    // 12. データ読込・カード表示・保存
     // ==========================================
     async function fetchPins() {
       try {
@@ -2038,7 +2211,7 @@
     });
 
     // ==========================================
-    // 12. 検索・一覧・ズーム・QR・ユーティリティ
+    // 13. 検索・一覧・ズーム・QR・ユーティリティ
     // ==========================================
     function normalizeText(str) {
       return (str || "").toLowerCase()
@@ -2195,25 +2368,6 @@
 
     function closeSheets() {
       document.querySelectorAll(".modal-sheet").forEach(el => el.style.display = "none");
-    }
-
-    function speakText(text, interrupt) {
-      if (!voiceEnabled || !("speechSynthesis" in window)) return;
-      if (interrupt) window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = "ja-JP";
-      u.rate = 1.08;
-      window.speechSynthesis.speak(u);
-    }
-
-    function formatDistanceJapanese(meters) {
-      if (meters >= 1000) return `${(meters / 1000).toFixed(1)}キロ`;
-      return `${Math.max(50, Math.round(meters / 10) * 10)}メートル`;
-    }
-
-    function getCardinalDirection(deg) {
-      const dirs = ["北", "北東", "東", "南東", "南", "南西", "西", "北西"];
-      return dirs[Math.round(((deg % 360) / 45)) % 8];
     }
 
     function calcDistanceMeters(lat1, lon1, lat2, lon2) {
