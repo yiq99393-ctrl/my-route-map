@@ -509,6 +509,14 @@
    @media (orientation: landscape) {
      #mainBottomDock, #routePreviewBar { max-width: 420px; left: 12px; right: auto; }
    }
+  .target-flag-marker {
+     font-size: 32px;
+     line-height: 1;
+     filter: drop-shadow(0 3px 5px rgba(0,0,0,0.45));
+     transform: translate(6px, -14px);
+     pointer-events: none;
+   }
+  
  </style>
 </head>
 <body>
@@ -804,6 +812,7 @@
    let isAdminMode = false;
    let savedPins = [];
    let pinMarkers = [];
+   let selectedFlagMarker = null;
    let groupedPins = [];
 
    // 地図・ナビ状態
@@ -2222,8 +2231,30 @@
      document.getElementById("deliveryCardSheet").style.display = "block";
    }
 
+function setTargetFlag(lat, lng) {
+     if (!map) return;
+     if (selectedFlagMarker) {
+       selectedFlagMarker.remove();
+       selectedFlagMarker = null;
+     }
+     const el = document.createElement("div");
+     el.className = "target-flag-marker";
+     el.textContent = "🚩";
+     selectedFlagMarker = new maplibregl.Marker({ element: el })
+       .setLngLat([lng, lat])
+       .addTo(map);
+   }
+
+   function clearTargetFlag() {
+     if (selectedFlagMarker) {
+       selectedFlagMarker.remove();
+       selectedFlagMarker = null;
+     }
+   }
+
    function openPinEditModal(pin, lat, lng, preset = {}) {
      closeSheets();
+     setTargetFlag(lat, lng);
      const meta = pin ? parsePinExtra(pin.memo) : {};
 
      document.getElementById("editPinId").value = pin ? pin.id : "";
@@ -2264,6 +2295,7 @@
      };
 
      closeSheets();
+     clearTargetFlag();
      await fetch(GAS_URL, { method: "POST", body: JSON.stringify(payload) });
      await fetchPins();
    });
@@ -2272,6 +2304,7 @@
      const id = document.getElementById("editPinId").value;
      if (!id || !confirm("この登録を削除しますか？")) return;
      closeSheets();
+     clearTargetFlag();
      await fetch(GAS_URL, { method: "POST", body: JSON.stringify({ action: "delete", id }) });
      await fetchPins();
    });
@@ -2279,12 +2312,12 @@
    document.getElementById("startNavFromPinBtn").addEventListener("click", () => {
      const lat = parseFloat(document.getElementById("editPinLat").value);
      const lng = parseFloat(document.getElementById("editPinLng").value);
-     const name = document.getElementById("pinNameInput").value.trim() || "目的地";
+     const name = document.getElementById("pinNameInput").value.trim() || document.getElementById("pinAddressInput").value.trim() || "目的地";
      openRoutePreview(lat, lng, name);
    });
 
    // ==========================================
-   // 13. 検索（登録メモ ＋ 国土地理院API番地検索 ＋ OSM補完）・一覧・QR
+   // 13. 検索（登録メモ ＋ 番地対応ジオコーディング ＋ 国土地理院API）・一覧・QR
    // ==========================================
    function normalizeText(str) {
      return (str || "").toLowerCase()
@@ -2293,10 +2326,13 @@
        .replace(/[\u30a1-\u30f6]/g, s => String.fromCharCode(s.charCodeAt(0) - 0x60));
    }
 
-   function normalizeAddressForGsi(str) {
+   function normalizeAddressQuery(str) {
      return (str || "")
        .replace(/[０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
        .replace(/[ー－―‐]/g, "-")
+       .replace(/(\d+)番地?(\d+)号?/g, "$1-$2")
+       .replace(/(\d+)番地?/g, "$1")
+       .replace(/\s+/g, " ")
        .trim();
    }
 
@@ -2304,7 +2340,7 @@
      const q = (queryText || "").trim();
      if (!q) return;
 
-     // 1. まず登録済み配達メモから一致検索
+     // 1. 登録済み配達メモから一致検索
      const tokens = normalizeText(q).split(/\s+/);
      const matches = savedPins.filter(p => {
        const hay = normalizeText(`${p.name} ${p.memo}`);
@@ -2316,90 +2352,96 @@
        return;
      }
 
-     // 2. 国土地理院 住所検索API（番地・号までピンポイントヒット）
-     const cleanQ = normalizeAddressForGsi(q);
+     const cleanQ = normalizeAddressQuery(q);
+     const candidates = [];
+
+     // 2. Nominatim（番地・号・建物番号まで対応）
      try {
-       const gsiRes = await fetch(`https://msearch.gsi.go.jp/address-search/AddressSearch?q=${encodeURIComponent(cleanQ)}`);
-       if (gsiRes.ok) {
-         const gsiList = await gsiRes.json();
-         if (Array.isArray(gsiList) && gsiList.length > 0) {
-           if (gsiList.length === 1) {
-             const item = gsiList[0];
-             const [lng, lat] = item.geometry.coordinates;
-             map.flyTo({ center: [lng, lat], zoom: 18 });
-             openPinEditModal(null, lat, lng, { address: item.properties.title || cleanQ });
-             return;
-           } else {
-             showAddressCandidateList(gsiList.slice(0, 12), `番地検索候補（${gsiList.length}件）`);
-             return;
-           }
-         }
+       const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=jp&addressdetails=1&limit=8&q=${encodeURIComponent(cleanQ)}`;
+       const nomRes = await fetch(nomUrl);
+       if (nomRes.ok) {
+         const nomList = await nomRes.json();
+         (nomList || []).forEach(item => {
+           candidates.push({
+             source: "番地・地図一致",
+             title: cleanQ,
+             sub: item.display_name,
+             lat: parseFloat(item.lat),
+             lng: parseFloat(item.lon)
+           });
+         });
        }
      } catch (e) {}
 
-     // 3. 施設名などのフォールバック（Nominatim）
-     try {
-       const geoRes = await fetch(`https://nominatim.openstreetmap.org/search?format=json&countrycodes=jp&q=${encodeURIComponent(cleanQ)}&limit=1`);
-       const geo = await geoRes.json();
-       if (geo && geo[0]) {
-         const lat = parseFloat(geo[0].lat);
-         const lng = parseFloat(geo[0].lon);
-         map.flyTo({ center: [lng, lat], zoom: 17 });
-         openPinEditModal(null, lat, lng, { address: cleanQ });
-       } else {
-         alert("該当する住所・番地が見つかりませんでした。市区町村名から入力してみてください。");
-       }
-     } catch (e) {}
+     // 3. 国土地理院 住所検索API（フル住所＋番地を除いた町丁目でもフォールバック検索）
+     const townOnlyQ = cleanQ.replace(/[\s\-]*\d+(?:-\d+)*$/, "").trim();
+     const gsiQueries = townOnlyQ && townOnlyQ !== cleanQ ? [cleanQ, townOnlyQ] : [cleanQ];
+
+     for (const gq of gsiQueries) {
+       try {
+         const gsiRes = await fetch(`https://msearch.gsi.go.jp/address-search/AddressSearch?q=${encodeURIComponent(gq)}`);
+         if (gsiRes.ok) {
+           const gsiList = await gsiRes.json();
+           (gsiList || []).slice(0, 6).forEach(item => {
+             const [lng, lat] = item.geometry.coordinates;
+             const isDup = candidates.some(c => calcDistanceMeters(c.lat, c.lng, lat, lng) < 15);
+             if (!isDup) {
+               candidates.push({
+                 source: gq === cleanQ ? "国土地理院・一致" : "町丁目エリア（旗を微調整可）",
+                 title: gq === cleanQ ? (item.properties.title || cleanQ) : `${item.properties.title}（${cleanQ}付近）`,
+                 sub: `緯度 ${lat.toFixed(5)}, 経度 ${lng.toFixed(5)}`,
+                 lat,
+                 lng
+               });
+             }
+           });
+         }
+       } catch (e) {}
+     }
+
+     if (candidates.length === 0) {
+       alert("該当する住所・番地が見つかりませんでした。市町村名から入力してみてください（例：伊達市末永町 39-8）。");
+       return;
+     }
+
+     if (candidates.length === 1) {
+       const top = candidates[0];
+       map.flyTo({ center: [top.lng, top.lat], zoom: 18 });
+       openPinEditModal(null, top.lat, top.lng, { address: cleanQ });
+     } else {
+       showAddressCandidateList(candidates, `住所・番地候補（${candidates.length}件）`, cleanQ);
+     }
    }
 
-   function showAddressCandidateList(gsiItems, title) {
+   function showAddressCandidateList(items, title, originalQuery) {
      closeSheets();
      document.getElementById("listSheetTitle").textContent = title;
      const container = document.getElementById("pinListContainer");
      container.innerHTML = "";
-     gsiItems.forEach((item, idx) => {
-       const [lng, lat] = item.geometry.coordinates;
-       const addrTitle = item.properties.title || "住所候補";
+     items.forEach((item, idx) => {
        const div = document.createElement("div");
        div.style.cssText = "padding:12px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; gap:10px;";
        div.innerHTML = `
          <div style="flex:1; cursor:pointer;">
-           <div style="font-size:11px; color:#0d9488; font-weight:800;">国土地理院・番地一致</div>
-           <div style="font-weight:900; font-size:15px;">${idx + 1}. ${addrTitle}</div>
+           <div style="font-size:11px; color:#0d9488; font-weight:800;">${item.source}</div>
+           <div style="font-weight:900; font-size:15px;">${idx + 1}. ${item.title}</div>
+           <div style="font-size:11px; color:#64748b;">${item.sub || ""}</div>
          </div>
          <button class="outline-teal-btn" style="padding:6px 12px;">▲ ナビ</button>
        `;
        div.querySelector("div").onclick = () => {
          closeSheets();
-         map.flyTo({ center: [lng, lat], zoom: 18 });
-         openPinEditModal(null, lat, lng, { address: addrTitle });
+         map.flyTo({ center: [item.lng, item.lat], zoom: 18 });
+         openPinEditModal(null, item.lat, item.lng, { address: originalQuery || item.title });
        };
        div.querySelector("button").onclick = () => {
-         openRoutePreview(lat, lng, addrTitle);
+         setTargetFlag(item.lat, item.lng);
+         openRoutePreview(item.lat, item.lng, originalQuery || item.title);
        };
        container.appendChild(div);
      });
      document.getElementById("listSheet").style.display = "block";
    }
-
-   document.getElementById("searchInput").addEventListener("keydown", (e) => {
-     if (e.key === "Enter") executeSearch(e.target.value);
-   });
-
-   document.getElementById("addressJumpBtn").addEventListener("click", () => {
-     const addr = prompt("検索したい住所・番地を入力してください（例：伊達市末永町 39-8）：");
-     if (addr) executeSearch(addr);
-   });
-
-   document.getElementById("mySpotsBtn").addEventListener("click", () => {
-     showPinList(savedPins, `My配達地点（${savedPins.length}件）`);
-   });
-   document.getElementById("openListBtn").addEventListener("click", () => {
-     showPinList(savedPins, `配達リスト（${savedPins.length}件）`);
-   });
-   document.getElementById("menuBtn").addEventListener("click", () => {
-     showPinList(savedPins, `メニュー・登録一覧（担当: ${currentUser}）`);
-   });
 
    function showPinList(list, title) {
      closeSheets();
