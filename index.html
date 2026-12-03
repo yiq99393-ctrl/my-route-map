@@ -2467,6 +2467,9 @@
         Math.sin(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.cos((lon2 - lon1) * Math.PI / 180);
       return ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
     }
+     if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
   </script>
 </body>
 </html>
