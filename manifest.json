@@ -1,8 +1,8 @@
 {
-  "name": "宅配メモマップ",
-  "short_name": "宅配マップ",
+  "name": "Route Memo",
+  "short_name": "Route Memo",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#2563eb"
+  "background_color": "#121212",
+  "theme_color": "#121212"
 }
