@@ -540,7 +540,7 @@
      <div id="loginError" class="login-err"></div>
    </div>
 
-   <div class="login-version-footer">Ver 2.7.3</div>
+   <div class="login-version-footer">Ver 2.7.4</div>
  </div>
 
  <!-- 地図 -->
@@ -2328,17 +2328,16 @@ function setTargetFlag(lat, lng) {
 
   let kutchanAddrCache = null;
 
-   async function loadKutchanAddrData() {
+  async function loadKutchanAddrData() {
      if (kutchanAddrCache) return kutchanAddrCache;
      try {
-       const res = await fetch("./kutchan_addr.json");
+       const res = await fetch(`./kutchan_addr.json?v=${Date.now()}`);
        if (res.ok) {
          kutchanAddrCache = await res.json();
        }
      } catch (e) {}
      return kutchanAddrCache || [];
    }
-
    function normalizeKutchanQuery(str) {
      return (str || "")
        .replace(/[０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
