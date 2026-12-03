@@ -11,7 +11,6 @@
  <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
  <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
- <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
  <style>
    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
    html, body {
@@ -429,7 +428,7 @@
      <div id="loginError" class="login-err"></div>
    </div>
 
-   <div class="login-version-footer">Ver 2.8.0</div>
+   <div class="login-version-footer">Ver 2.9.0</div>
  </div>
 
  <!-- 地図 -->
@@ -485,7 +484,7 @@
      </button>
      <button class="dock-action-item" id="qrBtn">
        <span class="dock-action-icon">📷</span>
-       <span class="dock-action-label">QR・文字読取</span>
+       <span class="dock-action-label">QR読み取り</span>
      </button>
      <button class="dock-action-item" id="mySpotsBtn">
        <span class="dock-action-icon">★</span>
@@ -659,8 +658,13 @@
 
    <div class="btn-row">
      <button class="btn-nav" id="startNavFromPinBtn">▲ ルート確認</button>
-     <button class="btn-primary" id="savePinBtn">💾 保存</button>
+     <button class="btn-primary" id="savePinBtn">💾 ピン保存</button>
      <button class="btn-danger" id="deletePinBtn" style="display:none;">削除</button>
+   </div>
+   <div class="btn-row" id="adminDictBtnRow" style="display:none; margin-top:6px;">
+     <button class="outline-teal-btn" id="saveSearchDictBtn" style="width:100%; border-color:#0284c7; color:#0284c7;">
+       📚 検索辞書として登録（地図にピンを出さない）
+     </button>
    </div>
  </div>
 
@@ -671,22 +675,24 @@
      <button class="close-btn" onclick="closeSheets()">✕</button>
    </div>
    <div id="pinListContainer"></div>
-   <div style="margin-top:14px; display:flex; justify-content:space-between; align-items:center;">
+   <div style="margin-top:14px; display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center;">
      <button class="outline-teal-btn" id="syncBtn">🔄 最新データ同期</button>
+     <button class="outline-teal-btn" id="bulkImportDictBtn" style="display:none; border-color:#0284c7; color:#0284c7;">📥 住所辞書一括登録</button>
      <button class="btn-danger" id="logoutBtn">ログアウト</button>
    </div>
  </div>
 
- <!-- QR・文字スキャナーシート -->
+ <!-- QRスキャナーシート -->
  <div class="modal-sheet" id="qrSheet">
    <div class="sheet-header">
-     <h3 class="sheet-title">QRコード・文字読み取り</h3>
+     <h3 class="sheet-title">QRコード読み取り</h3>
      <button class="close-btn" onclick="stopQrScan()">✕</button>
    </div>
    <video id="qrVideo" style="width:100%; border-radius:12px; background:#000;" playsinline></video>
    <canvas id="qrCanvas" style="display:none;"></canvas>
-   <button id="ocrCaptureBtn" class="primary-teal-btn" style="margin-top:10px; width:100%;">📝 写っている文字を読み取る（伝票・表札）</button>
-   <div id="ocrStatusText" style="color:#475569; font-size:13px; margin-top:6px; text-align:center; font-weight:700;"></div>
+   <div style="color:#475569; font-size:12px; margin-top:8px; text-align:center; font-weight:700;">
+     ※ 伝票や表札の文字をカメラで読み取る場合は、検索窓や住所欄をタップしてキーボードの「テキストをスキャン」を使うと高精度に入力できます。
+   </div>
  </div>
 
  <script>
@@ -704,6 +710,7 @@
    let currentUser = null;
    let isAdminMode = false;
    let savedPins = [];
+   let searchDictPins = []; // ピンを立てない検索用基本住所データ
    let pinMarkers = [];
    let selectedFlagMarker = null;
    let lastSearchedAddress = "";
@@ -863,7 +870,7 @@
    dockDragArea.addEventListener("click", () => setDockCollapsed(!isDockCollapsed));
 
    // ==========================================
-   // 4. 時計・ログイン制御
+   // 4. 時計・ログイン制御（毎回手動ログイン）
    // ==========================================
    setInterval(() => {
      const now = new Date();
@@ -889,6 +896,7 @@
        currentUser = STAFF_LIST[code].name;
        isAdminMode = STAFF_LIST[code].isAdmin;
        document.getElementById("staffBadgeText").textContent = currentUser;
+       document.getElementById("bulkImportDictBtn").style.display = isAdminMode ? "inline-block" : "none";
        document.getElementById("loginOverlay").style.display = "none";
        document.getElementById("loginError").textContent = "";
        initApp();
@@ -991,7 +999,6 @@
 
        map.on("dragstart", () => { followUser = false; });
 
-       // 地図タップ処理（ペンモード中は図形配置、通常時は旗立て＆旗タップで登録）
        map.on("click", (e) => {
          const { lat, lng } = e.lngLat;
 
@@ -1072,7 +1079,7 @@
    }
 
    // ==========================================
-   // 6. お絵描きモード（GAS全端末共有 ＋ ドラッグ移動 ＋ サイズ/角度調整）
+   // 6. お絵描きモード（GAS全端末共有 ＋ 即時全消去同期 ＋ ドラッグ移動）
    // ==========================================
    document.getElementById("drawModeBtn").addEventListener("click", () => {
      if (isNavigating || isPreviewingRoute) return;
@@ -1106,10 +1113,8 @@
 
    document.getElementById("exitDrawBtn").addEventListener("click", exitDrawMode);
 
-   document.getElementById("saveDrawBtn").addEventListener("click", async () => {
+   async function syncAnnotationsToGas() {
      saveAnnotationsLocal();
-     const saveBtn = document.getElementById("saveDrawBtn");
-     saveBtn.textContent = "保存中...";
      try {
        await fetch(GAS_URL, {
          method: "POST",
@@ -1120,11 +1125,17 @@
            lng: "0",
            name: ANNOTATION_PIN_NAME,
            memo: JSON.stringify(mapAnnotations),
-           staff: currentUser,
+           staff: currentUser || "staff",
            updated: new Date().toLocaleString("ja-JP")
          })
        });
      } catch (e) {}
+   }
+
+   document.getElementById("saveDrawBtn").addEventListener("click", async () => {
+     const saveBtn = document.getElementById("saveDrawBtn");
+     saveBtn.textContent = "保存中...";
+     await syncAnnotationsToGas();
      saveBtn.textContent = "保存（全員共有）";
      exitDrawMode();
    });
@@ -1277,12 +1288,12 @@
      }
    });
 
-   document.getElementById("clearDrawBtn").addEventListener("click", () => {
-     if (!confirm("地図上の図形・スタンプ・線をすべて消去しますか？")) return;
+   document.getElementById("clearDrawBtn").addEventListener("click", async () => {
+     if (!confirm("地図上の図形・スタンプ・線をすべて消去しますか？（全端末からも消えます）")) return;
      mapAnnotations = [];
      selectedAnnotationIndex = -1;
-     saveAnnotationsLocal();
      renderAnnotations();
+     await syncAnnotationsToGas();
    });
 
    function saveAnnotationsLocal() {
@@ -1347,7 +1358,6 @@
            properties: { color: item.color || "#facc15" },
            geometry: { type: "Polygon", coordinates: [item.coords] }
          });
-         // ペンモード中は中央にドラッグ移動＆選択用の丸ハンドルを表示
          if (isDrawMode && item.centerLat && item.centerLng) {
            const handleEl = document.createElement("div");
            handleEl.className = "building-drag-handle" + (idx === selectedAnnotationIndex ? " selected" : "");
@@ -1941,7 +1951,7 @@
    }
 
    // ==========================================
-   // 12. データ読込（ピン＋共有図形）・カード表示・保存
+   // 12. データ読込（ピン ＋ 検索用辞書 ＋ 共有図形）・カード表示・保存
    // ==========================================
    async function fetchPins() {
      try {
@@ -1949,8 +1959,9 @@
        const data = await res.json();
        const rawList = Array.isArray(data) ? data : (data.items || []);
 
-       // 共有お絵描きデータを分離して全端末に反映
-       const sharedAnnoRow = rawList.find(p => p.name === ANNOTATION_PIN_NAME);
+       // 共有お絵描きデータを分離して全端末に反映（複数行ある場合は一番新しい最後の行を取得）
+       const annoRows = rawList.filter(p => p.name === ANNOTATION_PIN_NAME);
+       const sharedAnnoRow = annoRows.length > 0 ? annoRows[annoRows.length - 1] : null;
        if (sharedAnnoRow && sharedAnnoRow.memo) {
          try {
            const parsed = JSON.parse(sharedAnnoRow.memo);
@@ -1962,7 +1973,20 @@
          } catch (e) {}
        }
 
-       savedPins = rawList.filter(p => p.name !== ANNOTATION_PIN_NAME);
+       // 通常の配達先ピンと、ピンを立てない検索辞書データを振り分け
+       const allDataRows = rawList.filter(p => p.name !== ANNOTATION_PIN_NAME);
+       searchDictPins = [];
+       savedPins = [];
+
+       allDataRows.forEach(p => {
+         const meta = parsePinExtra(p.memo);
+         if (meta.isSearchDict) {
+           searchDictPins.push(p);
+         } else {
+           savedPins.push(p);
+         }
+       });
+
        document.getElementById("pinCount").textContent = savedPins.length;
        renderPinsOnMap();
      } catch (e) { console.error("データ取得失敗:", e); }
@@ -2098,6 +2122,7 @@
 
      document.getElementById("pinSheetTitle").textContent = pin ? "配達先メモを編集" : "新規配達先メモを登録";
      document.getElementById("deletePinBtn").style.display = pin ? "inline-block" : "none";
+     document.getElementById("adminDictBtnRow").style.display = isAdminMode ? "flex" : "none";
      document.getElementById("pinSheet").style.display = "block";
    }
 
@@ -2128,6 +2153,77 @@
      await fetchPins();
    });
 
+   // 管理者専用：ピンを立てずに検索用基本住所として登録
+   document.getElementById("saveSearchDictBtn").addEventListener("click", async () => {
+     if (!isAdminMode) return;
+     const id = document.getElementById("editPinId").value || `dict_${Date.now()}`;
+     const lat = document.getElementById("editPinLat").value;
+     const lng = document.getElementById("editPinLng").value;
+     const addr = document.getElementById("pinAddressInput").value.trim();
+     const name = document.getElementById("pinNameInput").value.trim() || addr || "登録住所";
+     const plainMemo = document.getElementById("pinMemoInput").value.trim();
+
+     const extraObj = {
+       address: addr,
+       room: document.getElementById("pinRoomInput").value.trim(),
+       facility: document.getElementById("pinFacilityInput").value.trim(),
+       isSearchDict: true
+     };
+
+     closeSheets();
+     clearTargetFlag();
+     await fetch(GAS_URL, {
+       method: "POST",
+       body: JSON.stringify({
+         action: "save", id, lat, lng, name,
+         memo: `${plainMemo}||JSON:${JSON.stringify(extraObj)}`,
+         staff: currentUser,
+         updated: new Date().toLocaleString("ja-JP")
+       })
+     });
+     await fetchPins();
+     alert(`「${name}」を検索用辞書（ピンなし）に登録しました。`);
+   });
+
+   // 管理者専用：マップル等からの「住所・名称, 緯度, 経度」一括登録
+   document.getElementById("bulkImportDictBtn").addEventListener("click", async () => {
+     if (!isAdminMode) return;
+     const raw = prompt(
+       "1行につき「住所または建物名, 緯度, 経度」の形式で貼り付けてください：\n" +
+       "例：\n倶知安町高砂51-1, 42.90123, 140.75123\n倶知安町南1条東2丁目, 42.90345, 140.75456"
+     );
+     if (!raw || !raw.trim()) return;
+
+     const lines = raw.trim().split(/\r?\n/);
+     let successCount = 0;
+     for (const line of lines) {
+       const parts = line.split(/[,、\t]/).map(s => s.trim());
+       if (parts.length < 3) continue;
+       const label = parts[0];
+       const lat = parseFloat(parts[1]);
+       const lng = parseFloat(parts[2]);
+       if (!label || isNaN(lat) || isNaN(lng)) continue;
+
+       const extraObj = { address: label, isSearchDict: true };
+       await fetch(GAS_URL, {
+         method: "POST",
+         body: JSON.stringify({
+           action: "save",
+           id: `dict_${Date.now()}_${successCount}`,
+           lat: String(lat),
+           lng: String(lng),
+           name: label,
+           memo: `検索辞書||JSON:${JSON.stringify(extraObj)}`,
+           staff: currentUser,
+           updated: new Date().toLocaleString("ja-JP")
+         })
+       });
+       successCount++;
+     }
+     await fetchPins();
+     alert(`${successCount}件の基本住所を検索辞書（ピンなし）に登録しました。`);
+   });
+
    document.getElementById("deletePinBtn").addEventListener("click", async () => {
      const id = document.getElementById("editPinId").value;
      if (!id || !confirm("この登録を削除しますか？")) return;
@@ -2145,7 +2241,7 @@
    });
 
    // ==========================================
-   // 13. 検索（登録データ ＋ 緯度経度コピペ ＋ 地図検索）・一覧・QR・OCR
+   // 13. 検索（配達メモ ＋ ピンなし検索辞書 ＋ 座標 ＋ 地図検索）・一覧・QR
    // ==========================================
    function normalizeText(str) {
      return (str || "").toLowerCase()
@@ -2179,7 +2275,7 @@
        return;
      }
 
-     // 1. 登録済み配達メモ（スプレッドシート）から検索
+     // 1. 登録済み配達メモ（ピンあり）から検索
      const tokens = normalizeText(rawQ).split(/\s+/);
      const memoMatches = savedPins.filter(p => {
        const hay = normalizeText(`${p.name} ${p.memo}`);
@@ -2188,6 +2284,26 @@
 
      if (memoMatches.length > 0) {
        showPinList(memoMatches, `登録メモ検索結果（${memoMatches.length}件）`);
+       return;
+     }
+
+     // 1.5. ピンなし検索辞書（基本住所マスタ）から検索
+     const dictMatches = searchDictPins.filter(p => {
+       const hay = normalizeText(`${p.name} ${p.memo}`);
+       return tokens.every(t => hay.includes(t));
+     });
+
+     if (dictMatches.length === 1) {
+       const hit = dictMatches[0];
+       const lat = parseFloat(hit.lat);
+       const lng = parseFloat(hit.lng);
+       const meta = parsePinExtra(hit.memo);
+       closeSheets();
+       map.flyTo({ center: [lng, lat], zoom: 18 });
+       setTargetFlag(lat, lng, meta.address || hit.name);
+       return;
+     } else if (dictMatches.length > 1) {
+       showPinList(dictMatches, `基本住所の検索候補（${dictMatches.length}件）`);
        return;
      }
 
@@ -2245,14 +2361,19 @@
        div.innerHTML = `
          <div style="flex:1; cursor:pointer;">
            <div style="font-weight:900; font-size:15px;">${idx + 1}. ${p.name} ${meta.room ? `(${meta.room})` : ""}</div>
-           <div style="font-size:12px; color:#64748b;">${meta.address || ""} ${meta.text || ""}</div>
+           <div style="font-size:12px; color:#64748b;">${meta.address || ""} ${meta.isSearchDict ? "【検索辞書】" : (meta.text || "")}</div>
          </div>
          <button class="outline-teal-btn" style="padding:6px 12px;">▲ ナビ</button>
        `;
        div.querySelector("div").onclick = () => {
          const lat = parseFloat(p.lat), lng = parseFloat(p.lng);
          map.flyTo({ center: [lng, lat], zoom: 17 });
-         openDeliveryCardSheet({ lat, lng, num: idx + 1, items: [p] });
+         if (meta.isSearchDict) {
+           closeSheets();
+           setTargetFlag(lat, lng, meta.address || p.name);
+         } else {
+           openDeliveryCardSheet({ lat, lng, num: idx + 1, items: [p] });
+         }
        };
        div.querySelector("button").onclick = () => openRoutePreview(parseFloat(p.lat), parseFloat(p.lng), p.name || "目的地");
        container.appendChild(div);
@@ -2260,11 +2381,10 @@
      document.getElementById("listSheet").style.display = "block";
    }
 
-   // QRコード ＆ OCR文字読み取り
+   // QRコード
    let qrStream = null;
    document.getElementById("qrBtn").addEventListener("click", async () => {
      closeSheets();
-     document.getElementById("ocrStatusText").textContent = "";
      document.getElementById("qrSheet").style.display = "block";
      const video = document.getElementById("qrVideo");
      try {
@@ -2305,34 +2425,6 @@
      }
      document.getElementById("qrSheet").style.display = "none";
    }
-
-   document.getElementById("ocrCaptureBtn").addEventListener("click", async () => {
-     const video = document.getElementById("qrVideo");
-     const statusEl = document.getElementById("ocrStatusText");
-     if (!video || !video.videoWidth) return;
-
-     statusEl.textContent = "文字を読み取り中...（数秒お待ちください）";
-     const canvas = document.createElement("canvas");
-     canvas.width = video.videoWidth;
-     canvas.height = video.videoHeight;
-     canvas.getContext("2d").drawImage(video, 0, 0);
-
-     try {
-       const { data: { text } } = await Tesseract.recognize(canvas, "jpn+eng");
-       const cleaned = text.replace(/\s+/g, " ").trim();
-       if (!cleaned) {
-         statusEl.textContent = "文字が読み取れませんでした。近づけてもう一度お試しください。";
-         return;
-       }
-       stopQrScan();
-       document.getElementById("searchInput").value = cleaned;
-       lastSearchedAddress = cleaned;
-       statusEl.textContent = "";
-       executeSearch(cleaned);
-     } catch (err) {
-       statusEl.textContent = "読み取りエラーが発生しました。";
-     }
-   });
 
    function handleQrData(text) {
      const match = text.match(/(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)/);
