@@ -11,6 +11,7 @@
  <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
  <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+ <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
  <style>
    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
    html, body {
@@ -540,7 +541,7 @@
      <div id="loginError" class="login-err"></div>
    </div>
 
-   <div class="login-version-footer">Ver 2.7.4</div>
+   <div class="login-version-footer">Ver 2.7.5</div>
  </div>
 
  <!-- 地図 -->
@@ -795,6 +796,8 @@
    </div>
    <video id="qrVideo" style="width:100%; border-radius:12px; background:#000;" playsinline></video>
    <canvas id="qrCanvas" style="display:none;"></canvas>
+   <button id="ocrCaptureBtn" class="primary-teal-btn" style="margin-top:10px; width:100%;">📝 写っている文字を読み取る（伝票・表札）</button>
+   <div id="ocrStatusText" style="color:#fff; font-size:13px; margin-top:6px; text-align:center;"></div>
  </div>
 
  <script>
@@ -1118,15 +1121,24 @@
        });
 
        map.on("dragstart", () => { followUser = false; });
-
+      
        map.on("click", (e) => {
-         if (isNavigating || isPreviewingRoute) return;
-         if (isDrawMode) {
-           handleDrawMapClick(e.lngLat.lat, e.lngLat.lng);
-           return;
-         }
-         openPinEditModal(null, e.lngLat.lat, e.lngLat.lng);
-       });
+     if (isDrawMode) return; // ペン描画モード中はそちらを優先
+     const { lat, lng } = e.lngLat;
+
+     // すでに旗が立っていて、そのすぐ近く（15m以内）をタップしたら登録画面を開く
+     if (selectedFlagMarker) {
+       const flagPos = selectedFlagMarker.getLngLat();
+       if (calcDistanceMeters(lat, lng, flagPos.lat, flagPos.lng) < 15) {
+         openPinEditModal(null, flagPos.lat, flagPos.lng, { address: lastSearchedAddress });
+         return;
+       }
+     }
+
+     // それ以外はまず旗を立てる（ドラッグで微調整してから旗をタップで登録）
+     closeSheets();
+     setTargetFlag(lat, lng, document.getElementById("searchInput").value.trim());
+   });
 
        map.on("mousedown", (e) => {
          if (isDrawMode && activeDrawTool === "marker") {
@@ -2231,18 +2243,37 @@
      document.getElementById("deliveryCardSheet").style.display = "block";
    }
 
-function setTargetFlag(lat, lng) {
+let lastSearchedAddress = "";
+
+   function setTargetFlag(lat, lng, presetAddr = "") {
      if (!map) return;
+     if (presetAddr) lastSearchedAddress = presetAddr;
      if (selectedFlagMarker) {
        selectedFlagMarker.remove();
        selectedFlagMarker = null;
      }
      const el = document.createElement("div");
      el.className = "target-flag-marker";
+     el.style.pointerEvents = "auto";
+     el.style.cursor = "grab";
      el.textContent = "🚩";
-     selectedFlagMarker = new maplibregl.Marker({ element: el })
+
+     // 旗をタップしたときに登録画面を開く
+     el.addEventListener("click", (e) => {
+       e.stopPropagation();
+       const pos = selectedFlagMarker.getLngLat();
+       openPinEditModal(null, pos.lat, pos.lng, { address: lastSearchedAddress });
+     });
+
+     selectedFlagMarker = new maplibregl.Marker({ element: el, draggable: true })
        .setLngLat([lng, lat])
        .addTo(map);
+
+     selectedFlagMarker.on("dragend", () => {
+       const pos = selectedFlagMarker.getLngLat();
+       document.getElementById("editPinLat").value = pos.lat;
+       document.getElementById("editPinLng").value = pos.lng;
+     });
    }
 
    function clearTargetFlag() {
@@ -2351,7 +2382,7 @@ function setTargetFlag(lat, lng) {
        .trim();
    }
 
-   async function executeSearch(queryText) {
+    async function executeSearch(queryText) {
      const inputEl = document.getElementById("searchInput");
      const rawQ = (queryText !== undefined ? queryText : inputEl.value).trim();
      if (!rawQ) return;
@@ -2369,79 +2400,32 @@ function setTargetFlag(lat, lng) {
        return;
      }
 
-     // 2. 倶知安町 住所JSON（kutchan_addr.json）からピンポイント検索
-     const cleanQ = normalizeKutchanQuery(rawQ);
-     const addrList = await loadKutchanAddrData();
+     // 2. 地図データ（OSM）から検索（ヒットしたら旗を立てるだけ。登録画面は開かない）
+     const cleanQ = normalizeAddressQuery(rawQ);
+     const townFallbackQ = cleanQ.replace(/[\d\-]+$/, "").trim();
+     const searchQueries = Array.from(new Set([cleanQ, townFallbackQ].filter(Boolean)));
 
-     if (addrList.length > 0 && cleanQ) {
-       // 町丁目＋番地（例: 南4条東7丁目1-5 -> 町名「南四条東七丁目」または「南4条東7丁目」と番地「1」/「1-5」を照合）
-       const toKanjiNum = s => s.replace(/(\d+)条/g, (_, n) => "〇一二三四五六七八九十"[n] ? `${"〇一二三四五六七八九"[n]}条` : `${n}条`)
-                               .replace(/(\d+)丁目/g, (_, n) => "〇一二三四五六七八九十"[n] ? `${"〇一二三四五六七八九"[n]}丁目` : `${n}丁目`);
-       const kanjiQ = toKanjiNum(cleanQ);
-
-       const exactMatches = addrList.filter(item => {
-         const full1 = `${item.t}${item.b}`;
-         const bMain = item.b.split("-")[0];
-         const full2 = `${item.t}${bMain}`;
-         return full1 === cleanQ || full1 === kanjiQ ||
-                cleanQ.startsWith(full1 + "-") || kanjiQ.startsWith(full1 + "-") ||
-                full2 === cleanQ || full2 === kanjiQ ||
-                cleanQ.startsWith(full2 + "-") || kanjiQ.startsWith(full2 + "-");
-       });
-
-       if (exactMatches.length === 1) {
-         const hit = exactMatches[0];
-         map.flyTo({ center: [hit.lng, hit.lat], zoom: 18 });
-         openPinEditModal(null, hit.lat, hit.lng, { address: `倶知安町${hit.t}${hit.b}` });
-         return;
-       } else if (exactMatches.length > 1) {
-         const items = exactMatches.slice(0, 15).map(hit => ({
-           source: "倶知安町 住所データ",
-           title: `倶知安町${hit.t} ${hit.b}`,
-           sub: `緯度 ${hit.lat}, 経度 ${hit.lng}`,
-           lat: hit.lat,
-           lng: hit.lng
-         }));
-         showAddressCandidateList(items, `倶知安町 住所候補（${exactMatches.length}件）`, `倶知安町${cleanQ}`);
-         return;
-       }
-
-       // 番地が完全一致しない場合は町名一致で候補表示
-       const townMatches = addrList.filter(item =>
-         cleanQ.includes(item.t) || kanjiQ.includes(item.t) || item.t.includes(cleanQ) || item.t.includes(kanjiQ)
-       );
-       if (townMatches.length > 0) {
-         const items = townMatches.slice(0, 20).map(hit => ({
-           source: "倶知安町 町内エリア",
-           title: `倶知安町${hit.t} ${hit.b}`,
-           sub: "旗を指で動かして建物へ微調整できます",
-           lat: hit.lat,
-           lng: hit.lng
-         }));
-         showAddressCandidateList(items, `倶知安町 町内候補（${townMatches.length}件）`, `倶知安町${cleanQ}`);
-         return;
-       }
+     for (const sq of searchQueries) {
+       try {
+         const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=jp&limit=6&q=${encodeURIComponent(sq)}`;
+         const nomRes = await fetch(nomUrl);
+         if (nomRes.ok) {
+           const nomList = await nomRes.json();
+           if (nomList && nomList.length >= 1) {
+             const lat = parseFloat(nomList[0].lat);
+             const lng = parseFloat(nomList[0].lon);
+             closeSheets();
+             map.flyTo({ center: [lng, lat], zoom: 17 });
+             setTargetFlag(lat, lng, cleanQ);
+             return;
+           }
+         }
+       } catch (e) {}
      }
 
-     // 3. フォールバック：OSM地図検索（施設名・ホテル名など）
-     try {
-       const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=jp&limit=5&q=${encodeURIComponent("倶知安町 " + cleanQ)}`;
-       const nomRes = await fetch(nomUrl);
-       if (nomRes.ok) {
-         const nomList = await nomRes.json();
-         if (nomList && nomList.length > 0) {
-           const top = nomList[0];
-           const lat = parseFloat(top.lat);
-           const lng = parseFloat(top.lon);
-           map.flyTo({ center: [lng, lat], zoom: 18 });
-           openPinEditModal(null, lat, lng, { address: rawQ });
-           return;
-         }
-       }
-     } catch (e) {}
-
-     alert(`「${rawQ}」が見つかりませんでした。`);
+     alert(`「${cleanQ}」が見つかりませんでした。\n地図上で直接場所をタップして赤い旗（🚩）を立てられます。`);
    }
+
    function showAddressCandidateList(items, title, originalQuery) {
      closeSheets();
      document.getElementById("listSheetTitle").textContent = title;
@@ -2554,6 +2538,34 @@ function setTargetFlag(lat, lng) {
      }
      document.getElementById("qrSheet").style.display = "none";
    }
+ document.getElementById("ocrCaptureBtn").addEventListener("click", async () => {
+     const video = document.getElementById("qrVideo");
+     const statusEl = document.getElementById("ocrStatusText");
+     if (!video || !video.videoWidth) return;
+
+     statusEl.textContent = "文字を読み取り中...（数秒お待ちください）";
+     const canvas = document.createElement("canvas");
+     canvas.width = video.videoWidth;
+     canvas.height = video.videoHeight;
+     canvas.getContext("2d").drawImage(video, 0, 0);
+
+     try {
+       const { data: { text } } = await Tesseract.recognize(canvas, "jpn+eng");
+       const cleaned = text.replace(/\s+/g, " ").trim();
+       if (!cleaned) {
+         statusEl.textContent = "文字が読み取れませんでした。近づけてもう一度お試しください。";
+         return;
+       }
+       // QRカメラを閉じて検索窓に文字を自動入力
+       document.getElementById("closeQrBtn").click();
+       document.getElementById("searchInput").value = cleaned;
+       lastSearchedAddress = cleaned;
+       statusEl.textContent = "";
+       executeSearch(cleaned);
+     } catch (err) {
+       statusEl.textContent = "読み取りエラーが発生しました。";
+     }
+   });
 
    function handleQrData(text) {
      const match = text.match(/(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)/);
