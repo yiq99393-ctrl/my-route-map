@@ -2326,110 +2326,123 @@ function setTargetFlag(lat, lng) {
        .replace(/[\u30a1-\u30f6]/g, s => String.fromCharCode(s.charCodeAt(0) - 0x60));
    }
 
-  function normalizeAddressQuery(str) {
+  let kutchanAddrCache = null;
+
+   async function loadKutchanAddrData() {
+     if (kutchanAddrCache) return kutchanAddrCache;
+     try {
+       const res = await fetch("./kutchan_addr.json");
+       if (res.ok) {
+         kutchanAddrCache = await res.json();
+       }
+     } catch (e) {}
+     return kutchanAddrCache || [];
+   }
+
+   function normalizeKutchanQuery(str) {
      return (str || "")
        .replace(/[０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
        .replace(/[ー－―‐−–—]/g, "-")
+       .replace(/^北海道/, "")
+       .replace(/^虻田郡/, "")
+       .replace(/^倶知安町/, "")
        .replace(/(\d+)番地?(\d+)号?/g, "$1-$2")
        .replace(/(\d+)番地?/g, "$1")
-       .replace(/\s+/g, " ")
+       .replace(/\s+/g, "")
        .trim();
    }
 
    async function executeSearch(queryText) {
      const inputEl = document.getElementById("searchInput");
-     const q = (queryText !== undefined ? queryText : inputEl.value).trim();
-     if (!q) return;
-     inputEl.blur(); // iPhoneのキーボードを閉じて地図を見やすくする
+     const rawQ = (queryText !== undefined ? queryText : inputEl.value).trim();
+     if (!rawQ) return;
+     inputEl.blur();
 
-     // 1. 登録済み配達メモから一致検索
-     const tokens = normalizeText(q).split(/\s+/);
-     const matches = savedPins.filter(p => {
+     // 1. 登録済み配達メモ（スプレッドシート）から検索
+     const tokens = normalizeText(rawQ).split(/\s+/);
+     const memoMatches = savedPins.filter(p => {
        const hay = normalizeText(`${p.name} ${p.memo}`);
        return tokens.every(t => hay.includes(t));
      });
 
-     if (matches.length > 0) {
-       showPinList(matches, `登録メモ検索結果（${matches.length}件）`);
+     if (memoMatches.length > 0) {
+       showPinList(memoMatches, `登録メモ検索結果（${memoMatches.length}件）`);
        return;
      }
 
-     const cleanQ = normalizeAddressQuery(q);
-     // 「北海道虻田郡倶知安町高砂51-1」→「北海道倶知安町高砂51-1」のように郡名を除いたパターンも生成
-     const noGunQ = cleanQ.replace(/([^\s]+?[都道府県])?[^\s]+?郡([^\s]+?[町村])/g, "$1$2");
-     const baseVariants = Array.from(new Set([cleanQ, noGunQ].filter(Boolean)));
-     const candidates = [];
+     // 2. 倶知安町 住所JSON（kutchan_addr.json）からピンポイント検索
+     const cleanQ = normalizeKutchanQuery(rawQ);
+     const addrList = await loadKutchanAddrData();
 
-     // 2. Nominatim（番地・号・建物番号まで対応）
-     for (const vq of baseVariants) {
-       try {
-         const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=jp&addressdetails=1&limit=6&q=${encodeURIComponent(vq)}`;
-         const nomRes = await fetch(nomUrl);
-         if (nomRes.ok) {
-           const nomList = await nomRes.json();
-           (nomList || []).forEach(item => {
-             const lat = parseFloat(item.lat);
-             const lng = parseFloat(item.lon);
-             if (!candidates.some(c => calcDistanceMeters(c.lat, c.lng, lat, lng) < 15)) {
-               candidates.push({
-                 source: "番地・地図一致",
-                 title: cleanQ,
-                 sub: item.display_name,
-                 lat,
-                 lng
-               });
-             }
-           });
+     if (addrList.length > 0 && cleanQ) {
+       // 町丁目＋番地（例: 南4条東7丁目1-5 -> 町名「南四条東七丁目」または「南4条東7丁目」と番地「1」/「1-5」を照合）
+       const toKanjiNum = s => s.replace(/(\d+)条/g, (_, n) => "〇一二三四五六七八九十"[n] ? `${"〇一二三四五六七八九"[n]}条` : `${n}条`)
+                               .replace(/(\d+)丁目/g, (_, n) => "〇一二三四五六七八九十"[n] ? `${"〇一二三四五六七八九"[n]}丁目` : `${n}丁目`);
+       const kanjiQ = toKanjiNum(cleanQ);
+
+       const exactMatches = addrList.filter(item => {
+         const full1 = `${item.t}${item.b}`;
+         const bMain = item.b.split("-")[0];
+         const full2 = `${item.t}${bMain}`;
+         return full1 === cleanQ || full1 === kanjiQ ||
+                cleanQ.startsWith(full1 + "-") || kanjiQ.startsWith(full1 + "-") ||
+                full2 === cleanQ || full2 === kanjiQ ||
+                cleanQ.startsWith(full2 + "-") || kanjiQ.startsWith(full2 + "-");
+       });
+
+       if (exactMatches.length === 1) {
+         const hit = exactMatches[0];
+         map.flyTo({ center: [hit.lng, hit.lat], zoom: 18 });
+         openPinEditModal(null, hit.lat, hit.lng, { address: `倶知安町${hit.t}${hit.b}` });
+         return;
+       } else if (exactMatches.length > 1) {
+         const items = exactMatches.slice(0, 15).map(hit => ({
+           source: "倶知安町 住所データ",
+           title: `倶知安町${hit.t} ${hit.b}`,
+           sub: `緯度 ${hit.lat}, 経度 ${hit.lng}`,
+           lat: hit.lat,
+           lng: hit.lng
+         }));
+         showAddressCandidateList(items, `倶知安町 住所候補（${exactMatches.length}件）`, `倶知安町${cleanQ}`);
+         return;
+       }
+
+       // 番地が完全一致しない場合は町名一致で候補表示
+       const townMatches = addrList.filter(item =>
+         cleanQ.includes(item.t) || kanjiQ.includes(item.t) || item.t.includes(cleanQ) || item.t.includes(kanjiQ)
+       );
+       if (townMatches.length > 0) {
+         const items = townMatches.slice(0, 20).map(hit => ({
+           source: "倶知安町 町内エリア",
+           title: `倶知安町${hit.t} ${hit.b}`,
+           sub: "旗を指で動かして建物へ微調整できます",
+           lat: hit.lat,
+           lng: hit.lng
+         }));
+         showAddressCandidateList(items, `倶知安町 町内候補（${townMatches.length}件）`, `倶知安町${cleanQ}`);
+         return;
+       }
+     }
+
+     // 3. フォールバック：OSM地図検索（施設名・ホテル名など）
+     try {
+       const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=jp&limit=5&q=${encodeURIComponent("倶知安町 " + cleanQ)}`;
+       const nomRes = await fetch(nomUrl);
+       if (nomRes.ok) {
+         const nomList = await nomRes.json();
+         if (nomList && nomList.length > 0) {
+           const top = nomList[0];
+           const lat = parseFloat(top.lat);
+           const lng = parseFloat(top.lon);
+           map.flyTo({ center: [lng, lat], zoom: 18 });
+           openPinEditModal(null, lat, lng, { address: rawQ });
+           return;
          }
-       } catch (e) {}
-       if (candidates.length > 0) break;
-     }
+       }
+     } catch (e) {}
 
-     // 3. 国土地理院 住所検索API（フル住所 ＋ 番地を除いた町丁目でも検索）
-     const gsiQueries = [];
-     baseVariants.forEach(vq => {
-       gsiQueries.push(vq);
-       const townOnly = vq.replace(/[\s\-]*\d+(?:-\d+)*$/, "").trim();
-       if (townOnly && townOnly !== vq) gsiQueries.push(townOnly);
-     });
-
-     for (const gq of Array.from(new Set(gsiQueries))) {
-       try {
-         const gsiRes = await fetch(`https://msearch.gsi.go.jp/address-search/AddressSearch?q=${encodeURIComponent(gq)}`);
-         if (gsiRes.ok) {
-           const gsiList = await gsiRes.json();
-           (gsiList || []).slice(0, 6).forEach(item => {
-             const [lng, lat] = item.geometry.coordinates;
-             const isDup = candidates.some(c => calcDistanceMeters(c.lat, c.lng, lat, lng) < 15);
-             if (!isDup) {
-               const isExact = baseVariants.includes(gq);
-               candidates.push({
-                 source: isExact ? "国土地理院・一致" : "町丁目エリア（旗を微調整可）",
-                 title: isExact ? (item.properties.title || cleanQ) : `${item.properties.title}（${cleanQ}付近）`,
-                 sub: `緯度 ${lat.toFixed(5)}, 経度 ${lng.toFixed(5)}`,
-                 lat,
-                 lng
-               });
-             }
-           });
-         }
-       } catch (e) {}
-     }
-
-     if (candidates.length === 0) {
-       alert(`「${cleanQ}」が見つかりませんでした。町名まで（例：倶知安町高砂）で検索すると近くへ移動します。`);
-       return;
-     }
-
-     if (candidates.length === 1) {
-       const top = candidates[0];
-       map.flyTo({ center: [top.lng, top.lat], zoom: 18 });
-       openPinEditModal(null, top.lat, top.lng, { address: cleanQ });
-     } else {
-       showAddressCandidateList(candidates, `住所・番地候補（${candidates.length}件）`, cleanQ);
-     }
+     alert(`「${rawQ}」が見つかりませんでした。`);
    }
-
    function showAddressCandidateList(items, title, originalQuery) {
      closeSheets();
      document.getElementById("listSheetTitle").textContent = title;
