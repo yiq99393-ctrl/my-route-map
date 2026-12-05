@@ -8,6 +8,8 @@
  <meta name="theme-color" content="#121212" />
  <title>Route Memo</title>
  <link rel="manifest" href="manifest.json" />
+ <link rel="icon" type="image/png" href="icon.png" />
+ <link rel="apple-touch-icon" href="icon.png" />
  <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
  <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
@@ -21,6 +23,53 @@
      color: #0f172a;
    }
 
+   /* 初回起動時 同意画面オーバーレイ */
+   #consentOverlay {
+     position: fixed; inset: 0; z-index: 10000;
+     background: #121212;
+     display: none; flex-direction: column; justify-content: space-between;
+     padding: calc(env(safe-area-inset-top, 16px) + 14px) 20px calc(env(safe-area-inset-bottom, 16px) + 18px);
+     color: #f8fafc;
+   }
+   .consent-card {
+     flex: 1; background: #1e1e1e; border: 1px solid #333333;
+     border-radius: 14px; padding: 16px;
+     overflow-y: auto; margin: 12px 0;
+     font-size: 13px; line-height: 1.6; color: #e2e8f0;
+   }
+   .consent-card h3 {
+     margin: 0 0 8px; font-size: 15px; font-weight: 900; color: #ffffff;
+     border-bottom: 1px solid #333333; padding-bottom: 8px;
+   }
+   .consent-section-title {
+     font-size: 13px; font-weight: 800; color: #f87171; margin: 12px 0 4px;
+   }
+   .consent-section-title.safe { color: #34d399; }
+   .consent-section-title.warn { color: #fbbf24; }
+   .consent-card ul {
+     margin: 0; padding-left: 18px;
+   }
+   .consent-card li {
+     margin-bottom: 5px;
+   }
+   .consent-check-label {
+     display: flex; align-items: center; justify-content: center; gap: 10px;
+     background: #1e1e1e; border: 1px solid #404040; border-radius: 10px;
+     padding: 12px 14px; margin-bottom: 10px;
+     font-size: 14px; font-weight: 800; color: #ffffff; cursor: pointer;
+   }
+   .consent-check-label input[type="checkbox"] {
+     width: 20px; height: 20px; accent-color: #dc2626; cursor: pointer;
+   }
+   .consent-submit-btn {
+     width: 100%; padding: 15px; font-size: 15px; font-weight: 800;
+     background: #dc2626; color: #ffffff; border: none; border-radius: 10px; cursor: pointer;
+     transition: opacity 0.2s, background 0.2s;
+   }
+   .consent-submit-btn:disabled {
+     background: #3f3f46; color: #71717a; cursor: not-allowed;
+   }
+
    /* ログイン画面 */
    #loginOverlay {
      position: fixed; inset: 0; z-index: 9999;
@@ -29,7 +78,14 @@
      padding: calc(env(safe-area-inset-top, 16px) + 18px) 24px calc(env(safe-area-inset-bottom, 16px) + 22px);
      color: #ffffff;
    }
-   .login-brand-header { text-align: left; }
+   .login-brand-header {
+     display: flex; align-items: center; gap: 12px; text-align: left;
+   }
+   .brand-app-icon {
+     width: 44px; height: 44px; border-radius: 11px;
+     object-fit: cover; border: 1px solid #333333;
+     background: #1e1e1e; flex-shrink: 0;
+   }
    .login-brand-logo { font-size: 24px; font-weight: 900; letter-spacing: -0.02em; line-height: 1.1; }
    .login-brand-logo .brand-red { color: #dc2626; }
    .login-brand-logo .brand-white { color: #ffffff; }
@@ -52,7 +108,12 @@
    }
    .login-btn:active { background: #b91c1c; }
    .login-err { color: #f87171; font-size: 12px; min-height: 18px; margin-top: 10px; }
-   .login-version-footer { text-align: center; font-size: 13px; color: #6b7280; font-weight: 600; }
+   .login-version-footer { text-align: center; font-size: 12px; color: #6b7280; font-weight: 600; }
+   .reopen-consent-link {
+     display: inline-block; margin-bottom: 6px;
+     color: #9ca3af; text-decoration: underline; font-size: 11px; cursor: pointer;
+     background: none; border: none;
+   }
 
    /* 地図コンテナ */
    #map { position: fixed; inset: 0; width: 100%; height: 100%; }
@@ -409,13 +470,61 @@
 </head>
 <body>
 
+ <!-- 初回起動時 同意画面オーバーレイ -->
+ <div id="consentOverlay">
+   <div class="login-brand-header">
+     <img src="icon.png" alt="" class="brand-app-icon" onerror="this.style.display='none'" />
+     <div>
+       <div class="login-brand-logo">
+         <span class="brand-red">Route</span> <span class="brand-white">Memo</span>
+       </div>
+       <div class="login-brand-sub">ご利用前の確認・同意事項</div>
+     </div>
+   </div>
+
+   <div class="consent-card">
+     <h3>【Route Memo ご利用にあたっての同意事項】</h3>
+     <div>本アプリを利用する前に、以下の内容を必ず確認し、同意のうえご利用ください。</div>
+
+     <div class="consent-section-title">1. 個人情報・特定情報の入力禁止（情報漏洩対策）</div>
+     <ul>
+       <li>外部からのサイバー攻撃や不正アクセス等による情報漏洩リスクを防ぐため、<strong>本アプリ内には個人を特定できる情報（顧客のフルネーム・電話番号・詳細な個人情報など）を入力・登録しないでください。</strong></li>
+       <li>メモ欄には、建物名・目印・駐車位置・入口の場所など、業務に必要な最小限の現場情報のみを記録してください。</li>
+       <li>画面のスクリーンショット撮影や、社外・第三者への共有、SNS等への投稿は固く禁止します。</li>
+     </ul>
+
+     <div class="consent-section-title safe">2. セキュリティおよび安全性について</div>
+     <ul>
+       <li>本アプリには、マルウェア（ウイルス・スパイウェア等の不正プログラム）は一切含まれていません。</li>
+       <li>スタッフコードは本人のみが管理し、他者への貸与や共有は行わないでください。</li>
+     </ul>
+
+     <div class="consent-section-title warn">3. 運転中の操作禁止（安全運転の遵守）</div>
+     <ul>
+       <li>走行中の画面操作や注視は法律で禁止されており大変危険です。確認や入力は必ず安全な場所に停車してから行ってください。</li>
+       <li>ナビの案内は参考情報です。実際の道路標識・交通規制・現場の状況を最優先して運転してください。</li>
+     </ul>
+   </div>
+
+   <div>
+     <label class="consent-check-label">
+       <input type="checkbox" id="consentCheckbox" />
+       <span>上記すべての内容を確認し、同意します</span>
+     </label>
+     <button type="button" id="consentAgreeBtn" class="consent-submit-btn" disabled>同意してログインへ進む</button>
+   </div>
+ </div>
+
  <!-- ダークログイン画面 -->
  <div id="loginOverlay">
    <div class="login-brand-header">
-     <div class="login-brand-logo">
-       <span class="brand-red">Route</span> <span class="brand-white">Memo</span>
+     <img src="icon.png" alt="" class="brand-app-icon" onerror="this.style.display='none'" />
+     <div>
+       <div class="login-brand-logo">
+         <span class="brand-red">Route</span> <span class="brand-white">Memo</span>
+       </div>
+       <div class="login-brand-sub">デリバリー支援・地図メモシステム</div>
      </div>
-     <div class="login-brand-sub">デリバリー支援・地図メモシステム</div>
    </div>
 
    <div class="login-center-box">
@@ -428,7 +537,10 @@
      <div id="loginError" class="login-err"></div>
    </div>
 
-   <div class="login-version-footer">Ver 2.9.0</div>
+   <div class="login-version-footer">
+     <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
+     <div>Ver 2.9.0</div>
+   </div>
  </div>
 
  <!-- 地図 -->
@@ -650,11 +762,11 @@
 
    <input type="text" id="pinAddressInput" class="form-input" placeholder="住所（例：倶知安町高砂51-1）" />
    <div class="form-grid-2">
-     <input type="text" id="pinNameInput" class="form-input" placeholder="建物名・表札名（自宅なら「自宅」）" />
+     <input type="text" id="pinNameInput" class="form-input" placeholder="建物名・目印（自宅なら「自宅」）" />
      <input type="text" id="pinRoomInput" class="form-input" placeholder="部屋番号・階（例：302号室）" />
    </div>
    <input type="text" id="pinFacilityInput" class="form-input" placeholder="建物情報（例：オートロック有・裏口から入る）" />
-   <textarea id="pinMemoInput" class="form-textarea" rows="3" placeholder="配達メモ（例：インターホン鳴らさずノック、車は道路沿いへ停車）"></textarea>
+   <textarea id="pinMemoInput" class="form-textarea" rows="3" placeholder="現場メモ（※個人を特定できる情報は入力しないでください）"></textarea>
 
    <div class="btn-row">
      <button class="btn-nav" id="startNavFromPinBtn">▲ ルート確認</button>
@@ -697,6 +809,43 @@
 
  <script>
    // ==========================================
+   // 0. 初回起動時の同意画面制御
+   // ==========================================
+   const CONSENT_STORAGE_KEY = "routeMemoConsentAccepted_v1";
+   const consentOverlay = document.getElementById("consentOverlay");
+   const consentCheckbox = document.getElementById("consentCheckbox");
+   const consentAgreeBtn = document.getElementById("consentAgreeBtn");
+
+   function checkInitialConsent() {
+     const accepted = localStorage.getItem(CONSENT_STORAGE_KEY);
+     if (!accepted) {
+       consentCheckbox.checked = false;
+       consentAgreeBtn.disabled = true;
+       consentOverlay.style.display = "flex";
+     } else {
+       consentOverlay.style.display = "none";
+     }
+   }
+
+   consentCheckbox.addEventListener("change", () => {
+     consentAgreeBtn.disabled = !consentCheckbox.checked;
+   });
+
+   consentAgreeBtn.addEventListener("click", () => {
+     if (!consentCheckbox.checked) return;
+     localStorage.setItem(CONSENT_STORAGE_KEY, new Date().toISOString());
+     consentOverlay.style.display = "none";
+   });
+
+   document.getElementById("reopenConsentBtn").addEventListener("click", () => {
+     consentCheckbox.checked = Boolean(localStorage.getItem(CONSENT_STORAGE_KEY));
+     consentAgreeBtn.disabled = !consentCheckbox.checked;
+     consentOverlay.style.display = "flex";
+   });
+
+   checkInitialConsent();
+
+   // ==========================================
    // 1. 基本設定・スタッフリスト
    // ==========================================
    const GAS_URL = "https://script.google.com/macros/s/AKfycbxJnOzcP3Hq_oljFrjz_7TmkK3D17l4cDLcUNAjfQmiZqfzEzv4c3InT16mPh2Vrc8j/exec";
@@ -710,7 +859,7 @@
    let currentUser = null;
    let isAdminMode = false;
    let savedPins = [];
-   let searchDictPins = []; // ピンを立てない検索用基本住所データ
+   let searchDictPins = [];
    let pinMarkers = [];
    let selectedFlagMarker = null;
    let lastSearchedAddress = "";
@@ -1222,7 +1371,7 @@
        saveAnnotationsLocal();
        renderAnnotations();
      } else if (activeDrawTool === "sticky") {
-       const label = prompt("付箋に表示する文字（建物名・表札など）:");
+       const label = prompt("付箋に表示する文字（建物名・入口目印など）:");
        if (label && label.trim()) {
          mapAnnotations.push({ type: "sticky", lat, lng, text: label.trim(), color: activeDrawColor });
          selectedAnnotationIndex = mapAnnotations.length - 1;
@@ -1959,7 +2108,6 @@
        const data = await res.json();
        const rawList = Array.isArray(data) ? data : (data.items || []);
 
-       // 共有お絵描きデータを分離して全端末に反映（複数行ある場合は一番新しい最後の行を取得）
        const annoRows = rawList.filter(p => p.name === ANNOTATION_PIN_NAME);
        const sharedAnnoRow = annoRows.length > 0 ? annoRows[annoRows.length - 1] : null;
        if (sharedAnnoRow && sharedAnnoRow.memo) {
@@ -1973,7 +2121,6 @@
          } catch (e) {}
        }
 
-       // 通常の配達先ピンと、ピンを立てない検索辞書データを振り分け
        const allDataRows = rawList.filter(p => p.name !== ANNOTATION_PIN_NAME);
        searchDictPins = [];
        savedPins = [];
@@ -2070,7 +2217,7 @@
        const card = document.createElement("div");
        card.className = "pizza-room-card";
        card.innerHTML = `
-         <div style="font-size:16px; font-weight:900; color:#0f172a; margin-bottom:4px;">${meta.room || "表札・部屋メモ"}</div>
+         <div style="font-size:16px; font-weight:900; color:#0f172a; margin-bottom:4px;">${meta.room || "部屋・目印メモ"}</div>
          <div style="font-size:13px; color:#334155; font-weight:700;">${meta.text || "メモなし"}</div>
        `;
        card.addEventListener("click", () => openPinEditModal(pin, group.lat, group.lng));
@@ -2264,7 +2411,6 @@
      if (!rawQ) return;
      inputEl.blur();
 
-     // 0. 緯度・経度の直接入力（例: 42.9012, 140.7512）にも対応
      const coordMatch = rawQ.match(/^(-?\d+\.\d+)\s*[,、\s]\s*(-?\d+\.\d+)$/);
      if (coordMatch) {
        const lat = parseFloat(coordMatch[1]);
@@ -2275,7 +2421,6 @@
        return;
      }
 
-     // 1. 登録済み配達メモ（ピンあり）から検索
      const tokens = normalizeText(rawQ).split(/\s+/);
      const memoMatches = savedPins.filter(p => {
        const hay = normalizeText(`${p.name} ${p.memo}`);
@@ -2287,7 +2432,6 @@
        return;
      }
 
-     // 1.5. ピンなし検索辞書（基本住所マスタ）から検索
      const dictMatches = searchDictPins.filter(p => {
        const hay = normalizeText(`${p.name} ${p.memo}`);
        return tokens.every(t => hay.includes(t));
@@ -2307,7 +2451,6 @@
        return;
      }
 
-     // 2. 地図データ（OSM）から検索（ヒットしたら旗を立てるだけ。登録画面は開かない）
      const cleanQ = normalizeAddressQuery(rawQ);
      const townFallbackQ = cleanQ.replace(/[\d\-]+$/, "").trim();
      const searchQueries = Array.from(new Set([cleanQ, townFallbackQ].filter(Boolean)));
