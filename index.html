@@ -46,12 +46,8 @@
    }
    .consent-section-title.safe { color: #34d399; }
    .consent-section-title.warn { color: #fbbf24; }
-   .consent-card ul {
-     margin: 0; padding-left: 18px;
-   }
-   .consent-card li {
-     margin-bottom: 5px;
-   }
+   .consent-card ul { margin: 0; padding-left: 18px; }
+   .consent-card li { margin-bottom: 5px; }
    .consent-check-label {
      display: flex; align-items: center; justify-content: center; gap: 10px;
      background: #1e1e1e; border: 1px solid #404040; border-radius: 10px;
@@ -78,9 +74,7 @@
      padding: calc(env(safe-area-inset-top, 16px) + 18px) 24px calc(env(safe-area-inset-bottom, 16px) + 22px);
      color: #ffffff;
    }
-   .login-brand-header {
-     display: flex; align-items: center; gap: 12px; text-align: left;
-   }
+   .login-brand-header { display: flex; align-items: center; gap: 12px; text-align: left; }
    .brand-app-icon {
      width: 44px; height: 44px; border-radius: 11px;
      object-fit: cover; border: 1px solid #333333;
@@ -115,20 +109,63 @@
      background: none; border: none;
    }
 
+   /* 管理者用 リアルタイム通知バナー */
+   #adminToastBanner {
+     position: fixed;
+     top: calc(env(safe-area-inset-top, 10px) + 52px);
+     left: 12px; right: 64px; z-index: 600;
+     background: #065f46; color: #ffffff;
+     border: 1.5px solid #34d399; border-radius: 14px;
+     padding: 10px 14px; font-size: 13px; font-weight: 800;
+     box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+     display: none; align-items: center; justify-content: space-between; gap: 8px;
+   }
+
+   /* ピン位置移動モード上部バー */
+   #pinMoveBanner {
+     position: fixed;
+     top: calc(env(safe-area-inset-top, 10px) + 8px);
+     left: 12px; right: 12px; z-index: 650;
+     background: #1e293b; color: #ffffff;
+     border: 1.5px solid #38bdf8; border-radius: 16px;
+     padding: 12px 14px;
+     box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+     display: none; flex-direction: column; gap: 8px;
+   }
+
    /* 地図コンテナ */
    #map { position: fixed; inset: 0; width: 100%; height: 100%; }
 
    /* 左上：時刻・担当バッジ */
-   #topLeftBadge {
+   #topLeftStack {
      position: fixed; top: calc(env(safe-area-inset-top, 10px) + 8px);
      left: 12px; z-index: 120;
+     display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+   }
+   #topLeftBadge {
      background: rgba(255, 255, 255, 0.95);
      border: 1px solid #cbd5e1; border-radius: 10px;
      padding: 5px 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.18);
      display: flex; align-items: center; gap: 8px;
      font-size: 12px; font-weight: 800; color: #1e293b;
    }
-   body.nav-active #topLeftBadge { display: none; }
+   #adminStaffTrackerBtn {
+     display: none;
+     background: #0f172a; color: #ffffff;
+     border: 1px solid #38bdf8; border-radius: 10px;
+     padding: 6px 10px; font-size: 12px; font-weight: 800;
+     box-shadow: 0 2px 8px rgba(0,0,0,0.25); cursor: pointer;
+   }
+   body.nav-active #topLeftStack { display: none; }
+
+   /* スタッフ現在地マーカー（管理者画面表示用） */
+   .staff-live-marker {
+     background: #0284c7; color: #ffffff;
+     border: 2.5px solid #ffffff; border-radius: 16px;
+     padding: 3px 9px; font-size: 12px; font-weight: 900;
+     box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+     white-space: nowrap; cursor: pointer;
+   }
 
    /* 右側縦並びコントロール */
    #rightMapStack {
@@ -262,6 +299,9 @@
      color: #ea580c; font-size: 13px; font-weight: 900;
      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
    }
+   .pin-num-circle.done {
+     background: #ecfdf5; border-color: #10b981; color: #059669;
+   }
    .featured-pin-info { flex: 1; min-width: 0; cursor: pointer; }
    .featured-pin-name { font-size: 15px; font-weight: 900; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
    .featured-pin-addr { font-size: 12px; color: #64748b; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -388,16 +428,53 @@
      box-shadow: 0 4px 10px rgba(0,0,0,0.2); cursor: pointer;
    }
 
-   /* 建物図形ドラッグ・選択ハンドル */
-   .building-drag-handle {
-     width: 28px; height: 28px; border-radius: 50%;
-     background: #0d9488; color: #ffffff; border: 2.5px solid #ffffff;
-     box-shadow: 0 2px 8px rgba(0,0,0,0.4);
-     display: flex; align-items: center; justify-content: center;
-     font-size: 14px; font-weight: 900; cursor: grab;
+   /* 建物図形ドラッグ・選択・個別削除ハンドル */
+   .building-handle-wrap {
+     display: flex; align-items: center; gap: 4px;
    }
-   .building-drag-handle.selected {
-     background: #dc2626; transform: scale(1.15);
+   .building-drag-handle {
+     width: 26px; height: 26px; border-radius: 50%;
+     background: #0d9488; color: #ffffff; border: 2px solid #ffffff;
+     box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+     display: flex; align-items: center; justify-content: center;
+     font-size: 13px; font-weight: 900; cursor: grab;
+   }
+   .building-drag-handle.selected { background: #0284c7; transform: scale(1.1); }
+   .item-inline-del-btn {
+     width: 20px; height: 20px; border-radius: 50%;
+     background: #dc2626; color: #ffffff; border: 1.5px solid #ffffff;
+     box-shadow: 0 2px 5px rgba(0,0,0,0.45);
+     display: flex; align-items: center; justify-content: center;
+     font-size: 11px; font-weight: 900; cursor: pointer;
+     padding: 0; line-height: 1; flex-shrink: 0;
+   }
+
+   /* 付箋・スタンプ（拡大しても大きくならないコンパクト設計 ＋ 個別✕ボタン付き） */
+   .map-annotation-wrap {
+     position: relative;
+     display: inline-flex;
+     align-items: center;
+     transform-origin: center center;
+     transition: transform 0.15s ease-out, opacity 0.15s ease-out;
+   }
+   .map-sticky-note {
+     background: #fef08a; color: #0f172a;
+     border: 1.5px solid #ca8a04; border-radius: 4px;
+     padding: 1px 5px; font-size: 10px; font-weight: 900;
+     line-height: 1.25; max-width: 110px;
+     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+     box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+   }
+   .map-stamp-badge {
+     background: rgba(255, 255, 255, 0.95); border: 1.5px solid #0d9488;
+     border-radius: 6px; padding: 1px 5px;
+     font-size: 11px; font-weight: 900; color: #0f172a;
+     line-height: 1.25; white-space: nowrap;
+     box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+   }
+   .map-annotation-wrap .item-inline-del-btn {
+     margin-left: -4px;
+     margin-top: -12px;
    }
 
    /* 配達カード＆登録シート */
@@ -409,7 +486,7 @@
      box-shadow: 0 -10px 30px rgba(0,0,0,0.35);
      display: none; max-height: 82vh; overflow-y: auto;
    }
-   .sheet-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+   .sheet-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; }
    .sheet-title { font-size: 18px; font-weight: 900; margin: 0; }
    .close-btn { background: #f1f5f9; color: #334155; border: none; border-radius: 50%; width: 32px; height: 32px; font-size: 16px; font-weight: 800; cursor: pointer; }
    .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -421,11 +498,18 @@
    .btn-primary, .primary-teal-btn { flex: 1; padding: 12px; background: #0d9488; color: #fff; border: none; border-radius: 12px; font-size: 15px; font-weight: 800; cursor: pointer; }
    .btn-nav { flex: 1; padding: 12px; background: #0284c7; color: #fff; border: none; border-radius: 12px; font-size: 15px; font-weight: 800; cursor: pointer; }
    .btn-danger { padding: 12px 14px; background: #fee2e2; color: #dc2626; border: none; border-radius: 12px; font-size: 14px; font-weight: 800; cursor: pointer; }
+   .btn-complete {
+     width: 100%; padding: 12px; margin-bottom: 8px;
+     background: #10b981; color: #ffffff; border: none; border-radius: 12px;
+     font-size: 15px; font-weight: 900; cursor: pointer;
+   }
+   .btn-complete.completed { background: #e2e8f0; color: #334155; }
 
    .pizza-room-card {
      background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #0d9488;
      border-radius: 12px; padding: 12px; margin-bottom: 8px; cursor: pointer;
    }
+   .pizza-room-card.done { border-left-color: #10b981; background: #f0fdf4; opacity: 0.85; }
 
    .num-badge-pin {
      width: 34px; height: 34px; border-radius: 50%;
@@ -434,18 +518,7 @@
      box-shadow: 0 3px 8px rgba(0,0,0,0.3);
      display: flex; align-items: center; justify-content: center; cursor: pointer;
    }
-   .map-sticky-note {
-     background: #fef08a; color: #0f172a;
-     border: 1.5px solid #ca8a04; border-radius: 4px;
-     padding: 2px 6px; font-size: 11px; font-weight: 900;
-     box-shadow: 0 2px 6px rgba(0,0,0,0.25); white-space: nowrap;
-   }
-   .map-stamp-badge {
-     background: #ffffff; border: 2px solid #0d9488;
-     border-radius: 8px; padding: 2px 6px;
-     font-size: 13px; font-weight: 900; color: #0f172a;
-     box-shadow: 0 2px 6px rgba(0,0,0,0.25);
-   }
+   .num-badge-pin.done { background: #10b981; border-color: #ffffff; color: #ffffff; }
 
    .car-marker {
      width: 34px; height: 34px;
@@ -455,7 +528,7 @@
    }
 
    .target-flag-marker {
-     font-size: 32px;
+     font-size: 36px;
      line-height: 1;
      filter: drop-shadow(0 3px 5px rgba(0,0,0,0.45));
      transform: translate(6px, -14px);
@@ -539,19 +612,37 @@
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 2.9.0</div>
+     <div>Ver 3.1.0</div>
+   </div>
+ </div>
+
+ <!-- 管理者向け 配達完了リアルタイム通知バナー -->
+ <div id="adminToastBanner">
+   <span id="adminToastText">✅ 配達完了通知</span>
+   <button type="button" onclick="document.getElementById('adminToastBanner').style.display='none'" style="background:none; border:none; color:#fff; font-weight:900; font-size:15px; cursor:pointer;">✕</button>
+ </div>
+
+ <!-- ピン位置移動モード上部バー -->
+ <div id="pinMoveBanner">
+   <div style="font-size:13px; font-weight:900;">📍 赤い旗（🚩）を指でドラッグして正しい位置へ動かしてください</div>
+   <div style="display:flex; gap:8px;">
+     <button type="button" id="cancelMovePinBtn" class="draw-pill-btn draw-cancel-btn" style="flex:1; padding:9px;">キャンセル</button>
+     <button type="button" id="confirmMovePinBtn" class="draw-pill-btn draw-save-btn" style="flex:2; padding:9px;">この位置に確定（全員共有）</button>
    </div>
  </div>
 
  <!-- 地図 -->
  <div id="map"></div>
 
- <!-- 左上ステータスバッジ -->
- <div id="topLeftBadge">
-   <span style="color:#0d9488;">●</span>
-   <span id="clockBadgeText">--:--</span>
-   <span style="color:#cbd5e1;">|</span>
-   <span id="staffBadgeText">担当</span>
+ <!-- 左上ステータスバッジ ＆ 管理者スタッフ追跡ボタン -->
+ <div id="topLeftStack">
+   <div id="topLeftBadge">
+     <span style="color:#0d9488;">●</span>
+     <span id="clockBadgeText">--:--</span>
+     <span style="color:#cbd5e1;">|</span>
+     <span id="staffBadgeText">担当</span>
+   </div>
+   <button type="button" id="adminStaffTrackerBtn">🚚 スタッフ現在地 (<span id="liveStaffCount">0</span>)</button>
  </div>
 
  <!-- 右側コントロール縦並び -->
@@ -583,7 +674,7 @@
    <div class="dock-search-row">
      <form class="dock-search-wrap" onsubmit="event.preventDefault(); executeSearch(document.getElementById('searchInput').value);">
        <span style="color:#64748b; cursor:pointer;" onclick="executeSearch(document.getElementById('searchInput').value)">🔍</span>
-       <input type="search" id="searchInput" class="dock-search-input" placeholder="住所・番地・建物名・メモで検索" enterkeyhint="search" autocomplete="off" />
+       <input type="search" id="searchInput" class="dock-search-input" placeholder="住所・建物名・メモ・付箋で検索" enterkeyhint="search" autocomplete="off" />
      </form>
      <button class="dock-circle-btn" id="toggleDockBtn" title="検索パネルを下に下げる">⌄</button>
      <button class="dock-circle-btn" id="menuBtn" title="メニュー・ログアウト">☰</button>
@@ -674,7 +765,6 @@
  <!-- お絵描きモード取消・ゴミ箱 -->
  <div class="draw-floating-actions" id="drawFloatingActions">
    <button class="draw-mini-btn" id="undoDrawBtn" title="1つ戻す">↩</button>
-   <button class="draw-mini-btn" id="deleteSelectedShapeBtn" title="選択中の図形を削除" style="color:#dc2626;">✕</button>
    <button class="draw-mini-btn" id="clearDrawBtn" title="全消去">🗑</button>
  </div>
 
@@ -704,11 +794,11 @@
    </div>
 
    <div id="stickyHintBox" style="display:none; text-align:center; font-size:13px; font-weight:700; color:#334155; padding:8px 0;">
-     地図をタップして付箋を配置（置いた付箋は指でドラッグ移動できます）
+     地図をタップして付箋配置 / 赤い「✕」で個別削除 / タップで文字編集
    </div>
 
    <div id="buildingSizePanel" class="slider-control-box" style="display:none;">
-     <div style="font-size:11px; color:#0d9488; font-weight:800; margin-bottom:4px;">地図タップで配置 / 緑・赤の丸（✥）ドラッグで移動 / 下バーでサイズ・角度調整</div>
+     <div style="font-size:11px; color:#0d9488; font-weight:800; margin-bottom:4px;">地図タップで配置 / 「✥」ドラッグで移動 / 「✕」で個別削除</div>
      <div class="slider-row">
        <span style="width:46px;">横幅</span>
        <input type="range" id="shapeWidthSlider" min="4" max="90" value="18" />
@@ -736,13 +826,17 @@
  <!-- 建物・配達先カードシート -->
  <div class="modal-sheet" id="deliveryCardSheet">
    <div class="sheet-header">
-     <div>
+     <div style="flex:1; min-width:0;">
        <h3 class="sheet-title" id="cardBuildingName">建物名</h3>
        <div style="font-size:12px; color:#64748b; font-weight:700;" id="cardAddressTitle">住所</div>
        <div style="font-size:12px; color:#0d9488; font-weight:800; margin-top:2px;" id="cardFacilityText"></div>
      </div>
-     <button class="solid-teal-btn" id="cardPreviewNavBtn">▲ ルート確認</button>
+     <div style="display:flex; flex-direction:column; gap:6px; flex-shrink:0;">
+       <button class="solid-teal-btn" id="cardPreviewNavBtn" style="padding:8px 14px; font-size:13px;">▲ ルート確認</button>
+       <button class="outline-teal-btn" id="cardMovePinBtn" style="padding:6px 10px; font-size:12px; border-color:#0284c7; color:#0284c7;">📍 位置を修正</button>
+     </div>
    </div>
+   <button type="button" id="cardCompleteToggleBtn" class="btn-complete">✅ 配達完了にする</button>
    <div id="packageCardsContainer"></div>
    <div class="btn-row">
      <button class="close-btn" style="width:auto; padding:0 16px; border-radius:12px;" onclick="closeSheets()">閉じる</button>
@@ -792,6 +886,15 @@
      <button class="outline-teal-btn" id="bulkImportDictBtn" style="display:none; border-color:#0284c7; color:#0284c7;">📥 住所辞書一括登録</button>
      <button class="btn-danger" id="logoutBtn">ログアウト</button>
    </div>
+ </div>
+
+ <!-- 管理者専用：稼働スタッフ現在地一覧シート -->
+ <div class="modal-sheet" id="staffLiveSheet">
+   <div class="sheet-header">
+     <h3 class="sheet-title">🚚 スタッフ現在地・配達状況</h3>
+     <button class="close-btn" onclick="closeSheets()">✕</button>
+   </div>
+   <div id="staffLiveListContainer"></div>
  </div>
 
  <!-- QRスキャナーシート -->
@@ -846,24 +949,45 @@
    checkInitialConsent();
 
    // ==========================================
-   // 1. 基本設定・スタッフリスト
+   // 1. 基本設定・スタッフリスト（シフト表反映済み）
    // ==========================================
    const GAS_URL = "https://script.google.com/macros/s/AKfycbxJnOzcP3Hq_oljFrjz_7TmkK3D17l4cDLcUNAjfQmiZqfzEzv4c3InT16mPh2Vrc8j/exec";
    const ANNOTATION_PIN_NAME = "__MAP_ANNOTATIONS__";
+   const LIVE_LOCATION_PREFIX = "__LIVE_LOC__:";
 
    const STAFF_LIST = {
-     "1001": { name: "管理者", isAdmin: true },
-     "29772": { name: "千葉", isAdmin: false }
+     "1001":  { name: "管理者", isAdmin: true },
+     "590":   { name: "村田修", isAdmin: false },
+     "29308": { name: "渡邊稲穂", isAdmin: false },
+     "29309": { name: "上麻琴", isAdmin: false },
+     "29490": { name: "宮崎麻耶", isAdmin: false },
+     "29772": { name: "千葉翼", isAdmin: false },
+     "29835": { name: "高橋明裕", isAdmin: false },
+     "29955": { name: "本間みき", isAdmin: false },
+     "30193": { name: "神奏羽", isAdmin: false },
+     "30257": { name: "幅田さくら", isAdmin: false }
    };
 
    let currentUser = null;
+   let currentStaffCode = null;
    let isAdminMode = false;
    let savedPins = [];
    let searchDictPins = [];
+   let liveStaffLocations = [];
+   let liveStaffMarkers = [];
    let pinMarkers = [];
    let selectedFlagMarker = null;
    let lastSearchedAddress = "";
    let groupedPins = [];
+
+   // リアルタイム同期・通知管理
+   let syncIntervalTimer = null;
+   let lastLocationPushTime = 0;
+   let knownCompletedPinIds = null;
+
+   // ピン位置修正モード用
+   let movingGroupTarget = null;
+   let movePinFlagMarker = null;
 
    // 地図・ナビ状態
    let map = null;
@@ -1043,9 +1167,13 @@
 
      if (STAFF_LIST[code]) {
        currentUser = STAFF_LIST[code].name;
+       currentStaffCode = code;
        isAdminMode = STAFF_LIST[code].isAdmin;
+       knownCompletedPinIds = null;
+
        document.getElementById("staffBadgeText").textContent = currentUser;
        document.getElementById("bulkImportDictBtn").style.display = isAdminMode ? "inline-block" : "none";
+       document.getElementById("adminStaffTrackerBtn").style.display = isAdminMode ? "inline-block" : "none";
        document.getElementById("loginOverlay").style.display = "none";
        document.getElementById("loginError").textContent = "";
        initApp();
@@ -1059,7 +1187,10 @@
      cancelRoutePreview();
      stopSimulation();
      exitDrawMode();
+     cancelMovePinMode();
+     if (syncIntervalTimer) { clearInterval(syncIntervalTimer); syncIntervalTimer = null; }
      currentUser = null;
+     currentStaffCode = null;
      isAdminMode = false;
      document.getElementById("staffCodeInput").value = "";
      closeSheets();
@@ -1146,10 +1277,15 @@
          renderAnnotations();
        });
 
+       // ズーム変更時に付箋・スタンプのスケールを調整（拡大しても密集して巨大化しない）
+       map.on("zoom", updateAnnotationZoomScale);
+
        map.on("dragstart", () => { followUser = false; });
 
        map.on("click", (e) => {
          const { lat, lng } = e.lngLat;
+
+         if (movingGroupTarget) return;
 
          if (isDrawMode) {
            handleDrawMapClick(lat, lng);
@@ -1206,7 +1342,34 @@
 
        startGpsTracking();
      }
+
      fetchPins();
+     if (syncIntervalTimer) clearInterval(syncIntervalTimer);
+     syncIntervalTimer = setInterval(() => {
+       if (currentUser && !isDrawMode && !movingGroupTarget) {
+         fetchPins(true);
+       }
+     }, 10000);
+   }
+
+   function updateAnnotationZoomScale() {
+     if (!map) return;
+     const z = map.getZoom();
+     // ズーム17以上では拡大しても少し小さめに保ち密集を防ぐ（0.82〜1.0）
+     let scale = 1.0;
+     let opacity = 1.0;
+     if (z >= 18) {
+       scale = 0.82;
+     } else if (z >= 16.5) {
+       scale = 0.9;
+     } else if (z < 13.5) {
+       scale = 0.72;
+       opacity = isDrawMode ? 1.0 : 0.75;
+     }
+     document.querySelectorAll(".map-annotation-wrap").forEach(el => {
+       el.style.transform = `scale(${scale})`;
+       el.style.opacity = String(opacity);
+     });
    }
 
    function finishMarkerStroke() {
@@ -1228,7 +1391,7 @@
    }
 
    // ==========================================
-   // 6. お絵描きモード（GAS全端末共有 ＋ 即時全消去同期 ＋ ドラッグ移動）
+   // 6. お絵描きモード（GAS全端末共有 ＋ 個別✕削除ボタン ＋ ドラッグ移動）
    // ==========================================
    document.getElementById("drawModeBtn").addEventListener("click", () => {
      if (isNavigating || isPreviewingRoute) return;
@@ -1421,20 +1584,19 @@
      });
    }
 
+   function deleteAnnotationAtIndex(idx) {
+     if (idx < 0 || idx >= mapAnnotations.length) return;
+     mapAnnotations.splice(idx, 1);
+     selectedAnnotationIndex = mapAnnotations.length - 1;
+     saveAnnotationsLocal();
+     renderAnnotations();
+   }
+
    document.getElementById("undoDrawBtn").addEventListener("click", () => {
      mapAnnotations.pop();
      selectedAnnotationIndex = mapAnnotations.length - 1;
      saveAnnotationsLocal();
      renderAnnotations();
-   });
-
-   document.getElementById("deleteSelectedShapeBtn").addEventListener("click", () => {
-     if (selectedAnnotationIndex >= 0 && selectedAnnotationIndex < mapAnnotations.length) {
-       mapAnnotations.splice(selectedAnnotationIndex, 1);
-       selectedAnnotationIndex = mapAnnotations.length - 1;
-       saveAnnotationsLocal();
-       renderAnnotations();
-     }
    });
 
    document.getElementById("clearDrawBtn").addEventListener("click", async () => {
@@ -1460,12 +1622,31 @@
 
      mapAnnotations.forEach((item, idx) => {
        if (item.type === "stamp") {
+         const wrap = document.createElement("div");
+         wrap.className = "map-annotation-wrap";
+
          const el = document.createElement("div");
          el.className = "map-stamp-badge";
          el.textContent = item.text;
-         const m = new maplibregl.Marker({ element: el, draggable: isDrawMode })
+         wrap.appendChild(el);
+
+         if (isDrawMode) {
+           const delBtn = document.createElement("button");
+           delBtn.type = "button";
+           delBtn.className = "item-inline-del-btn";
+           delBtn.textContent = "✕";
+           delBtn.title = "このスタンプを削除";
+           delBtn.addEventListener("click", (e) => {
+             e.stopPropagation();
+             deleteAnnotationAtIndex(idx);
+           });
+           wrap.appendChild(delBtn);
+         }
+
+         const m = new maplibregl.Marker({ element: wrap, draggable: isDrawMode })
            .setLngLat([item.lng, item.lat])
            .addTo(map);
+
          if (isDrawMode) {
            el.addEventListener("click", (e) => { e.stopPropagation(); selectedAnnotationIndex = idx; });
            m.on("dragend", () => {
@@ -1476,12 +1657,31 @@
          }
          annotationMarkers.push(m);
        } else if (item.type === "sticky") {
+         const wrap = document.createElement("div");
+         wrap.className = "map-annotation-wrap";
+
          const el = document.createElement("div");
          el.className = "map-sticky-note";
          el.textContent = item.text;
-         const m = new maplibregl.Marker({ element: el, draggable: isDrawMode })
+         wrap.appendChild(el);
+
+         if (isDrawMode) {
+           const delBtn = document.createElement("button");
+           delBtn.type = "button";
+           delBtn.className = "item-inline-del-btn";
+           delBtn.textContent = "✕";
+           delBtn.title = "この付箋を削除";
+           delBtn.addEventListener("click", (e) => {
+             e.stopPropagation();
+             deleteAnnotationAtIndex(idx);
+           });
+           wrap.appendChild(delBtn);
+         }
+
+         const m = new maplibregl.Marker({ element: wrap, draggable: isDrawMode })
            .setLngLat([item.lng, item.lat])
            .addTo(map);
+
          if (isDrawMode) {
            el.addEventListener("click", (e) => {
              e.stopPropagation();
@@ -1508,6 +1708,9 @@
            geometry: { type: "Polygon", coordinates: [item.coords] }
          });
          if (isDrawMode && item.centerLat && item.centerLng) {
+           const handleWrap = document.createElement("div");
+           handleWrap.className = "building-handle-wrap";
+
            const handleEl = document.createElement("div");
            handleEl.className = "building-drag-handle" + (idx === selectedAnnotationIndex ? " selected" : "");
            handleEl.textContent = "✥";
@@ -1517,7 +1720,21 @@
              syncSlidersToSelectedBuilding();
              renderAnnotations();
            });
-           const hm = new maplibregl.Marker({ element: handleEl, draggable: true })
+
+           const delBtn = document.createElement("button");
+           delBtn.type = "button";
+           delBtn.className = "item-inline-del-btn";
+           delBtn.textContent = "✕";
+           delBtn.title = "この図形を削除";
+           delBtn.addEventListener("click", (e) => {
+             e.stopPropagation();
+             deleteAnnotationAtIndex(idx);
+           });
+
+           handleWrap.appendChild(handleEl);
+           handleWrap.appendChild(delBtn);
+
+           const hm = new maplibregl.Marker({ element: handleWrap, draggable: true })
              .setLngLat([item.centerLng, item.centerLat])
              .addTo(map);
            hm.on("dragend", () => {
@@ -1554,10 +1771,12 @@
      if (map.getSource("custom-markers")) {
        map.getSource("custom-markers").setData({ type: "FeatureCollection", features: markerFeatures });
      }
+
+     updateAnnotationZoomScale();
    }
 
    // ==========================================
-   // 7. GPS追跡 ＆ 道路スナップ処理
+   // 7. GPS追跡 ＆ 管理者向け現在地送信
    // ==========================================
    function startGpsTracking() {
      if (!navigator.geolocation) return;
@@ -1572,6 +1791,35 @@
        (err) => console.warn("GPS警告:", err),
        { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
      );
+   }
+
+   async function pushLiveLocationToGas(lat, lng, speedKmh) {
+     if (!currentUser || !currentStaffCode) return;
+     if (Date.now() - lastLocationPushTime < 12000) return;
+     lastLocationPushTime = Date.now();
+     try {
+       await fetch(GAS_URL, {
+         method: "POST",
+         body: JSON.stringify({
+           action: "save",
+           id: `live_loc_${currentStaffCode}`,
+           lat: String(lat),
+           lng: String(lng),
+           name: `${LIVE_LOCATION_PREFIX}${currentStaffCode}`,
+           memo: JSON.stringify({
+             staffName: currentUser,
+             staffCode: currentStaffCode,
+             speedKmh: speedKmh || 0,
+             isNavigating: isNavigating,
+             destName: navDestination ? navDestination.name : "",
+             updatedAt: new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+             ts: Date.now()
+           }),
+           staff: currentUser,
+           updated: new Date().toLocaleString("ja-JP")
+         })
+       });
+     } catch (e) {}
    }
 
    function handlePositionUpdate(rawLat, rawLng, rawHeading, speedKmh) {
@@ -1600,6 +1848,8 @@
      userPos = { lat: displayLat, lng: displayLng, heading: displayHeading, speedKmh };
      carMarker.setLngLat([displayLng, displayLat]);
      carMarker.setRotation(displayHeading);
+
+     pushLiveLocationToGas(displayLat, displayLng, speedKmh);
 
      if (followUser && map) {
        map.easeTo({
@@ -2100,14 +2350,15 @@
    }
 
    // ==========================================
-   // 12. データ読込（ピン ＋ 検索用辞書 ＋ 共有図形）・カード表示・保存
+   // 12. データ読込（ピン・検索辞書・共有図形・スタッフ現在地・配達完了通知）
    // ==========================================
-   async function fetchPins() {
+   async function fetchPins(isBackgroundSync = false) {
      try {
        const res = await fetch(GAS_URL);
        const data = await res.json();
        const rawList = Array.isArray(data) ? data : (data.items || []);
 
+       // 1) 共有お絵描き図形（最新行を取得）
        const annoRows = rawList.filter(p => p.name === ANNOTATION_PIN_NAME);
        const sharedAnnoRow = annoRows.length > 0 ? annoRows[annoRows.length - 1] : null;
        if (sharedAnnoRow && sharedAnnoRow.memo) {
@@ -2121,9 +2372,43 @@
          } catch (e) {}
        }
 
-       const allDataRows = rawList.filter(p => p.name !== ANNOTATION_PIN_NAME);
+       // 2) スタッフ現在地データ（__LIVE_LOC__: で始まる行）
+       const liveMap = new Map();
+       rawList.forEach(p => {
+         if (p.name && p.name.startsWith(LIVE_LOCATION_PREFIX)) {
+           liveMap.set(p.name, p);
+         }
+       });
+       liveStaffLocations = [];
+       liveMap.forEach((row) => {
+         try {
+           const info = JSON.parse(row.memo || "{}");
+           const lat = parseFloat(row.lat);
+           const lng = parseFloat(row.lng);
+           if (!isNaN(lat) && !isNaN(lng) && info.staffCode !== currentStaffCode) {
+             liveStaffLocations.push({
+               lat,
+               lng,
+               staffName: info.staffName || row.staff || "スタッフ",
+               staffCode: info.staffCode || "",
+               speedKmh: info.speedKmh || 0,
+               isNavigating: Boolean(info.isNavigating),
+               destName: info.destName || "",
+               updatedAt: info.updatedAt || row.updated || ""
+             });
+           }
+         } catch (e) {}
+       });
+       renderLiveStaffMarkers();
+
+       // 3) 配達ピン ＆ 検索辞書
+       const allDataRows = rawList.filter(p =>
+         p.name !== ANNOTATION_PIN_NAME &&
+         !(p.name && p.name.startsWith(LIVE_LOCATION_PREFIX))
+       );
        searchDictPins = [];
        savedPins = [];
+       const currentCompletedIds = new Set();
 
        allDataRows.forEach(p => {
          const meta = parsePinExtra(p.memo);
@@ -2131,12 +2416,81 @@
            searchDictPins.push(p);
          } else {
            savedPins.push(p);
+           if (meta.completed) {
+             currentCompletedIds.add(String(p.id));
+             if (isAdminMode && knownCompletedPinIds !== null && !knownCompletedPinIds.has(String(p.id))) {
+               const who = meta.completedBy || "スタッフ";
+               const where = p.name || meta.address || "配達先";
+               showAdminCompletionAlert(`✅ ${who}さんが「${where}」の配達を完了しました`);
+             }
+           }
          }
        });
 
+       knownCompletedPinIds = currentCompletedIds;
        document.getElementById("pinCount").textContent = savedPins.length;
        renderPinsOnMap();
-     } catch (e) { console.error("データ取得失敗:", e); }
+     } catch (e) {
+       if (!isBackgroundSync) console.error("データ取得失敗:", e);
+     }
+   }
+
+   function showAdminCompletionAlert(message) {
+     const banner = document.getElementById("adminToastBanner");
+     document.getElementById("adminToastText").textContent = message;
+     banner.style.display = "flex";
+     speakWithChime(message.replace("✅ ", ""), true, true);
+   }
+
+   function renderLiveStaffMarkers() {
+     liveStaffMarkers.forEach(m => m.remove());
+     liveStaffMarkers = [];
+     document.getElementById("liveStaffCount").textContent = liveStaffLocations.length;
+     if (!isAdminMode || !map) return;
+
+     liveStaffLocations.forEach(st => {
+       const el = document.createElement("div");
+       el.className = "staff-live-marker";
+       el.textContent = `🚚 ${st.staffName}`;
+       el.addEventListener("click", (e) => {
+         e.stopPropagation();
+         openStaffLiveSheet();
+       });
+       const marker = new maplibregl.Marker({ element: el })
+         .setLngLat([st.lng, st.lat])
+         .addTo(map);
+       liveStaffMarkers.push(marker);
+     });
+   }
+
+   document.getElementById("adminStaffTrackerBtn").addEventListener("click", openStaffLiveSheet);
+
+   function openStaffLiveSheet() {
+     closeSheets();
+     const container = document.getElementById("staffLiveListContainer");
+     container.innerHTML = "";
+     if (!liveStaffLocations.length) {
+       container.innerHTML = `<div style="padding:16px; color:#64748b; text-align:center; font-weight:700;">現在ログイン中の配達スタッフ位置情報はまだ受信されていません</div>`;
+     } else {
+       liveStaffLocations.forEach(st => {
+         const div = document.createElement("div");
+         div.style.cssText = "padding:12px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; gap:10px;";
+         div.innerHTML = `
+           <div style="flex:1;">
+             <div style="font-weight:900; font-size:15px;">🚚 ${st.staffName}（${st.speedKmh} km/h）</div>
+             <div style="font-size:12px; color:#64748b;">更新: ${st.updatedAt} ${st.isNavigating && st.destName ? `／ 向かう先: ${st.destName}` : ""}</div>
+           </div>
+           <button class="solid-teal-btn" style="padding:8px 12px; font-size:12px;">地図で見る</button>
+         `;
+         div.querySelector("button").onclick = () => {
+           closeSheets();
+           followUser = false;
+           map.flyTo({ center: [st.lng, st.lat], zoom: 17 });
+         };
+         container.appendChild(div);
+       });
+     }
+     document.getElementById("staffLiveSheet").style.display = "block";
    }
 
    function parsePinExtra(memoRaw) {
@@ -2164,9 +2518,10 @@
      });
 
      groupedPins.forEach(group => {
+       const allDone = group.items.every(it => parsePinExtra(it.memo).completed);
        const el = document.createElement("div");
-       el.className = "num-badge-pin";
-       el.textContent = group.num;
+       el.className = "num-badge-pin" + (allDone ? " done" : "");
+       el.textContent = allDone ? "✓" : group.num;
 
        const marker = new maplibregl.Marker({ element: el }).setLngLat([group.lng, group.lat]).addTo(map);
        marker.getElement().addEventListener("click", (ev) => {
@@ -2183,7 +2538,11 @@
    function selectFeaturedGroup(group) {
      const first = group.items[0];
      const meta = parsePinExtra(first.memo);
-     document.getElementById("featuredPinNum").textContent = group.num;
+     const allDone = group.items.every(it => parsePinExtra(it.memo).completed);
+     const badgeEl = document.getElementById("featuredPinNum");
+     badgeEl.textContent = allDone ? "✓" : group.num;
+     badgeEl.classList.toggle("done", allDone);
+
      document.getElementById("featuredPinName").textContent = first.name || "名称未設定";
      document.getElementById("featuredPinAddr").textContent = meta.address || meta.text || "タップして詳細確認";
 
@@ -2200,24 +2559,38 @@
      closeSheets();
      const first = group.items[0];
      const firstMeta = parsePinExtra(first.memo);
+     const allDone = group.items.every(it => parsePinExtra(it.memo).completed);
 
      document.getElementById("cardBuildingName").textContent = first.name || "名称未設定";
      document.getElementById("cardAddressTitle").textContent = firstMeta.address || "住所未登録";
      document.getElementById("cardFacilityText").textContent = firstMeta.facility ? `🏢 ${firstMeta.facility}` : "";
 
      document.getElementById("cardPreviewNavBtn").onclick = () => openRoutePreview(group.lat, group.lng, first.name || "目的地");
+     document.getElementById("cardMovePinBtn").onclick = () => startMovePinMode(group);
      document.getElementById("addMoreRoomBtn").onclick = () => {
        openPinEditModal(null, group.lat, group.lng, { name: first.name, address: firstMeta.address, facility: firstMeta.facility });
      };
+
+     const compBtn = document.getElementById("cardCompleteToggleBtn");
+     if (allDone) {
+       compBtn.textContent = "↩ 未配達に戻す（配達完了済み）";
+       compBtn.classList.add("completed");
+     } else {
+       compBtn.textContent = "✅ 配達完了にする（管理者へ通知）";
+       compBtn.classList.remove("completed");
+     }
+     compBtn.onclick = () => toggleGroupDeliveryCompletion(group, !allDone);
 
      const container = document.getElementById("packageCardsContainer");
      container.innerHTML = "";
      group.items.forEach(pin => {
        const meta = parsePinExtra(pin.memo);
        const card = document.createElement("div");
-       card.className = "pizza-room-card";
+       card.className = "pizza-room-card" + (meta.completed ? " done" : "");
        card.innerHTML = `
-         <div style="font-size:16px; font-weight:900; color:#0f172a; margin-bottom:4px;">${meta.room || "部屋・目印メモ"}</div>
+         <div style="font-size:16px; font-weight:900; color:#0f172a; margin-bottom:4px;">
+           ${meta.completed ? "✅ " : ""}${meta.room || "部屋・目印メモ"}
+         </div>
          <div style="font-size:13px; color:#334155; font-weight:700;">${meta.text || "メモなし"}</div>
        `;
        card.addEventListener("click", () => openPinEditModal(pin, group.lat, group.lng));
@@ -2226,6 +2599,92 @@
 
      document.getElementById("deliveryCardSheet").style.display = "block";
    }
+
+   async function toggleGroupDeliveryCompletion(group, markCompleted) {
+     closeSheets();
+     for (const pin of group.items) {
+       const meta = parsePinExtra(pin.memo);
+       const plainMemo = meta.text || "";
+       const extraObj = {
+         ...meta,
+         completed: markCompleted,
+         completedBy: markCompleted ? currentUser : "",
+         completedAt: markCompleted ? new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }) : ""
+       };
+       delete extraObj.text;
+
+       await fetch(GAS_URL, {
+         method: "POST",
+         body: JSON.stringify({
+           action: "save",
+           id: pin.id,
+           lat: String(pin.lat),
+           lng: String(pin.lng),
+           name: pin.name,
+           memo: `${plainMemo}||JSON:${JSON.stringify(extraObj)}`,
+           staff: currentUser,
+           updated: new Date().toLocaleString("ja-JP")
+         })
+       });
+     }
+     await fetchPins();
+   }
+
+   // ==========================================
+   // ピン位置修正モード（電話中に正しい位置へドラッグ変更）
+   // ==========================================
+   function startMovePinMode(group) {
+     closeSheets();
+     clearTargetFlag();
+     movingGroupTarget = group;
+
+     const el = document.createElement("div");
+     el.className = "target-flag-marker";
+     el.textContent = "🚩";
+
+     movePinFlagMarker = new maplibregl.Marker({ element: el, draggable: true })
+       .setLngLat([group.lng, group.lat])
+       .addTo(map);
+
+     document.getElementById("pinMoveBanner").style.display = "flex";
+     map.flyTo({ center: [group.lng, group.lat], zoom: Math.max(map.getZoom(), 18) });
+   }
+
+   function cancelMovePinMode() {
+     movingGroupTarget = null;
+     if (movePinFlagMarker) { movePinFlagMarker.remove(); movePinFlagMarker = null; }
+     document.getElementById("pinMoveBanner").style.display = "none";
+   }
+
+   document.getElementById("cancelMovePinBtn").addEventListener("click", cancelMovePinMode);
+
+   document.getElementById("confirmMovePinBtn").addEventListener("click", async () => {
+     if (!movingGroupTarget || !movePinFlagMarker) return;
+     const newPos = movePinFlagMarker.getLngLat();
+     const targetItems = [...movingGroupTarget.items];
+     const btn = document.getElementById("confirmMovePinBtn");
+     btn.textContent = "更新中...";
+
+     for (const pin of targetItems) {
+       await fetch(GAS_URL, {
+         method: "POST",
+         body: JSON.stringify({
+           action: "save",
+           id: pin.id,
+           lat: String(newPos.lat),
+           lng: String(newPos.lng),
+           name: pin.name,
+           memo: pin.memo,
+           staff: currentUser,
+           updated: new Date().toLocaleString("ja-JP")
+         })
+       });
+     }
+
+     btn.textContent = "この位置に確定（全員共有）";
+     cancelMovePinMode();
+     await fetchPins();
+   });
 
    function setTargetFlag(lat, lng, presetAddr = "") {
      if (!map) return;
@@ -2388,7 +2847,7 @@
    });
 
    // ==========================================
-   // 13. 検索（配達メモ ＋ ピンなし検索辞書 ＋ 座標 ＋ 地図検索）・一覧・QR
+   // 13. 検索（配達メモ ＋ 付箋文字検索 ＋ ピンなし検索辞書 ＋ 座標 ＋ 地図検索）・一覧・QR
    // ==========================================
    function normalizeText(str) {
      return (str || "").toLowerCase()
@@ -2411,6 +2870,7 @@
      if (!rawQ) return;
      inputEl.blur();
 
+     // 1) 座標検索
      const coordMatch = rawQ.match(/^(-?\d+\.\d+)\s*[,、\s]\s*(-?\d+\.\d+)$/);
      if (coordMatch) {
        const lat = parseFloat(coordMatch[1]);
@@ -2422,6 +2882,8 @@
      }
 
      const tokens = normalizeText(rawQ).split(/\s+/);
+
+     // 2) 登録済み配達ピンのメモ検索
      const memoMatches = savedPins.filter(p => {
        const hay = normalizeText(`${p.name} ${p.memo}`);
        return tokens.every(t => hay.includes(t));
@@ -2432,6 +2894,33 @@
        return;
      }
 
+     // 3) 付箋（黄色いラベル）の文字検索
+     const stickyMatches = mapAnnotations.filter(a => {
+       if (a.type !== "sticky" || !a.text) return false;
+       const hay = normalizeText(a.text);
+       return tokens.every(t => hay.includes(t));
+     });
+
+     if (stickyMatches.length === 1) {
+       const hit = stickyMatches[0];
+       closeSheets();
+       followUser = false;
+       map.flyTo({ center: [hit.lng, hit.lat], zoom: 18 });
+       setTargetFlag(hit.lat, hit.lat ? hit.lng : hit.lng, hit.text);
+       return;
+     } else if (stickyMatches.length > 1) {
+       const asPseudoPins = stickyMatches.map((st, idx) => ({
+         id: `sticky_${idx}`,
+         lat: String(st.lat),
+         lng: String(st.lng),
+         name: `📝 ${st.text}`,
+         memo: `付箋ラベル||JSON:${JSON.stringify({ address: "地図上の付箋", isSearchDict: true })}`
+       }));
+       showPinList(asPseudoPins, `付箋の検索結果（${stickyMatches.length}件）`);
+       return;
+     }
+
+     // 4) ピンなし検索辞書
      const dictMatches = searchDictPins.filter(p => {
        const hay = normalizeText(`${p.name} ${p.memo}`);
        return tokens.every(t => hay.includes(t));
@@ -2451,6 +2940,7 @@
        return;
      }
 
+     // 5) OpenStreetMap 住所・施設検索
      const cleanQ = normalizeAddressQuery(rawQ);
      const townFallbackQ = cleanQ.replace(/[\d\-]+$/, "").trim();
      const searchQueries = Array.from(new Set([cleanQ, townFallbackQ].filter(Boolean)));
@@ -2503,8 +2993,8 @@
        div.style.cssText = "padding:12px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; gap:10px;";
        div.innerHTML = `
          <div style="flex:1; cursor:pointer;">
-           <div style="font-weight:900; font-size:15px;">${idx + 1}. ${p.name} ${meta.room ? `(${meta.room})` : ""}</div>
-           <div style="font-size:12px; color:#64748b;">${meta.address || ""} ${meta.isSearchDict ? "【検索辞書】" : (meta.text || "")}</div>
+           <div style="font-weight:900; font-size:15px;">${meta.completed ? "✅ " : `${idx + 1}. `}${p.name} ${meta.room ? `(${meta.room})` : ""}</div>
+           <div style="font-size:12px; color:#64748b;">${meta.address || ""} ${meta.isSearchDict ? "【検索候補】" : (meta.text || "")}</div>
          </div>
          <button class="outline-teal-btn" style="padding:6px 12px;">▲ ナビ</button>
        `;
