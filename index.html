@@ -109,16 +109,32 @@
      background: none; border: none;
    }
 
-   /* 管理者用 リアルタイム通知バナー */
-   #adminToastBanner {
+   /* リアルタイム通知バナー（管理者＆スタッフ共通） */
+   #liveToastBanner {
      position: fixed;
      top: calc(env(safe-area-inset-top, 10px) + 52px);
-     left: 12px; right: 64px; z-index: 600;
+     left: 12px; right: 64px; z-index: 620;
      background: #065f46; color: #ffffff;
      border: 1.5px solid #34d399; border-radius: 14px;
      padding: 10px 14px; font-size: 13px; font-weight: 800;
      box-shadow: 0 6px 20px rgba(0,0,0,0.35);
      display: none; align-items: center; justify-content: space-between; gap: 8px;
+   }
+   #liveToastBanner.dispatch {
+     background: #1e3a8a;
+     border-color: #38bdf8;
+   }
+
+   /* 管理者用：スタッフルート監視＆行き先変更（転送）バー */
+   #adminDispatchControlBar {
+     position: fixed;
+     top: calc(env(safe-area-inset-top, 10px) + 8px);
+     left: 12px; right: 64px; z-index: 610;
+     background: #0f172a; color: #ffffff;
+     border: 1.5px solid #38bdf8; border-radius: 16px;
+     padding: 10px 12px;
+     box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+     display: none; flex-direction: column; gap: 6px;
    }
 
    /* ピン位置移動モード上部バー */
@@ -162,9 +178,23 @@
    .staff-live-marker {
      background: #0284c7; color: #ffffff;
      border: 2.5px solid #ffffff; border-radius: 16px;
-     padding: 3px 9px; font-size: 12px; font-weight: 900;
-     box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+     padding: 4px 10px; font-size: 12px; font-weight: 900;
+     box-shadow: 0 3px 10px rgba(0,0,0,0.45);
      white-space: nowrap; cursor: pointer;
+   }
+   .staff-live-marker.selected {
+     background: #dc2626;
+     border-color: #fef08a;
+     transform: scale(1.08);
+   }
+
+   /* スタッフが向かっている先のターゲットマーカー（管理者画面表示用） */
+   .staff-dest-target-marker {
+     background: #f59e0b; color: #0f172a;
+     border: 2px solid #ffffff; border-radius: 12px;
+     padding: 3px 8px; font-size: 11px; font-weight: 900;
+     box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+     white-space: nowrap;
    }
 
    /* 右側縦並びコントロール */
@@ -462,7 +492,7 @@
    .sheet-title { font-size: 18px; font-weight: 900; margin: 0; }
    .close-btn { background: #f1f5f9; color: #334155; border: none; border-radius: 50%; width: 32px; height: 32px; font-size: 16px; font-weight: 800; cursor: pointer; }
    .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-   .form-input, .form-textarea {
+   .form-input, .form-textarea, .form-select {
      width: 100%; background: #f8fafc; color: #0f172a; border: 1.5px solid #cbd5e1;
      border-radius: 10px; padding: 10px 12px; font-size: 14px; font-weight: 600; margin-bottom: 8px;
    }
@@ -482,6 +512,14 @@
      border-radius: 12px; padding: 12px; margin-bottom: 8px; cursor: pointer;
    }
    .pizza-room-card.done { border-left-color: #10b981; background: #f0fdf4; opacity: 0.85; }
+
+   .assignee-pill {
+     display: inline-block;
+     background: #e0f2fe; color: #0369a1;
+     border: 1px solid #7dd3fc; border-radius: 6px;
+     padding: 2px 7px; font-size: 11px; font-weight: 900;
+     margin-left: 4px;
+   }
 
    .num-badge-pin {
      width: 34px; height: 34px; border-radius: 50%;
@@ -584,14 +622,27 @@
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.1.3</div>
+     <div>Ver 3.2.0</div>
    </div>
  </div>
 
- <!-- 管理者向け 配達完了リアルタイム通知バナー -->
- <div id="adminToastBanner">
-   <span id="adminToastText">✅ 配達完了通知</span>
-   <button type="button" onclick="document.getElementById('adminToastBanner').style.display='none'" style="background:none; border:none; color:#fff; font-weight:900; font-size:15px; cursor:pointer;">✕</button>
+ <!-- リアルタイム通知バナー（新規オーダー・完了・転送通知） -->
+ <div id="liveToastBanner">
+   <span id="liveToastText">✅ 通知</span>
+   <button type="button" onclick="document.getElementById('liveToastBanner').style.display='none'" style="background:none; border:none; color:#fff; font-weight:900; font-size:15px; cursor:pointer;">✕</button>
+ </div>
+
+ <!-- 管理者専用：スタッフのルート監視＆行き先変更（転送）バー -->
+ <div id="adminDispatchControlBar">
+   <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+     <div id="adminWatchTitle" style="font-size:13px; font-weight:900; color:#38bdf8;">🚚 監視中</div>
+     <button type="button" id="closeAdminWatchBtn" style="background:#334155; color:#fff; border:none; border-radius:8px; padding:4px 10px; font-size:11px; font-weight:800; cursor:pointer;">監視終了</button>
+   </div>
+   <div id="adminWatchSubText" style="font-size:12px; color:#e2e8f0; font-weight:700;">現在の行き先: なし</div>
+   <div id="adminTransferStatusText" style="font-size:12px; color:#fbbf24; font-weight:900; display:none;">📡 転送中です...</div>
+   <div style="display:flex; gap:6px; margin-top:2px;">
+     <button type="button" id="toggleTransferPickBtn" class="solid-teal-btn" style="flex:1; padding:7px 10px; font-size:12px; background:#0284c7;">🔄 行き先ピンを変更（転送）</button>
+   </div>
  </div>
 
  <!-- ピン位置移動モード上部バー -->
@@ -614,7 +665,7 @@
      <span style="color:#cbd5e1;">|</span>
      <span id="staffBadgeText">担当</span>
    </div>
-   <button type="button" id="adminStaffTrackerBtn">🚚 スタッフ現在地 (<span id="liveStaffCount">0</span>)</button>
+   <button type="button" id="adminStaffTrackerBtn">🚚 スタッフ現在地・ルート (<span id="liveStaffCount">0</span>)</button>
  </div>
 
  <!-- 右側コントロール縦並び -->
@@ -831,12 +882,26 @@
      <input type="text" id="pinNameInput" class="form-input" placeholder="建物名・目印（自宅なら「自宅」）" />
      <input type="text" id="pinRoomInput" class="form-input" placeholder="部屋番号・階（例：302号室）" />
    </div>
-   <input type="text" id="pinFacilityInput" class="form-input" placeholder="建物情報（例：オートロック有・裏口から入る）" />
+   <div class="form-grid-2">
+     <input type="text" id="pinFacilityInput" class="form-input" placeholder="建物情報（例：オートロック有）" />
+     <select id="pinAssigneeSelect" class="form-select" title="担当スタッフ">
+       <option value="">👤 担当：全員（フリー）</option>
+       <option value="村田修">👤 担当：村田修</option>
+       <option value="渡邊稲穂">👤 担当：渡邊稲穂</option>
+       <option value="上麻琴">👤 担当：上麻琴</option>
+       <option value="宮崎麻耶">👤 担当：宮崎麻耶</option>
+       <option value="千葉翼">👤 担当：千葉翼</option>
+       <option value="高橋明裕">👤 担当：高橋明裕</option>
+       <option value="本間みき">👤 担当：本間みき</option>
+       <option value="神奏羽">👤 担当：神奏羽</option>
+       <option value="幅田さくら">👤 担当：幅田さくら</option>
+     </select>
+   </div>
    <textarea id="pinMemoInput" class="form-textarea" rows="3" placeholder="現場メモ（※個人を特定できる情報は入力しないでください）"></textarea>
 
    <div class="btn-row">
      <button class="btn-nav" id="startNavFromPinBtn">▲ ルート確認</button>
-     <button class="btn-primary" id="savePinBtn">💾 ピン保存</button>
+     <button class="btn-primary" id="savePinBtn">💾 ピン保存（全員へ通知）</button>
      <button class="btn-danger" id="deletePinBtn" style="display:none;">削除</button>
    </div>
    <div class="btn-row" id="adminDictBtnRow" style="display:none; margin-top:6px;">
@@ -860,10 +925,10 @@
    </div>
  </div>
 
- <!-- 管理者専用：稼働スタッフ現在地一覧シート -->
+ <!-- 管理者専用：稼働スタッフ現在地・ルート一覧シート -->
  <div class="modal-sheet" id="staffLiveSheet">
    <div class="sheet-header">
-     <h3 class="sheet-title">🚚 スタッフ現在地・配達状況</h3>
+     <h3 class="sheet-title">🚚 スタッフ現在地・向かう先・ルート</h3>
      <button class="close-btn" onclick="closeSheets()">✕</button>
    </div>
    <div id="staffLiveListContainer"></div>
@@ -926,6 +991,7 @@
    const GAS_URL = "https://script.google.com/macros/s/AKfycbxJnOzcP3Hq_oljFrjz_7TmkK3D17l4cDLcUNAjfQmiZqfzEzv4c3InT16mPh2Vrc8j/exec";
    const ANNOTATION_PIN_NAME = "__MAP_ANNOTATIONS__";
    const LIVE_LOCATION_PREFIX = "__LIVE_LOC__:";
+   const DISPATCH_CMD_PREFIX = "__DISPATCH_CMD__:";
 
    const STAFF_LIST = {
      "1001":  { name: "管理者", isAdmin: true },
@@ -952,10 +1018,18 @@
    let lastSearchedAddress = "";
    let groupedPins = [];
 
-   // リアルタイム同期・通知管理
+   // リアルタイム同期・新規オーダー通知・ルート転送管理
    let syncIntervalTimer = null;
    let lastLocationPushTime = 0;
    let knownCompletedPinIds = null;
+   let knownActivePinIds = null;
+   let lastAppliedDispatchId = localStorage.getItem("routeMemoLastDispatchId") || "";
+
+   // 管理者用：スタッフ監視＆行き先変更（転送）状態
+   let watchedStaffCode = null;
+   let isPickingTransferTarget = false;
+   let watchedStaffDestMarker = null;
+   let lastWatchedRouteKey = "";
 
    // ピン位置修正モード用
    let movingGroupTarget = null;
@@ -1081,6 +1155,14 @@
      window.speechSynthesis.speak(u);
    }
 
+   function showLiveToast(message, isDispatch = false, speakText = "") {
+     const banner = document.getElementById("liveToastBanner");
+     banner.classList.toggle("dispatch", isDispatch);
+     document.getElementById("liveToastText").textContent = message;
+     banner.style.display = "flex";
+     if (speakText) speakWithChime(speakText, true, true);
+   }
+
    // ==========================================
    // 3. 下部検索ドックの上下スライド
    // ==========================================
@@ -1143,6 +1225,7 @@
        currentStaffCode = code;
        isAdminMode = STAFF_LIST[code].isAdmin;
        knownCompletedPinIds = null;
+       knownActivePinIds = null;
 
        document.getElementById("staffBadgeText").textContent = currentUser;
        document.getElementById("bulkImportDictBtn").style.display = isAdminMode ? "inline-block" : "none";
@@ -1161,6 +1244,7 @@
      stopSimulation();
      exitDrawMode();
      cancelMovePinMode();
+     stopAdminStaffWatch();
      if (syncIntervalTimer) { clearInterval(syncIntervalTimer); syncIntervalTimer = null; }
      currentUser = null;
      currentStaffCode = null;
@@ -1212,6 +1296,26 @@
            source: "route",
            layout: { "line-join": "round", "line-cap": "round" },
            paint: { "line-color": "#3b82f6", "line-width": 7 }
+         });
+
+         // 管理者画面用：選択中スタッフの走行予定ルート線
+         map.addSource("staff-watch-route", {
+           type: "geojson",
+           data: { type: "Feature", geometry: { type: "LineString", coordinates: [] } }
+         });
+         map.addLayer({
+           id: "staff-watch-route-outline",
+           type: "line",
+           source: "staff-watch-route",
+           layout: { "line-join": "round", "line-cap": "round" },
+           paint: { "line-color": "#0c4a6e", "line-width": 10 }
+         });
+         map.addLayer({
+           id: "staff-watch-route-line",
+           type: "line",
+           source: "staff-watch-route",
+           layout: { "line-join": "round", "line-cap": "round" },
+           paint: { "line-color": "#38bdf8", "line-width": 6 }
          });
 
          map.addSource("custom-buildings", {
@@ -1275,6 +1379,12 @@
 
          if (movingGroupTarget) return;
 
+         // 管理者画面で「行き先ピン変更（転送）」待機中に地図をタップした場合
+         if (isAdminMode && watchedStaffCode && isPickingTransferTarget) {
+           sendRouteTransferToStaff(watchedStaffCode, lat, lng, "管理者指定地点");
+           return;
+         }
+
          if (isDrawMode) {
            handleDrawMapClick(lat, lng);
            return;
@@ -1337,12 +1447,11 @@
        if (currentUser && !isDrawMode && !movingGroupTarget) {
          fetchPins(true);
        }
-     }, 10000);
+     }, 6000);
    }
 
    function updateAnnotationZoomRange() {
      if (!map || !map.getLayer("custom-annotations-layer")) return;
-     // 編集モード時は常時表示、通常時はズーム16（約50mスケール）より拡大時のみ表示
      map.setLayerZoomRange("custom-annotations-layer", isDrawMode ? 0 : 16, 24);
    }
 
@@ -1801,7 +1910,7 @@
    }
 
    // ==========================================
-   // 7. GPS追跡 ＆ 管理者向け現在地送信
+   // 7. GPS追跡 ＆ 管理者向け現在地・目的地座標送信
    // ==========================================
    function startGpsTracking() {
      if (!navigator.geolocation) return;
@@ -1818,9 +1927,9 @@
      );
    }
 
-   async function pushLiveLocationToGas(lat, lng, speedKmh) {
+   async function pushLiveLocationToGas(lat, lng, speedKmh, forceImmediate = false) {
      if (!currentUser || !currentStaffCode) return;
-     if (Date.now() - lastLocationPushTime < 12000) return;
+     if (!forceImmediate && Date.now() - lastLocationPushTime < 8000) return;
      lastLocationPushTime = Date.now();
      try {
        await fetch(GAS_URL, {
@@ -1837,6 +1946,8 @@
              speedKmh: speedKmh || 0,
              isNavigating: isNavigating,
              destName: navDestination ? navDestination.name : "",
+             destLat: navDestination ? navDestination.lat : null,
+             destLng: navDestination ? navDestination.lng : null,
              updatedAt: new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
              ts: Date.now()
            }),
@@ -1874,7 +1985,7 @@
      carMarker.setLngLat([displayLng, displayLat]);
      carMarker.setRotation(displayHeading);
 
-     pushLiveLocationToGas(displayLat, displayLng, speedKmh);
+     pushLiveLocationToGas(displayLat, displayLng, speedKmh, false);
 
      if (followUser && map) {
        map.easeTo({
@@ -1979,7 +2090,7 @@
    document.getElementById("confirmStartNavBtn").addEventListener("click", () => beginTurnByTurnNavigation(false));
    document.getElementById("previewSimBtn").addEventListener("click", () => beginTurnByTurnNavigation(true));
 
-   function beginTurnByTurnNavigation(withSimulation) {
+   function beginTurnByTurnNavigation(withSimulation, customVoiceIntro = "") {
      if (!navDestination || routeCoords.length < 2) return;
      isPreviewingRoute = false;
      isNavigating = true;
@@ -1989,15 +2100,21 @@
      currentStepIndex = 0;
      lastStraightSpokenTime = Date.now();
 
+     if (userPos) pushLiveLocationToGas(userPos.lat, userPos.lng, userPos.speedKmh || 0, true);
+
      document.getElementById("routePreviewBar").style.display = "none";
      document.body.classList.add("nav-active");
      document.getElementById("navHudTop").style.display = "flex";
      document.getElementById("navHudBottom").style.display = "flex";
 
      updateHudStepDisplay();
-     const viaRoad = getMainViaRoadName(routeSteps);
-     const viaPrefix = viaRoad ? `${viaRoad}を通るルートです。` : "";
-     speakWithChime(`${viaPrefix}実際の交通規制に従って走行してください。`, true, true);
+     if (customVoiceIntro) {
+       speakWithChime(customVoiceIntro, true, true);
+     } else {
+       const viaRoad = getMainViaRoadName(routeSteps);
+       const viaPrefix = viaRoad ? `${viaRoad}を通るルートです。` : "";
+       speakWithChime(`${viaPrefix}実際の交通規制に従って走行してください。`, true, true);
+     }
 
      if (withSimulation) {
        document.getElementById("activeSimBtn").style.display = "inline-block";
@@ -2277,6 +2394,7 @@
      navDestination = null;
      routeCoords = [];
      routeSteps = [];
+     if (userPos) pushLiveLocationToGas(userPos.lat, userPos.lng, userPos.speedKmh || 0, true);
      document.body.classList.remove("nav-active");
      document.getElementById("mainBottomDock").style.display = "block";
      document.getElementById("routePreviewBar").style.display = "none";
@@ -2375,7 +2493,7 @@
    }
 
    // ==========================================
-   // 12. データ読込（ピン・検索辞書・共有図形・スタッフ現在地・配達完了通知）
+   // 12. データ読込（ピン・検索辞書・共有図形・スタッフ現在地＆ルート監視・転送司令）
    // ==========================================
    async function fetchPins(isBackgroundSync = false) {
      try {
@@ -2383,7 +2501,7 @@
        const data = await res.json();
        const rawList = Array.isArray(data) ? data : (data.items || []);
 
-       // 1) 共有お絵描き図形（最新行を取得）
+       // 1) 共有お絵描き図形
        const annoRows = rawList.filter(p => p.name === ANNOTATION_PIN_NAME);
        const sharedAnnoRow = annoRows.length > 0 ? annoRows[annoRows.length - 1] : null;
        if (sharedAnnoRow && sharedAnnoRow.memo) {
@@ -2397,7 +2515,23 @@
          } catch (e) {}
        }
 
-       // 2) スタッフ現在地データ（__LIVE_LOC__: で始まる行）
+       // 2) 管理者からの行き先変更（転送）指令の受信チェック（スタッフ側）
+       if (!isAdminMode && currentStaffCode) {
+         const myCmdRows = rawList.filter(p => p.name === `${DISPATCH_CMD_PREFIX}${currentStaffCode}`);
+         const latestCmdRow = myCmdRows.length > 0 ? myCmdRows[myCmdRows.length - 1] : null;
+         if (latestCmdRow && latestCmdRow.memo) {
+           try {
+             const cmd = JSON.parse(latestCmdRow.memo);
+             if (cmd.cmdId && cmd.cmdId !== lastAppliedDispatchId && (Date.now() - (cmd.ts || 0) < 300000)) {
+               lastAppliedDispatchId = cmd.cmdId;
+               localStorage.setItem("routeMemoLastDispatchId", cmd.cmdId);
+               await applyIncomingRouteTransfer(cmd);
+             }
+           } catch (e) {}
+         }
+       }
+
+       // 3) スタッフ現在地・向かっている目的地データ
        const liveMap = new Map();
        rawList.forEach(p => {
          if (p.name && p.name.startsWith(LIVE_LOCATION_PREFIX)) {
@@ -2419,21 +2553,29 @@
                speedKmh: info.speedKmh || 0,
                isNavigating: Boolean(info.isNavigating),
                destName: info.destName || "",
+               destLat: info.destLat || null,
+               destLng: info.destLng || null,
                updatedAt: info.updatedAt || row.updated || ""
              });
            }
          } catch (e) {}
        });
        renderLiveStaffMarkers();
+       if (isAdminMode && watchedStaffCode) {
+         updateAdminWatchedStaffView();
+       }
 
-       // 3) 配達ピン ＆ 検索辞書
+       // 4) 配達ピン ＆ 検索辞書（新規オーダー検知含む）
        const allDataRows = rawList.filter(p =>
          p.name !== ANNOTATION_PIN_NAME &&
-         !(p.name && p.name.startsWith(LIVE_LOCATION_PREFIX))
+         !(p.name && p.name.startsWith(LIVE_LOCATION_PREFIX)) &&
+         !(p.name && p.name.startsWith(DISPATCH_CMD_PREFIX))
        );
        searchDictPins = [];
        savedPins = [];
        const currentCompletedIds = new Set();
+       const currentActiveIds = new Set();
+       let newlyArrivedOrders = [];
 
        allDataRows.forEach(p => {
          const meta = parsePinExtra(p.memo);
@@ -2441,17 +2583,39 @@
            searchDictPins.push(p);
          } else {
            savedPins.push(p);
+           const pid = String(p.id);
+           currentActiveIds.add(pid);
+
+           // ログイン後に新しく追加された配達ピンを検知して現在開いている全員へ通知
+           if (knownActivePinIds !== null && !knownActivePinIds.has(pid) && !meta.completed) {
+             if (p.staff !== currentUser) {
+               newlyArrivedOrders.push({ pin: p, meta });
+             }
+           }
+
            if (meta.completed) {
-             currentCompletedIds.add(String(p.id));
-             if (isAdminMode && knownCompletedPinIds !== null && !knownCompletedPinIds.has(String(p.id))) {
+             currentCompletedIds.add(pid);
+             if (isAdminMode && knownCompletedPinIds !== null && !knownCompletedPinIds.has(pid)) {
                const who = meta.completedBy || "スタッフ";
                const where = p.name || meta.address || "配達先";
-               showAdminCompletionAlert(`✅ ${who}さんが「${where}」の配達を完了しました`);
+               showLiveToast(`✅ ${who}さんが「${where}」の配達を完了しました`, false, `${who}さんが${where}の配達を完了しました`);
              }
            }
          }
        });
 
+       if (newlyArrivedOrders.length > 0) {
+         const latest = newlyArrivedOrders[newlyArrivedOrders.length - 1];
+         const where = latest.pin.name || latest.meta.address || "新規配達先";
+         const whoTag = latest.meta.assignee ? `【担当: ${latest.meta.assignee}】` : "【担当: 全員】";
+         showLiveToast(
+           `📦 新しい配達依頼が入りました ${whoTag} ${where}`,
+           true,
+           `新しい配達依頼が入りました。${latest.meta.assignee ? latest.meta.assignee + "さん担当、" : ""}${where}です。`
+         );
+       }
+
+       knownActivePinIds = currentActiveIds;
        knownCompletedPinIds = currentCompletedIds;
        document.getElementById("pinCount").textContent = savedPins.length;
        renderPinsOnMap();
@@ -2460,13 +2624,36 @@
      }
    }
 
-   function showAdminCompletionAlert(message) {
-     const banner = document.getElementById("adminToastBanner");
-     document.getElementById("adminToastText").textContent = message;
-     banner.style.display = "flex";
-     speakWithChime(message.replace("✅ ", ""), true, true);
+   // スタッフ側：管理者から転送された新しい目的地ピンを自動反映
+   async function applyIncomingRouteTransfer(cmd) {
+     const destLat = parseFloat(cmd.destLat);
+     const destLng = parseFloat(cmd.destLng);
+     const destName = cmd.destName || "管理者指定の目的地";
+     if (isNaN(destLat) || isNaN(destLng)) return;
+
+     showLiveToast(
+       `📡 管理者から新しい行き先が転送されました：「${destName}」`,
+       true,
+       `管理者から新しい行き先が転送されました。${destName}へルートを変更します。`
+     );
+
+     if (userPos) {
+       navDestination = { lat: destLat, lng: destLng, name: destName };
+       await calculateRoute(userPos.lat, userPos.lng, destLat, destLng);
+       if (isNavigating) {
+         beginTurnByTurnNavigation(Boolean(simTimer), `新しい行き先、${destName}へルートを切り替えました。`);
+       } else {
+         openRoutePreview(destLat, destLng, destName);
+       }
+     } else {
+       map.flyTo({ center: [destLng, destLat], zoom: 17 });
+       setTargetFlag(destLat, destLng, destName);
+     }
    }
 
+   // ==========================================
+   // 管理者画面：スタッフ現在地・ルート表示 ＆ 行き先ピン変更（転送）
+   // ==========================================
    function renderLiveStaffMarkers() {
      liveStaffMarkers.forEach(m => m.remove());
      liveStaffMarkers = [];
@@ -2475,11 +2662,11 @@
 
      liveStaffLocations.forEach(st => {
        const el = document.createElement("div");
-       el.className = "staff-live-marker";
-       el.textContent = `🚚 ${st.staffName}`;
+       el.className = "staff-live-marker" + (st.staffCode === watchedStaffCode ? " selected" : "");
+       el.textContent = `🚚 ${st.staffName}${st.destName ? ` → ${st.destName}` : ""}`;
        el.addEventListener("click", (e) => {
          e.stopPropagation();
-         openStaffLiveSheet();
+         startAdminStaffWatch(st.staffCode);
        });
        const marker = new maplibregl.Marker({ element: el })
          .setLngLat([st.lng, st.lat])
@@ -2503,19 +2690,156 @@
          div.innerHTML = `
            <div style="flex:1;">
              <div style="font-weight:900; font-size:15px;">🚚 ${st.staffName}（${st.speedKmh} km/h）</div>
-             <div style="font-size:12px; color:#64748b;">更新: ${st.updatedAt} ${st.isNavigating && st.destName ? `／ 向かう先: ${st.destName}` : ""}</div>
+             <div style="font-size:12px; color:#0284c7; font-weight:800;">${st.destName ? `📍 向かう先: ${st.destName}` : "待機中（目的地未設定）"}</div>
+             <div style="font-size:11px; color:#64748b;">最終更新: ${st.updatedAt}</div>
            </div>
-           <button class="solid-teal-btn" style="padding:8px 12px; font-size:12px;">地図で見る</button>
+           <button class="solid-teal-btn" style="padding:8px 12px; font-size:12px;">ルート監視・変更</button>
          `;
          div.querySelector("button").onclick = () => {
            closeSheets();
-           followUser = false;
-           map.flyTo({ center: [st.lng, st.lat], zoom: 17 });
+           startAdminStaffWatch(st.staffCode);
          };
          container.appendChild(div);
        });
      }
      document.getElementById("staffLiveSheet").style.display = "block";
+   }
+
+   function startAdminStaffWatch(staffCode) {
+     watchedStaffCode = staffCode;
+     isPickingTransferTarget = false;
+     lastWatchedRouteKey = "";
+     document.getElementById("adminTransferStatusText").style.display = "none";
+     document.getElementById("toggleTransferPickBtn").textContent = "🔄 行き先ピンを変更（転送）";
+     document.getElementById("toggleTransferPickBtn").style.background = "#0284c7";
+     document.getElementById("adminDispatchControlBar").style.display = "flex";
+     renderLiveStaffMarkers();
+     updateAdminWatchedStaffView(true);
+   }
+
+   function stopAdminStaffWatch() {
+     watchedStaffCode = null;
+     isPickingTransferTarget = false;
+     lastWatchedRouteKey = "";
+     document.getElementById("adminDispatchControlBar").style.display = "none";
+     if (watchedStaffDestMarker) { watchedStaffDestMarker.remove(); watchedStaffDestMarker = null; }
+     if (map && map.getSource("staff-watch-route")) {
+       map.getSource("staff-watch-route").setData({ type: "Feature", geometry: { type: "LineString", coordinates: [] } });
+     }
+     renderLiveStaffMarkers();
+   }
+
+   document.getElementById("closeAdminWatchBtn").addEventListener("click", stopAdminStaffWatch);
+
+   document.getElementById("toggleTransferPickBtn").addEventListener("click", () => {
+     isPickingTransferTarget = !isPickingTransferTarget;
+     const btn = document.getElementById("toggleTransferPickBtn");
+     if (isPickingTransferTarget) {
+       btn.textContent = "👆 地図上の新しいピン（または場所）をタップしてください";
+       btn.style.background = "#dc2626";
+     } else {
+       btn.textContent = "🔄 行き先ピンを変更（転送）";
+       btn.style.background = "#0284c7";
+     }
+   });
+
+   async function updateAdminWatchedStaffView(fitMap = false) {
+     if (!watchedStaffCode || !map) return;
+     const st = liveStaffLocations.find(s => s.staffCode === watchedStaffCode);
+     if (!st) return;
+
+     document.getElementById("adminWatchTitle").textContent = `🚚 ${st.staffName} さんの現在地・ルート`;
+     document.getElementById("adminWatchSubText").textContent = st.destName
+       ? `📍 向かう先: ${st.destName}（${st.speedKmh} km/h）`
+       : `待機中・フリー走行（${st.speedKmh} km/h）`;
+
+     if (watchedStaffDestMarker) { watchedStaffDestMarker.remove(); watchedStaffDestMarker = null; }
+
+     if (st.destLat && st.destLng) {
+       const dEl = document.createElement("div");
+       dEl.className = "staff-dest-target-marker";
+       dEl.textContent = `🎯 ${st.staffName}の行き先: ${st.destName || "目的地"}`;
+       watchedStaffDestMarker = new maplibregl.Marker({ element: dEl, anchor: "bottom" })
+         .setLngLat([st.destLng, st.destLat])
+         .addTo(map);
+
+       const routeKey = `${st.lat.toFixed(4)},${st.lng.toFixed(4)}->${st.destLat},${st.destLng}`;
+       if (routeKey !== lastWatchedRouteKey) {
+         lastWatchedRouteKey = routeKey;
+         try {
+           const url = `https://router.project-osrm.org/route/v1/driving/${st.lng},${st.lat};${st.destLng},${st.destLat}?overview=full&geometries=geojson`;
+           const res = await fetch(url);
+           const data = await res.json();
+           if (data.routes && data.routes.length && map.getSource("staff-watch-route")) {
+             map.getSource("staff-watch-route").setData({ type: "Feature", geometry: data.routes[0].geometry });
+           }
+         } catch (e) {}
+       }
+
+       if (fitMap) {
+         const bounds = new maplibregl.LngLatBounds([st.lng, st.lat], [st.lng, st.lat]).extend([st.destLng, st.destLat]);
+         map.fitBounds(bounds, { padding: { top: 140, bottom: 160, left: 50, right: 60 }, duration: 600 });
+       }
+     } else {
+       if (map.getSource("staff-watch-route")) {
+         map.getSource("staff-watch-route").setData({ type: "Feature", geometry: { type: "LineString", coordinates: [] } });
+       }
+       if (fitMap) {
+         map.flyTo({ center: [st.lng, st.lat], zoom: 16.5 });
+       }
+     }
+   }
+
+   async function sendRouteTransferToStaff(targetStaffCode, destLat, destLng, destName) {
+     const st = liveStaffLocations.find(s => s.staffCode === targetStaffCode);
+     const staffLabel = st ? st.staffName : targetStaffCode;
+     isPickingTransferTarget = false;
+
+     const btn = document.getElementById("toggleTransferPickBtn");
+     btn.textContent = "🔄 行き先ピンを変更（転送）";
+     btn.style.background = "#0284c7";
+
+     const statusEl = document.getElementById("adminTransferStatusText");
+     statusEl.textContent = `📡 ${staffLabel}さんへ「${destName}」を転送中です...`;
+     statusEl.style.display = "block";
+
+     const cmdPayload = {
+       cmdId: `cmd_${Date.now()}`,
+       targetStaffCode,
+       destLat,
+       destLng,
+       destName,
+       ts: Date.now()
+     };
+
+     try {
+       await fetch(GAS_URL, {
+         method: "POST",
+         body: JSON.stringify({
+           action: "save",
+           id: `dispatch_cmd_${targetStaffCode}`,
+           lat: String(destLat),
+           lng: String(destLng),
+           name: `${DISPATCH_CMD_PREFIX}${targetStaffCode}`,
+           memo: JSON.stringify(cmdPayload),
+           staff: currentUser,
+           updated: new Date().toLocaleString("ja-JP")
+         })
+       });
+
+       if (st) {
+         st.destLat = destLat;
+         st.destLng = destLng;
+         st.destName = destName;
+         lastWatchedRouteKey = "";
+         updateAdminWatchedStaffView(true);
+       }
+
+       statusEl.textContent = `✅ ${staffLabel}さんへ「${destName}」を転送しました`;
+       setTimeout(() => { statusEl.style.display = "none"; }, 5000);
+     } catch (e) {
+       statusEl.textContent = "⚠️ 転送に失敗しました。通信を確認してください";
+     }
    }
 
    function parsePinExtra(memoRaw) {
@@ -2551,6 +2875,14 @@
        const marker = new maplibregl.Marker({ element: el }).setLngLat([group.lng, group.lat]).addTo(map);
        marker.getElement().addEventListener("click", (ev) => {
          ev.stopPropagation();
+
+         // 管理者がスタッフの行き先変更（転送）モード中の場合はそのピンへ即転送
+         if (isAdminMode && watchedStaffCode && isPickingTransferTarget) {
+           const first = group.items[0];
+           sendRouteTransferToStaff(watchedStaffCode, group.lat, group.lng, first.name || "指定配達先");
+           return;
+         }
+
          selectFeaturedGroup(group);
          openDeliveryCardSheet(group);
        });
@@ -2568,7 +2900,8 @@
      badgeEl.textContent = allDone ? "✓" : group.num;
      badgeEl.classList.toggle("done", allDone);
 
-     document.getElementById("featuredPinName").textContent = first.name || "名称未設定";
+     const assigneeTag = meta.assignee ? ` [${meta.assignee}]` : "";
+     document.getElementById("featuredPinName").textContent = `${first.name || "名称未設定"}${assigneeTag}`;
      document.getElementById("featuredPinAddr").textContent = meta.address || meta.text || "タップして詳細確認";
 
      document.getElementById("featuredPinInfo").onclick = () => {
@@ -2586,14 +2919,20 @@
      const firstMeta = parsePinExtra(first.memo);
      const allDone = group.items.every(it => parsePinExtra(it.memo).completed);
 
-     document.getElementById("cardBuildingName").textContent = first.name || "名称未設定";
+     document.getElementById("cardBuildingName").innerHTML = `${first.name || "名称未設定"}` +
+       (firstMeta.assignee ? `<span class="assignee-pill">👤 担当: ${firstMeta.assignee}</span>` : `<span class="assignee-pill">👤 担当: 全員</span>`);
      document.getElementById("cardAddressTitle").textContent = firstMeta.address || "住所未登録";
      document.getElementById("cardFacilityText").textContent = firstMeta.facility ? `🏢 ${firstMeta.facility}` : "";
 
      document.getElementById("cardPreviewNavBtn").onclick = () => openRoutePreview(group.lat, group.lng, first.name || "目的地");
      document.getElementById("cardMovePinBtn").onclick = () => startMovePinMode(group);
      document.getElementById("addMoreRoomBtn").onclick = () => {
-       openPinEditModal(null, group.lat, group.lng, { name: first.name, address: firstMeta.address, facility: firstMeta.facility });
+       openPinEditModal(null, group.lat, group.lng, {
+         name: first.name,
+         address: firstMeta.address,
+         facility: firstMeta.facility,
+         assignee: firstMeta.assignee || ""
+       });
      };
 
      const compBtn = document.getElementById("cardCompleteToggleBtn");
@@ -2615,6 +2954,7 @@
        card.innerHTML = `
          <div style="font-size:16px; font-weight:900; color:#0f172a; margin-bottom:4px;">
            ${meta.completed ? "✅ " : ""}${meta.room || "部屋・目印メモ"}
+           ${meta.assignee ? `<span class="assignee-pill">👤 ${meta.assignee}</span>` : ""}
          </div>
          <div style="font-size:13px; color:#334155; font-weight:700;">${meta.text || "メモなし"}</div>
        `;
@@ -2749,6 +3089,7 @@
      document.getElementById("pinNameInput").value = pin ? pin.name : (preset.name || "");
      document.getElementById("pinRoomInput").value = meta.room || "";
      document.getElementById("pinFacilityInput").value = meta.facility || preset.facility || "";
+     document.getElementById("pinAssigneeSelect").value = meta.assignee || preset.assignee || "";
      document.getElementById("pinMemoInput").value = meta.text || "";
 
      document.getElementById("pinSheetTitle").textContent = pin ? "配達先メモを編集" : "新規配達先メモを登録";
@@ -2767,7 +3108,8 @@
      const extraObj = {
        address: document.getElementById("pinAddressInput").value.trim(),
        room: document.getElementById("pinRoomInput").value.trim(),
-       facility: document.getElementById("pinFacilityInput").value.trim()
+       facility: document.getElementById("pinFacilityInput").value.trim(),
+       assignee: document.getElementById("pinAssigneeSelect").value
      };
 
      closeSheets();
@@ -3014,11 +3356,15 @@
      }
      list.forEach((p, idx) => {
        const meta = parsePinExtra(p.memo);
+       const assigneeBadge = meta.assignee
+         ? `<span class="assignee-pill">👤 ${meta.assignee}</span>`
+         : (!meta.isSearchDict ? `<span class="assignee-pill">👤 全員</span>` : "");
+
        const div = document.createElement("div");
        div.style.cssText = "padding:12px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; gap:10px;";
        div.innerHTML = `
          <div style="flex:1; cursor:pointer;">
-           <div style="font-weight:900; font-size:15px;">${meta.completed ? "✅ " : `${idx + 1}. `}${p.name} ${meta.room ? `(${meta.room})` : ""}</div>
+           <div style="font-weight:900; font-size:15px;">${meta.completed ? "✅ " : `${idx + 1}. `}${p.name} ${meta.room ? `(${meta.room})` : ""}${assigneeBadge}</div>
            <div style="font-size:12px; color:#64748b;">${meta.address || ""} ${meta.isSearchDict ? "【検索候補】" : (meta.text || "")}</div>
          </div>
          <button class="outline-teal-btn" style="padding:6px 12px;">▲ ナビ</button>
