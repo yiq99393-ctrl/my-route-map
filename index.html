@@ -449,11 +449,14 @@
      padding: 0; line-height: 1; flex-shrink: 0;
    }
 
-   /* 付箋・スタンプ（拡大しても大きくならないコンパクト設計 ＋ 個別✕ボタン付き） */
+   /* 付箋・スタンプ（座標ズレ防止のため外側wrapではtransformを使わない） */
    .map-annotation-wrap {
      position: relative;
      display: inline-flex;
      align-items: center;
+   }
+   .map-sticky-note,
+   .map-stamp-badge {
      transform-origin: center center;
      transition: transform 0.15s ease-out, opacity 0.15s ease-out;
    }
@@ -612,7 +615,7 @@
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.1.0</div>
+     <div>Ver 3.1.1</div>
    </div>
  </div>
 
@@ -1277,7 +1280,6 @@
          renderAnnotations();
        });
 
-       // ズーム変更時に付箋・スタンプのスケールを調整（拡大しても密集して巨大化しない）
        map.on("zoom", updateAnnotationZoomScale);
 
        map.on("dragstart", () => { followUser = false; });
@@ -1355,7 +1357,6 @@
    function updateAnnotationZoomScale() {
      if (!map) return;
      const z = map.getZoom();
-     // ズーム17以上では拡大しても少し小さめに保ち密集を防ぐ（0.82〜1.0）
      let scale = 1.0;
      let opacity = 1.0;
      if (z >= 18) {
@@ -1366,7 +1367,7 @@
        scale = 0.72;
        opacity = isDrawMode ? 1.0 : 0.75;
      }
-     document.querySelectorAll(".map-annotation-wrap").forEach(el => {
+     document.querySelectorAll(".map-sticky-note, .map-stamp-badge").forEach(el => {
        el.style.transform = `scale(${scale})`;
        el.style.opacity = String(opacity);
      });
@@ -2906,7 +2907,7 @@
        closeSheets();
        followUser = false;
        map.flyTo({ center: [hit.lng, hit.lat], zoom: 18 });
-       setTargetFlag(hit.lat, hit.lat ? hit.lng : hit.lng, hit.text);
+       setTargetFlag(hit.lat, hit.lng, hit.text);
        return;
      } else if (stickyMatches.length > 1) {
        const asPseudoPins = stickyMatches.map((st, idx) => ({
