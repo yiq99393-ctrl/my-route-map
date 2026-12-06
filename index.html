@@ -449,35 +449,31 @@
      padding: 0; line-height: 1; flex-shrink: 0;
    }
 
-   /* 付箋・スタンプ（座標ズレ防止のため外側wrapではtransformを使わない） */
+   /* 付箋・スタンプ（元々の座標・サイズを維持、ズームアウト時は非表示） */
    .map-annotation-wrap {
      position: relative;
      display: inline-flex;
      align-items: center;
    }
-   .map-sticky-note,
-   .map-stamp-badge {
-     transform-origin: center center;
-     transition: transform 0.15s ease-out, opacity 0.15s ease-out;
-   }
    .map-sticky-note {
      background: #fef08a; color: #0f172a;
      border: 1.5px solid #ca8a04; border-radius: 4px;
-     padding: 1px 5px; font-size: 10px; font-weight: 900;
-     line-height: 1.25; max-width: 110px;
+     padding: 2px 6px; font-size: 11px; font-weight: 900;
+     line-height: 1.25; max-width: 130px;
      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
      box-shadow: 0 1px 4px rgba(0,0,0,0.25);
    }
    .map-stamp-badge {
      background: rgba(255, 255, 255, 0.95); border: 1.5px solid #0d9488;
-     border-radius: 6px; padding: 1px 5px;
+     border-radius: 6px; padding: 2px 6px;
      font-size: 11px; font-weight: 900; color: #0f172a;
      line-height: 1.25; white-space: nowrap;
      box-shadow: 0 1px 4px rgba(0,0,0,0.25);
    }
    .map-annotation-wrap .item-inline-del-btn {
-     margin-left: -4px;
-     margin-top: -12px;
+     position: absolute;
+     top: -8px;
+     right: -8px;
    }
 
    /* 配達カード＆登録シート */
@@ -615,7 +611,7 @@
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.1.1</div>
+     <div>Ver 3.1.2</div>
    </div>
  </div>
 
@@ -1354,22 +1350,13 @@
      }, 10000);
    }
 
+   // 20mスケール付近（zoom 16.8以上）に拡大した時だけ付箋・スタンプを表示、ズームアウト時は非表示
    function updateAnnotationZoomScale() {
      if (!map) return;
      const z = map.getZoom();
-     let scale = 1.0;
-     let opacity = 1.0;
-     if (z >= 18) {
-       scale = 0.82;
-     } else if (z >= 16.5) {
-       scale = 0.9;
-     } else if (z < 13.5) {
-       scale = 0.72;
-       opacity = isDrawMode ? 1.0 : 0.75;
-     }
-     document.querySelectorAll(".map-sticky-note, .map-stamp-badge").forEach(el => {
-       el.style.transform = `scale(${scale})`;
-       el.style.opacity = String(opacity);
+     const shouldShow = isDrawMode || z >= 16.8;
+     document.querySelectorAll(".map-annotation-wrap").forEach(el => {
+       el.style.display = shouldShow ? "inline-flex" : "none";
      });
    }
 
@@ -1644,7 +1631,7 @@
            wrap.appendChild(delBtn);
          }
 
-         const m = new maplibregl.Marker({ element: wrap, draggable: isDrawMode })
+         const m = new maplibregl.Marker({ element: wrap, anchor: "center", draggable: isDrawMode })
            .setLngLat([item.lng, item.lat])
            .addTo(map);
 
@@ -1679,7 +1666,7 @@
            wrap.appendChild(delBtn);
          }
 
-         const m = new maplibregl.Marker({ element: wrap, draggable: isDrawMode })
+         const m = new maplibregl.Marker({ element: wrap, anchor: "center", draggable: isDrawMode })
            .setLngLat([item.lng, item.lat])
            .addTo(map);
 
