@@ -428,7 +428,7 @@
      box-shadow: 0 4px 10px rgba(0,0,0,0.2); cursor: pointer;
    }
 
-   /* 建物図形ドラッグ・選択・個別削除ハンドル */
+   /* 編集モード専用ハンドル（移動・編集・個別削除） */
    .building-handle-wrap {
      display: flex; align-items: center; gap: 4px;
    }
@@ -447,33 +447,6 @@
      display: flex; align-items: center; justify-content: center;
      font-size: 11px; font-weight: 900; cursor: pointer;
      padding: 0; line-height: 1; flex-shrink: 0;
-   }
-
-   /* 付箋・スタンプ（元々の座標・サイズを維持、ズームアウト時は非表示） */
-   .map-annotation-wrap {
-     position: relative;
-     display: inline-flex;
-     align-items: center;
-   }
-   .map-sticky-note {
-     background: #fef08a; color: #0f172a;
-     border: 1.5px solid #ca8a04; border-radius: 4px;
-     padding: 2px 6px; font-size: 11px; font-weight: 900;
-     line-height: 1.25; max-width: 130px;
-     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-     box-shadow: 0 1px 4px rgba(0,0,0,0.25);
-   }
-   .map-stamp-badge {
-     background: rgba(255, 255, 255, 0.95); border: 1.5px solid #0d9488;
-     border-radius: 6px; padding: 2px 6px;
-     font-size: 11px; font-weight: 900; color: #0f172a;
-     line-height: 1.25; white-space: nowrap;
-     box-shadow: 0 1px 4px rgba(0,0,0,0.25);
-   }
-   .map-annotation-wrap .item-inline-del-btn {
-     position: absolute;
-     top: -8px;
-     right: -8px;
    }
 
    /* 配達カード＆登録シート */
@@ -611,7 +584,7 @@
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.1.2</div>
+     <div>Ver 3.1.3</div>
    </div>
  </div>
 
@@ -793,7 +766,7 @@
    </div>
 
    <div id="stickyHintBox" style="display:none; text-align:center; font-size:13px; font-weight:700; color:#334155; padding:8px 0;">
-     地図をタップして付箋配置 / 赤い「✕」で個別削除 / タップで文字編集
+     地図タップで付箋配置 / 「✥」ドラッグで移動・タップで文字編集 / 「✕」で個別削除
    </div>
 
    <div id="buildingSizePanel" class="slider-control-box" style="display:none;">
@@ -1030,7 +1003,7 @@
    let simTimer = null;
    let simProgressIdx = 0;
 
-   // お絵描きマップ状態（GAS全端末共有対応）
+   // お絵描きマップ状態（地図レイヤー固定描画＋GAS全端末共有）
    let isDrawMode = false;
    let activeDrawTool = "stamp";
    let activeDrawColor = "#3b82f6";
@@ -1039,6 +1012,7 @@
    let mapAnnotations = JSON.parse(localStorage.getItem("routeMemoAnnotations") || "[]");
    let selectedAnnotationIndex = -1;
    let annotationMarkers = [];
+   let registeredAnnotationImageIds = new Set();
    let markerStrokePoints = [];
    let isDrawingStroke = false;
 
@@ -1273,10 +1247,26 @@
            }
          });
 
+         // 付箋・スタンプ専用地図固定レイヤー（50mスケール以上ズームアウトで自動非表示）
+         map.addSource("custom-annotations", {
+           type: "geojson",
+           data: { type: "FeatureCollection", features: [] }
+         });
+         map.addLayer({
+           id: "custom-annotations-layer",
+           type: "symbol",
+           source: "custom-annotations",
+           minzoom: 16,
+           layout: {
+             "icon-image": ["get", "iconImage"],
+             "icon-anchor": "center",
+             "icon-allow-overlap": true,
+             "icon-ignore-placement": true
+           }
+         });
+
          renderAnnotations();
        });
-
-       map.on("zoom", updateAnnotationZoomScale);
 
        map.on("dragstart", () => { followUser = false; });
 
@@ -1350,14 +1340,77 @@
      }, 10000);
    }
 
-   // 20mスケール付近（zoom 16.8以上）に拡大した時だけ付箋・スタンプを表示、ズームアウト時は非表示
-   function updateAnnotationZoomScale() {
-     if (!map) return;
-     const z = map.getZoom();
-     const shouldShow = isDrawMode || z >= 16.8;
-     document.querySelectorAll(".map-annotation-wrap").forEach(el => {
-       el.style.display = shouldShow ? "inline-flex" : "none";
-     });
+   function updateAnnotationZoomRange() {
+     if (!map || !map.getLayer("custom-annotations-layer")) return;
+     // 編集モード時は常時表示、通常時はズーム16（約50mスケール）より拡大時のみ表示
+     map.setLayerZoomRange("custom-annotations-layer", isDrawMode ? 0 : 16, 24);
+   }
+
+   function ensureAnnotationBadgeImage(type, text) {
+     if (!map) return "";
+     const safeText = String(text || "").trim();
+     const imgId = `anno_${type}_${safeText}`;
+     if (registeredAnnotationImageIds.has(imgId) && map.hasImage(imgId)) {
+       return imgId;
+     }
+
+     const dpr = 2;
+     const fontSize = 11 * dpr;
+     const padX = 7 * dpr;
+     const padY = 4 * dpr;
+     const radius = (type === "sticky" ? 4 : 6) * dpr;
+     const borderW = 1.5 * dpr;
+
+     const canvas = document.createElement("canvas");
+     const ctx = canvas.getContext("2d");
+     const fontSpec = `900 ${fontSize}px -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif`;
+     ctx.font = fontSpec;
+
+     const textMetrics = ctx.measureText(safeText);
+     const maxTextW = 150 * dpr;
+     const textW = Math.min(Math.ceil(textMetrics.width), maxTextW);
+     const w = textW + padX * 2 + borderW * 2;
+     const h = fontSize + padY * 2 + borderW * 2;
+
+     canvas.width = w;
+     canvas.height = h;
+
+     ctx.font = fontSpec;
+     ctx.textBaseline = "middle";
+     ctx.textAlign = "center";
+
+     const bx = borderW;
+     const by = borderW;
+     const bw = w - borderW * 2;
+     const bh = h - borderW * 2;
+
+     ctx.beginPath();
+     ctx.moveTo(bx + radius, by);
+     ctx.lineTo(bx + bw - radius, by);
+     ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + radius);
+     ctx.lineTo(bx + bw, by + bh - radius);
+     ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - radius, by + bh);
+     ctx.lineTo(bx + radius, by + bh);
+     ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - radius);
+     ctx.lineTo(bx, by + radius);
+     ctx.quadraticCurveTo(bx, by, bx + radius, by);
+     ctx.closePath();
+
+     ctx.fillStyle = type === "sticky" ? "#fef08a" : "rgba(255, 255, 255, 0.96)";
+     ctx.fill();
+
+     ctx.lineWidth = borderW;
+     ctx.strokeStyle = type === "sticky" ? "#ca8a04" : "#0d9488";
+     ctx.stroke();
+
+     ctx.fillStyle = "#0f172a";
+     ctx.fillText(safeText, w / 2, h / 2 + 1, maxTextW);
+
+     const imgData = ctx.getImageData(0, 0, w, h);
+     if (map.hasImage(imgId)) map.removeImage(imgId);
+     map.addImage(imgId, imgData, { pixelRatio: dpr });
+     registeredAnnotationImageIds.add(imgId);
+     return imgId;
    }
 
    function finishMarkerStroke() {
@@ -1605,90 +1658,71 @@
      annotationMarkers.forEach(m => m.remove());
      annotationMarkers = [];
 
+     const annotationFeatures = [];
      const buildingFeatures = [];
      const markerFeatures = [];
 
      mapAnnotations.forEach((item, idx) => {
-       if (item.type === "stamp") {
-         const wrap = document.createElement("div");
-         wrap.className = "map-annotation-wrap";
-
-         const el = document.createElement("div");
-         el.className = "map-stamp-badge";
-         el.textContent = item.text;
-         wrap.appendChild(el);
+       if (item.type === "stamp" || item.type === "sticky") {
+         const iconImage = ensureAnnotationBadgeImage(item.type, item.text);
+         if (iconImage) {
+           annotationFeatures.push({
+             type: "Feature",
+             properties: { iconImage },
+             geometry: { type: "Point", coordinates: [item.lng, item.lat] }
+           });
+         }
 
          if (isDrawMode) {
+           const handleWrap = document.createElement("div");
+           handleWrap.className = "building-handle-wrap";
+
+           const handleEl = document.createElement("div");
+           handleEl.className = "building-drag-handle" + (idx === selectedAnnotationIndex ? " selected" : "");
+           handleEl.textContent = "✥";
+           handleEl.title = item.type === "sticky" ? "ドラッグで移動 / タップで文字編集" : "ドラッグで移動";
+
            const delBtn = document.createElement("button");
            delBtn.type = "button";
            delBtn.className = "item-inline-del-btn";
            delBtn.textContent = "✕";
-           delBtn.title = "このスタンプを削除";
+           delBtn.title = "削除";
            delBtn.addEventListener("click", (e) => {
              e.stopPropagation();
              deleteAnnotationAtIndex(idx);
            });
-           wrap.appendChild(delBtn);
-         }
 
-         const m = new maplibregl.Marker({ element: wrap, anchor: "center", draggable: isDrawMode })
-           .setLngLat([item.lng, item.lat])
-           .addTo(map);
+           handleWrap.appendChild(handleEl);
+           handleWrap.appendChild(delBtn);
 
-         if (isDrawMode) {
-           el.addEventListener("click", (e) => { e.stopPropagation(); selectedAnnotationIndex = idx; });
-           m.on("dragend", () => {
-             const p = m.getLngLat();
-             item.lat = p.lat; item.lng = p.lng;
-             saveAnnotationsLocal();
-           });
-         }
-         annotationMarkers.push(m);
-       } else if (item.type === "sticky") {
-         const wrap = document.createElement("div");
-         wrap.className = "map-annotation-wrap";
+           const m = new maplibregl.Marker({ element: handleWrap, anchor: "center", draggable: true })
+             .setLngLat([item.lng, item.lat])
+             .addTo(map);
 
-         const el = document.createElement("div");
-         el.className = "map-sticky-note";
-         el.textContent = item.text;
-         wrap.appendChild(el);
-
-         if (isDrawMode) {
-           const delBtn = document.createElement("button");
-           delBtn.type = "button";
-           delBtn.className = "item-inline-del-btn";
-           delBtn.textContent = "✕";
-           delBtn.title = "この付箋を削除";
-           delBtn.addEventListener("click", (e) => {
-             e.stopPropagation();
-             deleteAnnotationAtIndex(idx);
-           });
-           wrap.appendChild(delBtn);
-         }
-
-         const m = new maplibregl.Marker({ element: wrap, anchor: "center", draggable: isDrawMode })
-           .setLngLat([item.lng, item.lat])
-           .addTo(map);
-
-         if (isDrawMode) {
-           el.addEventListener("click", (e) => {
+           handleEl.addEventListener("click", (e) => {
              e.stopPropagation();
              selectedAnnotationIndex = idx;
-             const edited = prompt("付箋の文字を編集（空欄のままOKで削除）:", item.text);
-             if (edited !== null) {
-               if (edited.trim() === "") mapAnnotations.splice(idx, 1);
-               else item.text = edited.trim();
-               saveAnnotationsLocal();
-               renderAnnotations();
+             if (item.type === "sticky") {
+               const edited = prompt("付箋の文字を編集（空欄のままOKで削除）:", item.text);
+               if (edited !== null) {
+                 if (edited.trim() === "") mapAnnotations.splice(idx, 1);
+                 else item.text = edited.trim();
+                 saveAnnotationsLocal();
+                 renderAnnotations();
+               }
              }
            });
+
            m.on("dragend", () => {
              const p = m.getLngLat();
-             item.lat = p.lat; item.lng = p.lng;
+             item.lat = p.lat;
+             item.lng = p.lng;
              saveAnnotationsLocal();
+             renderAnnotations();
            });
+
+           annotationMarkers.push(m);
          }
-         annotationMarkers.push(m);
        } else if (item.type === "building" && item.coords) {
          buildingFeatures.push({
            type: "Feature",
@@ -1753,6 +1787,9 @@
        });
      }
 
+     if (map.getSource("custom-annotations")) {
+       map.getSource("custom-annotations").setData({ type: "FeatureCollection", features: annotationFeatures });
+     }
      if (map.getSource("custom-buildings")) {
        map.getSource("custom-buildings").setData({ type: "FeatureCollection", features: buildingFeatures });
      }
@@ -1760,7 +1797,7 @@
        map.getSource("custom-markers").setData({ type: "FeatureCollection", features: markerFeatures });
      }
 
-     updateAnnotationZoomScale();
+     updateAnnotationZoomRange();
    }
 
    // ==========================================
