@@ -662,7 +662,7 @@
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.4.0</div>
+     <div>Ver 3.5.0</div>
    </div>
  </div>
 
@@ -843,6 +843,7 @@
    <div class="draw-tabs">
      <div class="draw-tab active" data-tool="road">🛣 道路作成</div>
      <div class="draw-tab" data-tool="stamp">🛑 標識・注意</div>
+     <div class="draw-tab" data-tool="speedzone">🚦 速度区間</div>
      <div class="draw-tab" data-tool="sticky">📝 付箋</div>
      <div class="draw-tab" data-tool="building">🏢 建物図形</div>
      <div class="draw-tab" data-tool="marker">✏️ ペン</div>
@@ -884,8 +885,22 @@
        <button type="button" class="speed-chip" data-speed="60">60km/h</button>
      </div>
    </div>
-
-   <!-- 3) 付箋パネル -->
+    <!-- 1.5) 速度区間パネル -->
+  <div id="speedzoneToolPanel" class="slider-control-box" style="display:none;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+      <span style="font-size:11px; color:#0d9488; font-weight:900;">道路に沿ってタップで速度区間を線で繋ぐ（約25m以内で最優先）</span>
+      <button type="button" id="finishCurrentSpeedZoneBtn" style="background:#0284c7; color:#fff; border:none; border-radius:8px; padding:5px 10px; font-size:11px; font-weight:900; cursor:pointer; white-space:nowrap;">✓ この区間を確定</button>
+    </div>
+    <div style="font-size:11px; font-weight:800; color:#334155; text-align:center;">この区間の制限速度：</div>
+    <div class="speed-chip-row" id="speedzoneSpeedChips">
+      <button type="button" class="speed-chip" data-speed="20">20km/h</button>
+      <button type="button" class="speed-chip selected" data-speed="30">30km/h</button>
+      <button type="button" class="speed-chip" data-speed="40">40km/h</button>
+      <button type="button" class="speed-chip" data-speed="50">50km/h</button>
+      <button type="button" class="speed-chip" data-speed="60">60km/h</button>
+    </div>
+  </div>
+    <!-- 3) 付箋パネル -->
    <div id="stickyHintBox" style="display:none; text-align:center; font-size:12px; font-weight:700; color:#334155; padding:6px 0;">
      地図タップで付箋配置（※誤移動防止のため通常時はロック中。「微調整: ON」で移動・編集可能）
    </div>
@@ -1199,6 +1214,9 @@
    let activeStampText = "🛑 止まれ";
    let activeStampKind = "stop";
    let selectedRoadSpeedLimit = 30;
+   let selectedSpeedZoneLimit = 30;
+  let activeSpeedZoneEditIndex = -1;
+  const SPEEDZONE_COLORS = { 20: "#9333ea", 30: "#2563eb", 40: "#16a34a", 50: "#ea580c", 60: "#dc2626" };
    let selectedStampSpeedLimit = 30;
    let activePenWidth = 6;
    let mapAnnotations = JSON.parse(localStorage.getItem("routeMemoAnnotations") || "[]");
@@ -1408,7 +1426,7 @@
            id: "custom-roads-casing",
            type: "line",
            source: "custom-roads",
-           layout: { "line-join": "round", "line-cap": "round" },
+           layout: { "line-join": "round", "line-cap": "butt" },
            paint: {
              "line-color": "#c8c4bc",
              "line-width": ["interpolate", ["exponential", 2], ["zoom"], 13, 3, 15, 7, 17, 15, 19, 32]
@@ -1424,6 +1442,39 @@
              "line-width": ["interpolate", ["exponential", 2], ["zoom"], 13, 1.8, 15, 5, 17, 12, 19, 27]
            }
          });
+        
+        // 速度区間ライン＆ラベル
+        map.addSource("custom-speedzones", {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] }
+        });
+        map.addLayer({
+          id: "custom-speedzones-line",
+          type: "line",
+          source: "custom-speedzones",
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: {
+            "line-color": ["get", "color"],
+            "line-width": 7,
+            "line-opacity": 0.78
+          }
+        });
+        map.addLayer({
+          id: "custom-speedzones-label",
+          type: "symbol",
+          source: "custom-speedzones",
+          layout: {
+            "symbol-placement": "line",
+            "text-field": ["concat", ["to-string", ["get", "speedLimit"]], "km/h"],
+            "text-size": 12
+          },
+          paint: {
+            "text-color": "#ffffff",
+            "text-halo-color": ["get", "color"],
+            "text-halo-width": 2
+          }
+        });
+
 
          // ナビ誘導ルート線
          map.addSource("route", {
@@ -1762,7 +1813,12 @@
      activeRoadEditIndex = -1;
      renderAnnotations();
    });
-
+  
+document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", () => {
+    activeSpeedZoneEditIndex = -1;
+    renderAnnotations();
+  });
+  
    function exitDrawMode() {
      isDrawMode = false;
      isFineAdjustMode = false;
@@ -1814,6 +1870,7 @@
        tab.classList.add("active");
        activeDrawTool = tab.dataset.tool;
        if (activeDrawTool !== "road") activeRoadEditIndex = -1;
+       if (activeDrawTool !== "speedzone") activeSpeedZoneEditIndex = -1;
        updateDrawToolUI();
        renderAnnotations();
      });
@@ -1833,6 +1890,20 @@
      });
    });
 
+  // 速度区間の速度チップ切替
+  document.querySelectorAll("#speedzoneSpeedChips .speed-chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      document.querySelectorAll("#speedzoneSpeedChips .speed-chip").forEach(c => c.classList.remove("selected"));
+      chip.classList.add("selected");
+      selectedSpeedZoneLimit = parseInt(chip.dataset.speed, 10);
+      if (activeSpeedZoneEditIndex !== -1 && mapAnnotations[activeSpeedZoneEditIndex] && mapAnnotations[activeSpeedZoneEditIndex].type === "speedzone") {
+        mapAnnotations[activeSpeedZoneEditIndex].speedLimit = selectedSpeedZoneLimit;
+        saveAnnotationsLocal();
+        renderAnnotations();
+      }
+    });
+  });
+  
    // 速度制限標識の速度チップ切替
    document.querySelectorAll("#stampSpeedPicker .speed-chip").forEach(chip => {
      chip.addEventListener("click", () => {
@@ -1868,6 +1939,7 @@
 
    function updateDrawToolUI() {
      document.getElementById("roadToolPanel").style.display = activeDrawTool === "road" ? "block" : "none";
+     document.getElementById("speedzoneToolPanel").style.display = activeDrawTool === "speedzone" ? "block" : "none";
      document.getElementById("stampToolPanel").style.display = activeDrawTool === "stamp" ? "block" : "none";
      document.getElementById("stickyHintBox").style.display = activeDrawTool === "sticky" ? "block" : "none";
      document.getElementById("buildingSizePanel").style.display = activeDrawTool === "building" ? "block" : "none";
@@ -1932,6 +2004,23 @@
        return;
      }
 
+      if (activeDrawTool === "speedzone") {
+      if (activeSpeedZoneEditIndex === -1 || !mapAnnotations[activeSpeedZoneEditIndex] || mapAnnotations[activeSpeedZoneEditIndex].type !== "speedzone") {
+        mapAnnotations.push({
+          type: "speedzone",
+          speedLimit: selectedSpeedZoneLimit,
+          coords: [[lng, lat]]
+        });
+        activeSpeedZoneEditIndex = mapAnnotations.length - 1;
+        selectedAnnotationIndex = activeSpeedZoneEditIndex;
+      } else {
+        mapAnnotations[activeSpeedZoneEditIndex].coords.push([lng, lat]);
+      }
+      saveAnnotationsLocal();
+      renderAnnotations();
+      return;
+    }
+    
      if (activeDrawTool === "stamp") {
        if (activeStampKind === "speed") {
          mapAnnotations.push({
@@ -2057,6 +2146,7 @@
      annotationMarkers = [];
 
      const roadFeatures = [];
+     const speedzoneFeatures = [];
      const annotationFeatures = [];
      const buildingFeatures = [];
      const markerFeatures = [];
@@ -2234,6 +2324,59 @@
          geometry: { type: "LineString", coordinates: markerStrokePoints }
        });
      }
+
+    mapAnnotations.forEach((item, idx) => {
+      if (item.type === "speedzone" && Array.isArray(item.coords) && item.coords.length >= 1) {
+        const spd = item.speedLimit || 30;
+        if (item.coords.length >= 2) {
+          speedzoneFeatures.push({
+            type: "Feature",
+            properties: { speedLimit: spd, color: SPEEDZONE_COLORS[spd] || "#2563eb" },
+            geometry: { type: "LineString", coordinates: item.coords }
+          });
+        }
+        const showHandles = isDrawMode && (isFineAdjustMode || idx === activeSpeedZoneEditIndex);
+        if (showHandles) {
+          item.coords.forEach(([cLng, cLat], ptIdx) => {
+            const wrap = document.createElement("div");
+            wrap.className = "building-handle-wrap";
+            const dot = document.createElement("div");
+            dot.className = "road-vertex-handle" + ((ptIdx === 0 || ptIdx === item.coords.length - 1) ? " endpoint" : "");
+            wrap.appendChild(dot);
+
+            if (ptIdx === 0 && isFineAdjustMode) {
+              const delBtn = document.createElement("button");
+              delBtn.type = "button";
+              delBtn.className = "item-inline-del-btn";
+              delBtn.textContent = "✕";
+              delBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                if (activeSpeedZoneEditIndex === idx) activeSpeedZoneEditIndex = -1;
+                deleteAnnotationAtIndex(idx);
+              });
+              wrap.appendChild(delBtn);
+            }
+
+            const vm = new maplibregl.Marker({ element: wrap, anchor: "center", draggable: isFineAdjustMode })
+              .setLngLat([cLng, cLat])
+              .addTo(map);
+            if (isFineAdjustMode) {
+              vm.on("dragend", () => {
+                const p = vm.getLngLat();
+                item.coords[ptIdx] = [p.lng, p.lat];
+                saveAnnotationsLocal();
+                renderAnnotations();
+              });
+            }
+            annotationMarkers.push(vm);
+          });
+        }
+      }
+    });
+
+    if (map.getSource("custom-speedzones")) {
+      map.getSource("custom-speedzones").setData({ type: "FeatureCollection", features: speedzoneFeatures });
+    }
 
      if (map.getSource("custom-roads")) {
        map.getSource("custom-roads").setData({ type: "FeatureCollection", features: roadFeatures });
@@ -2507,18 +2650,20 @@
      const distEndToDest = calcDistanceMeters(endPt[1], endPt[0], destLat, destLng);
 
      let orderedCoords = [...bestRoad.coords];
+     let segIdx = bestSnap.segIdx;
      if (distStartToDest < distEndToDest) {
        orderedCoords.reverse();
-     }
+       segIdx = (orderedCoords.length - 2) - segIdx;
+    }
 
-     // 目的地最寄り位置でトリミング
      const trimmed = [];
      for (let i = 0; i < orderedCoords.length; i++) {
        trimmed.push(orderedCoords[i]);
-       if (i >= bestSnap.segIdx && orderedCoords.length > 2) {
-         // 目的地に最も近い点まで進んだら止める
-       }
-     }
+       if (i >= segIdx) {
+        trimmed.push([bestSnap.lng, bestSnap.lat]);
+        break;
+      }
+    }
      const entryCoord = trimmed[0]; // 公道と接するカスタム道路入口 [lng, lat]
      return {
        entryLat: entryCoord[1],
@@ -2918,12 +3063,12 @@
          } else if (item.kind === "speed" && d <= 90) {
            customSpeedOverride = item.speedLimit || 30;
          }
-       } else if (item.type === "road" && Array.isArray(item.coords) && item.coords.length >= 2) {
-         const snap = snapToRoute(lat, lng, item.coords);
-         if (snap.distance <= 22) {
-           customSpeedOverride = item.speedLimit || 30;
-         }
-       }
+         } else if ((item.type === "road" || item.type === "speedzone") && Array.isArray(item.coords) && item.coords.length >= 2) {
+           const snap = snapToRoute(lat, lng, item.coords);
+           if (snap.distance <= 25) {
+              customSpeedOverride = item.speedLimit || 30;
+        }
+      }
      });
 
      // 2) 標準OSMデータの踏切・一時停止も併用チェック
@@ -3362,13 +3507,13 @@
          const div = document.createElement("div");
          div.style.cssText = "padding:12px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; gap:10px;";
          div.innerHTML = `
-           <div style="flex:1;">
-             <div style="font-weight:900; font-size:15px;">🚚 ${st.staffName}（${st.speedKmh} km/h）</div>
-             <div style="font-size:12px; color:#0284c7; font-weight:800;">${st.destName ? `📍 向かう先: ${st.destName}` : "待機中（目的地未設定）"}</div>
-             <div style="font-size:11px; color:#64748b;">最終更新: ${st.updatedAt}</div>
-           </div>
-           <button class="solid-teal-btn" style="padding:8px 12px; font-size:12px;">ルート監視・変更</button>
-         `;
+          <div style="flex:1;">
+            <div style="font-weight:900; font-size:15px;">🚚 ${escapeHtml(st.staffName)}（${escapeHtml(st.speedKmh)} km/h）</div>
+            <div style="font-size:12px; color:#0284c7; font-weight:800;">${st.destName ? `📍 向かう先: ${escapeHtml(st.destName)}` : "待機中（目的地未設定）"}</div>
+            <div style="font-size:11px; color:#64748b;">最終更新: ${escapeHtml(st.updatedAt)}</div>
+          </div>
+          <button class="solid-teal-btn" style="padding:8px 12px; font-size:12px;">ルート監視・変更</button>
+        `;
          div.querySelector("button").onclick = () => {
            closeSheets();
            startAdminStaffWatch(st.staffCode);
@@ -3610,7 +3755,17 @@
        statusEl.textContent = "⚠️ 転送に失敗しました。通信を確認してください";
      }
    }
-
+  
+  function escapeHtml(str) {
+    if (str == null) return "";
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+  
    function parsePinExtra(memoRaw) {
      if (!memoRaw) return { text: "" };
      const idx = memoRaw.indexOf("||JSON:");
@@ -3687,8 +3842,8 @@
      const firstMeta = parsePinExtra(first.memo);
      const allDone = group.items.every(it => parsePinExtra(it.memo).completed);
 
-     document.getElementById("cardBuildingName").innerHTML = `${first.name || "名称未設定"}` +
-       (firstMeta.assignee ? `<span class="assignee-pill">👤 担当: ${firstMeta.assignee}</span>` : `<span class="assignee-pill">👤 担当: 全員</span>`);
+     document.getElementById("cardBuildingName").innerHTML = `${escapeHtml(first.name || "名称未設定")}` +
+      (firstMeta.assignee ? `<span class="assignee-pill">👤 担当: ${escapeHtml(firstMeta.assignee)}</span>` : `<span class="assignee-pill">👤 担当: 全員</span>`);
      document.getElementById("cardAddressTitle").textContent = firstMeta.address || "住所未登録";
      document.getElementById("cardFacilityText").textContent = firstMeta.facility ? `🏢 ${firstMeta.facility}` : "";
 
@@ -3720,12 +3875,12 @@
        const card = document.createElement("div");
        card.className = "pizza-room-card" + (meta.completed ? " done" : "");
        card.innerHTML = `
-         <div style="font-size:16px; font-weight:900; color:#0f172a; margin-bottom:4px;">
-           ${meta.completed ? "✅ " : ""}${meta.room || "部屋・目印メモ"}
-           ${meta.assignee ? `<span class="assignee-pill">👤 ${meta.assignee}</span>` : ""}
-         </div>
-         <div style="font-size:13px; color:#334155; font-weight:700;">${meta.text || "メモなし"}</div>
-       `;
+        <div style="font-size:16px; font-weight:900; color:#0f172a; margin-bottom:4px;">
+          ${meta.completed ? "✅ " : ""}${escapeHtml(meta.room || "部屋・目印メモ")}
+          ${meta.assignee ? `<span class="assignee-pill">👤 ${escapeHtml(meta.assignee)}</span>` : ""}
+        </div>
+        <div style="font-size:13px; color:#334155; font-weight:700;">${escapeHtml(meta.text || "メモなし")}</div>
+      `;
        card.addEventListener("click", () => openPinEditModal(pin, group.lat, group.lng));
        container.appendChild(card);
      });
@@ -4169,18 +4324,18 @@
      list.forEach((p, idx) => {
        const meta = parsePinExtra(p.memo);
        const assigneeBadge = meta.assignee
-         ? `<span class="assignee-pill">👤 ${meta.assignee}</span>`
-         : (!meta.isSearchDict ? `<span class="assignee-pill">👤 全員</span>` : "");
+        ? `<span class="assignee-pill">👤 ${escapeHtml(meta.assignee)}</span>`
+        : (!meta.isSearchDict ? `<span class="assignee-pill">👤 全員</span>` : "");
 
-       const div = document.createElement("div");
-       div.style.cssText = "padding:12px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; gap:10px;";
-       div.innerHTML = `
-         <div style="flex:1; cursor:pointer;">
-           <div style="font-weight:900; font-size:15px;">${meta.completed ? "✅ " : `${idx + 1}. `}${p.name} ${meta.room ? `(${meta.room})` : ""}${assigneeBadge}</div>
-           <div style="font-size:12px; color:#64748b;">${meta.address || ""} ${meta.isSearchDict ? "【検索候補】" : (meta.text || "")}</div>
-         </div>
-         <button class="outline-teal-btn" style="padding:6px 12px;">▲ ナビ</button>
-       `;
+      const div = document.createElement("div");
+      div.style.cssText = "padding:12px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; gap:10px;";
+      div.innerHTML = `
+        <div style="flex:1; cursor:pointer;">
+          <div style="font-weight:900; font-size:15px;">${meta.completed ? "✅ " : `${idx + 1}. `}${escapeHtml(p.name)} ${meta.room ? `(${escapeHtml(meta.room)})` : ""}${assigneeBadge}</div>
+          <div style="font-size:12px; color:#64748b;">${escapeHtml(meta.address || "")} ${meta.isSearchDict ? "【検索候補】" : escapeHtml(meta.text || "")}</div>
+        </div>
+        <button class="outline-teal-btn" style="padding:6px 12px;">▲ ナビ</button>
+      `;
        div.querySelector("div").onclick = () => {
          const lat = parseFloat(p.lat), lng = parseFloat(p.lng);
          followUser = false;
