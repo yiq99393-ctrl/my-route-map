@@ -715,7 +715,7 @@
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.6.0</div>
+     <div>Ver 3.6.1</div>
    </div>
  </div>
 
@@ -3372,71 +3372,17 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
   }
      });
 
-     // 2) 標準OSMデータの踏切・一時停止も併用チェック
-     if (!nearHazard) {
-       for (let i = 0; i < routeLevelCrossings.length; i++) {
-         if (calcDistanceMeters(lat, lng, routeLevelCrossings[i].lat, routeLevelCrossings[i].lng) <= 90) {
-           nearHazard = "rail";
-           if (!spokenFlags[`rail_${i}`] && isNavigating) {
-             spokenFlags[`rail_${i}`] = true;
-             speakWithChime("踏切があります。", false, true);
-           }
-           break;
-         }
-       }
-     }
-     if (!nearHazard) {
-       for (let i = 0; i < routeStopSigns.length; i++) {
-         if (calcDistanceMeters(lat, lng, routeStopSigns[i].lat, routeStopSigns[i].lng) <= 60) {
-           nearHazard = "stop";
-           if (!spokenFlags[`stop_${i}`] && isNavigating) {
-             spokenFlags[`stop_${i}`] = true;
-             speakWithChime("この先、一時停止があります。", false, true);
-           }
-           break;
-         }
-       }
-     }
-
-     if (nearHazard !== activeHazardSign) {
-       activeHazardSign = nearHazard;
-       renderSpeedWidgetSign();
-     }
-
-     // 3) 制限速度の更新（任意登録の速度設定を最優先 → なければ住宅街30km/hルール適用済み道路データ）
-     if (customSpeedOverride !== null) {
-       if (customSpeedOverride !== currentSpeedLimit) {
-         const prevLimit = currentSpeedLimit;
-         currentSpeedLimit = customSpeedOverride;
-         if (!activeHazardSign) renderSpeedWidgetSign();
-         speakWithChime(`社内速度設定により、制限速度が${prevLimit}から${currentSpeedLimit}に変わりました。`, false, true);
-       }
-     } else if (roadSpeedWays.length > 0) {
-       let bestDist = 35, matchedWay = null;
-       for (const way of roadSpeedWays) {
-         const snap = snapToRoute(lat, lng, way.coords);
-         if (snap.distance < bestDist) { bestDist = snap.distance; matchedWay = way; }
-       }
-       if (matchedWay && matchedWay.maxspeed !== currentSpeedLimit) {
-         const prevLimit = currentSpeedLimit;
-         currentSpeedLimit = matchedWay.maxspeed;
-         if (!activeHazardSign) renderSpeedWidgetSign();
-         speakWithChime(matchedWay.isZone30 ? "住宅街エリア、30キロ制限です。" : `制限速度が${prevLimit}から${currentSpeedLimit}に変わりました。`, false, true);
-       }
-     }
-
-     // 4) 速度超過アラート
-     const widget = document.getElementById("speedWidget");
-     if (speedKmh > currentSpeedLimit) {
-       widget.classList.add("overspeed");
-       if (Date.now() - lastOverspeedSpoken > 9000) {
-         lastOverspeedSpoken = Date.now();
-         speakWithChime(`速度超過です。${currentSpeedLimit}キロ制限です。`, true, true);
-       }
-     } else { widget.classList.remove("overspeed"); }
-   }
+      } else {
+      widget.classList.remove("overspeed");
+      overspeedDismissedUntil = 0;
+      if (isOverspeedModalActive) {
+        hideCenterWarning();
+      }
+    }
+  }
 
    document.getElementById("speedLimitSign").addEventListener("click", () => {
+
      activeHazardSign = null;
      const prevLimit = currentSpeedLimit;
      currentSpeedLimit = LIMIT_CYCLE[(LIMIT_CYCLE.indexOf(currentSpeedLimit) + 1) % LIMIT_CYCLE.length];
