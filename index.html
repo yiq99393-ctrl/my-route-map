@@ -301,16 +301,17 @@
    .zoom-btn:active { background: #f1f5f9; }
 
    /* 左下：速度計＆標識 */
-   #speedWidget {
-     position: fixed; left: 12px; bottom: 266px;
-     z-index: 140; display: flex; align-items: center; gap: 8px;
-     background: rgba(255, 255, 255, 0.96); border: 2px solid #cbd5e1;
-     border-radius: 14px; padding: 6px 10px;
-     box-shadow: 0 4px 12px rgba(0,0,0,0.2);
-     transition: bottom 0.28s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s;
-   }
-   body.dock-collapsed #speedWidget { bottom: calc(env(safe-area-inset-bottom, 12px) + 76px); }
-   body.nav-active #speedWidget { bottom: calc(env(safe-area-inset-bottom, 16px) + 74px); }
+  #speedWidget {
+    position: fixed; left: 12px;
+    bottom: calc(env(safe-area-inset-bottom, 12px) + 286px);
+    z-index: 230; display: flex; align-items: center; gap: 8px;
+    background: rgba(255, 255, 255, 0.96); border: 2px solid #cbd5e1;
+    border-radius: 14px; padding: 6px 10px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    transition: bottom 0.28s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s;
+  }
+  body.dock-collapsed #speedWidget { bottom: calc(env(safe-area-inset-bottom, 12px) + 78px); }
+  body.nav-active #speedWidget { bottom: calc(env(safe-area-inset-bottom, 16px) + 74px); }
    #speedWidget.overspeed {
      background: #dc2626; border-color: #fecaca; color: #ffffff;
      animation: pulseWarn 0.8s infinite alternate;
@@ -715,7 +716,7 @@
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.6.3</div>
+     <div>Ver 3.6.4</div>
    </div>
  </div>
 
@@ -780,6 +781,7 @@
 
  <!-- 右側コントロール縦並び -->
  <div id="rightMapStack">
+   <button class="map-white-circle" id="satelliteToggleBtn" title="地図 / 航空写真 切替">🛰️</button>
    <button class="map-white-circle" id="drawModeBtn" title="道路作成・標識・地図メモ" style="display:none;">✏️</button>
    <button class="map-white-circle active" id="voiceToggleBtn" title="音声案内">🔊</button>
    <div class="zoom-pill">
@@ -909,6 +911,7 @@
  <!-- お絵描き・道路・標識ツールパレット -->
  <div id="drawPaletteSheet">
    <div class="draw-tabs">
+     <div class="draw-tab" data-tool="eraser">🧹 地図消去</div>
      <div class="draw-tab active" data-tool="road">🛣 道路作成</div>
      <div class="draw-tab" data-tool="stamp">🛑 標識・注意</div>
      <div class="draw-tab" data-tool="speedzone">🚦 速度区間</div>
@@ -977,13 +980,16 @@
 
    <!-- 4) 建物図形パネル -->
    <div id="buildingSizePanel" class="slider-control-box" style="display:none;">
-     <div class="draw-colors">
-       <div class="color-dot selected" data-color="#3b82f6" style="background:#3b82f6;"></div>
-       <div class="color-dot" data-color="#84cc16" style="background:#84cc16;"></div>
-       <div class="color-dot" data-color="#facc15" style="background:#facc15;"></div>
-       <div class="color-dot" data-color="#f87171" style="background:#f87171;"></div>
-       <div class="color-dot" data-color="#a855f7" style="background:#a855f7;"></div>
-     </div>
+      <div id="eraserHintBanner" style="display:none; font-size:11px; font-weight:900; color:#0d9488; text-align:center; margin-bottom:4px;">
+      地図タップで不要な道路・建物を背景色で塗りつぶして隠します（全スタッフ共有）
+    </div>
+     <div class="draw-colors" id="buildingColorRow">
+      <div class="color-dot selected" data-color="#3b82f6" style="background:#3b82f6;"></div>
+      <div class="color-dot" data-color="#84cc16" style="background:#84cc16;"></div>
+      <div class="color-dot" data-color="#facc15" style="background:#facc15;"></div>
+      <div class="color-dot" data-color="#f87171" style="background:#f87171;"></div>
+      <div class="color-dot" data-color="#a855f7" style="background:#a855f7;"></div>
+    </div>
      <div class="slider-row">
        <span style="width:46px;">横幅</span>
        <input type="range" id="shapeWidthSlider" min="4" max="90" value="18" />
@@ -1278,7 +1284,10 @@
    let simProgressIdx = 0;
 
    // お絵描き・カスタム道路・標識モード状態（誤操作防止ロック＋微調整モード対応）
-   let isDrawMode = false;
+  let isSatelliteMode = false;
+  let wasSatelliteBeforeRoadTool = false;
+  const ERASER_BG_COLOR = "#f2efe9"; // 通常地図の背景色
+  let isDrawMode = false;
    let isFineAdjustMode = false;
    let activeDrawTool = "road";
    let activeDrawColor = "#3b82f6";
@@ -1501,160 +1510,187 @@
          pitch: 0
        });
 
-       map.on("load", () => {
-         // カスタム道路（OpenStreetMap白道路と同色：白塗り＋グレー縁取り・ズーム連動太さ）
-         map.addSource("custom-roads", {
-           type: "geojson",
-           data: { type: "FeatureCollection", features: [] }
-         });
-         map.addLayer({
-           id: "custom-roads-casing",
-           type: "line",
-           source: "custom-roads",
-           layout: { "line-join": "round", "line-cap": "butt" },
-           paint: {
-             "line-color": "#c8c4bc",
-             "line-width": ["interpolate", ["exponential", 2], ["zoom"], 13, 3, 15, 7, 17, 15, 19, 32]
-           }
-         });
-         map.addLayer({
-           id: "custom-roads-fill",
-           type: "line",
-           source: "custom-roads",
-           layout: { "line-join": "round", "line-cap": "round" },
-           paint: {
-             "line-color": "#ffffff",
-             "line-width": ["interpolate", ["exponential", 2], ["zoom"], 13, 1.8, 15, 5, 17, 12, 19, 27]
-           }
-         });
+            map.on("load", () => {
+        // 航空写真ソース＆レイヤー（初期は非表示）
+        map.addSource("satellite", {
+          type: "raster",
+          tiles: ["https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg"],
+          tileSize: 256,
+          maxzoom: 18,
+          attribution: "© 国土地理院"
+        });
+        map.addLayer({
+          id: "satellite",
+          type: "raster",
+          source: "satellite",
+          layout: { visibility: "none" }
+        });
 
-         // 速度区間ライン＆ラベル
-         map.addSource("custom-speedzones", {
-           type: "geojson",
-           data: { type: "FeatureCollection", features: [] }
-         });
-         map.addLayer({
-           id: "custom-speedzones-line",
-           type: "line",
-           source: "custom-speedzones",
-           layout: { "line-join": "round", "line-cap": "round" },
-           paint: {
-             "line-color": ["get", "color"],
-             "line-width": 7,
-             "line-opacity": 0.78
-           }
-         });
-         map.addLayer({
-           id: "custom-speedzones-label",
-           type: "symbol",
-           source: "custom-speedzones",
-           layout: {
-             "symbol-placement": "line",
-             "text-field": ["concat", ["to-string", ["get", "speedLimit"]], "km/h"],
-             "text-size": 12
-           },
-           paint: {
-             "text-color": "#ffffff",
-             "text-halo-color": ["get", "color"],
-             "text-halo-width": 2
-           }
-         });
+        // 消した道路・建物（元の地図の上から背景色で塗りつぶして隠すレイヤー・全スタッフ表示）
+        map.addSource("custom-erasers", {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] }
+        });
+        map.addLayer({
+          id: "custom-erasers-fill",
+          type: "fill",
+          source: "custom-erasers",
+          paint: { "fill-color": ERASER_BG_COLOR, "fill-opacity": 1.0 }
+        });
 
-         // ナビ誘導ルート線
-         map.addSource("route", {
-           type: "geojson",
-           data: { type: "Feature", geometry: { type: "LineString", coordinates: [] } }
-         });
-         map.addLayer({
-           id: "route-outline",
-           type: "line",
-           source: "route",
-           layout: { "line-join": "round", "line-cap": "round" },
-           paint: { "line-color": "#1e3a8a", "line-width": 11 }
-         });
-         map.addLayer({
-           id: "route-line",
-           type: "line",
-           source: "route",
-           layout: { "line-join": "round", "line-cap": "round" },
-           paint: { "line-color": "#3b82f6", "line-width": 7 }
-         });
+        // カスタム道路（OpenStreetMap白道路と同色：白塗り＋グレー縁取り・全スタッフ表示）
+        map.addSource("custom-roads", {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] }
+        });
+        map.addLayer({
+          id: "custom-roads-casing",
+          type: "line",
+          source: "custom-roads",
+          layout: { "line-join": "round", "line-cap": "butt" },
+          paint: {
+            "line-color": "#c8c4bc",
+            "line-width": ["interpolate", ["exponential", 2], ["zoom"], 13, 3, 15, 7, 17, 15, 19, 32]
+          }
+        });
+        map.addLayer({
+          id: "custom-roads-fill",
+          type: "line",
+          source: "custom-roads",
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: {
+            "line-color": "#ffffff",
+            "line-width": ["interpolate", ["exponential", 2], ["zoom"], 13, 1.8, 15, 5, 17, 12, 19, 27]
+          }
+        });
 
-         // 管理者画面用：選択中スタッフの走行予定ルート線
-         map.addSource("staff-watch-route", {
-           type: "geojson",
-           data: { type: "Feature", geometry: { type: "LineString", coordinates: [] } }
-         });
-         map.addLayer({
-           id: "staff-watch-route-outline",
-           type: "line",
-           source: "staff-watch-route",
-           layout: { "line-join": "round", "line-cap": "round" },
-           paint: { "line-color": "#0c4a6e", "line-width": 10 }
-         });
-         map.addLayer({
-           id: "staff-watch-route-line",
-           type: "line",
-           source: "staff-watch-route",
-           layout: { "line-join": "round", "line-cap": "round" },
-           paint: { "line-color": "#38bdf8", "line-width": 6 }
-         });
+        // 建物ぬり図形（全スタッフ表示）
+        map.addSource("custom-buildings", {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] }
+        });
+        map.addLayer({
+          id: "custom-buildings-fill",
+          type: "fill",
+          source: "custom-buildings",
+          paint: { "fill-color": ["get", "color"], "fill-opacity": 0.65 }
+        });
+        map.addLayer({
+          id: "custom-buildings-line",
+          type: "line",
+          source: "custom-buildings",
+          paint: { "line-color": ["get", "color"], "line-width": 2.5 }
+        });
 
-         // 建物ぬり図形
-         map.addSource("custom-buildings", {
-           type: "geojson",
-           data: { type: "FeatureCollection", features: [] }
-         });
-         map.addLayer({
-           id: "custom-buildings-fill",
-           type: "fill",
-           source: "custom-buildings",
-           paint: { "fill-color": ["get", "color"], "fill-opacity": 0.48 }
-         });
-         map.addLayer({
-           id: "custom-buildings-line",
-           type: "line",
-           source: "custom-buildings",
-           paint: { "line-color": ["get", "color"], "line-width": 2.5 }
-         });
+        // 速度区間ライン＆ラベル（管理者のみ表示）
+        map.addSource("custom-speedzones", {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] }
+        });
+        map.addLayer({
+          id: "custom-speedzones-line",
+          type: "line",
+          source: "custom-speedzones",
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: {
+            "line-color": ["get", "color"],
+            "line-width": 7,
+            "line-opacity": 0.78
+          }
+        });
+        map.addLayer({
+          id: "custom-speedzones-label",
+          type: "symbol",
+          source: "custom-speedzones",
+          layout: {
+            "symbol-placement": "line",
+            "text-field": ["concat", ["to-string", ["get", "speedLimit"]], "km/h"],
+            "text-size": 12
+          },
+          paint: {
+            "text-color": "#ffffff",
+            "text-halo-color": ["get", "color"],
+            "text-halo-width": 2
+          }
+        });
 
-         // フリーハンドマーカーペン
-         map.addSource("custom-markers", {
-           type: "geojson",
-           data: { type: "FeatureCollection", features: [] }
-         });
-         map.addLayer({
-           id: "custom-markers-line",
-           type: "line",
-           source: "custom-markers",
-           layout: { "line-join": "round", "line-cap": "round" },
-           paint: {
-             "line-color": ["get", "color"],
-             "line-width": ["get", "width"],
-             "line-opacity": 0.88
-           }
-         });
+        // ナビ誘導ルート線
+        map.addSource("route", {
+          type: "geojson",
+          data: { type: "Feature", geometry: { type: "LineString", coordinates: [] } }
+        });
+        map.addLayer({
+          id: "route-outline",
+          type: "line",
+          source: "route",
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: { "line-color": "#1e3a8a", "line-width": 11 }
+        });
+        map.addLayer({
+          id: "route-line",
+          type: "line",
+          source: "route",
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: { "line-color": "#3b82f6", "line-width": 7 }
+        });
 
-         // 付箋・標識・注意スタンプ専用地図固定レイヤー
-         map.addSource("custom-annotations", {
-           type: "geojson",
-           data: { type: "FeatureCollection", features: [] }
-         });
-         map.addLayer({
-           id: "custom-annotations-layer",
-           type: "symbol",
-           source: "custom-annotations",
-           minzoom: 16,
-           layout: {
-             "icon-image": ["get", "iconImage"],
-             "icon-anchor": "center",
-             "icon-allow-overlap": true,
-             "icon-ignore-placement": true
-           }
-         });
+        // 管理者画面用：選択中スタッフの走行予定ルート線
+        map.addSource("staff-watch-route", {
+          type: "geojson",
+          data: { type: "Feature", geometry: { type: "LineString", coordinates: [] } }
+        });
+        map.addLayer({
+          id: "staff-watch-route-outline",
+          type: "line",
+          source: "staff-watch-route",
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: { "line-color": "#0c4a6e", "line-width": 10 }
+        });
+        map.addLayer({
+          id: "staff-watch-route-line",
+          type: "line",
+          source: "staff-watch-route",
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: { "line-color": "#38bdf8", "line-width": 6 }
+        });
 
-         renderAnnotations();
-       });
+        // フリーハンドマーカーペン（管理者のみ表示）
+        map.addSource("custom-markers", {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] }
+        });
+        map.addLayer({
+          id: "custom-markers-line",
+          type: "line",
+          source: "custom-markers",
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: {
+            "line-color": ["get", "color"],
+            "line-width": ["get", "width"],
+            "line-opacity": 0.88
+          }
+        });
+
+        // 付箋・標識・注意スタンプ専用地図固定レイヤー（管理者のみ表示）
+        map.addSource("custom-annotations", {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] }
+        });
+        map.addLayer({
+          id: "custom-annotations-layer",
+          type: "symbol",
+          source: "custom-annotations",
+          minzoom: 16,
+          layout: {
+            "icon-image": ["get", "iconImage"],
+            "icon-anchor": "center",
+            "icon-allow-overlap": true,
+            "icon-ignore-placement": true
+          }
+        });
+
+        renderAnnotations();
+      });
 
        map.on("dragstart", () => { followUser = false; });
 
@@ -1856,317 +1892,367 @@
    // ==========================================
    // 6. お絵描き・道路作成・標識登録 ＆ 微調整モード（誤操作防止ロック）
    // ==========================================
-   document.getElementById("drawModeBtn").addEventListener("click", () => {
-     if (!isAdminMode || isNavigating || isPreviewingRoute) return;
-     closeSheets();
-     isDrawMode = true;
-     isFineAdjustMode = false;
-     activeRoadEditIndex = -1;
-     updateFineAdjustButtonUI();
+   function setSatelliteMode(enabled) {
+    isSatelliteMode = Boolean(enabled);
+    const btn = document.getElementById("satelliteToggleBtn");
+    if (btn) btn.classList.toggle("active", isSatelliteMode);
 
-     if (selectedAnnotationIndex === -1 && mapAnnotations.length > 0) {
-       selectedAnnotationIndex = mapAnnotations.length - 1;
-     }
-     document.getElementById("mainBottomDock").style.display = "none";
-     document.getElementById("speedWidget").style.display = "none";
-     document.getElementById("drawTopBar").style.display = "flex";
-     document.getElementById("drawPaletteSheet").style.display = "block";
-     document.getElementById("drawFloatingActions").style.display = "flex";
-     updateDrawToolUI();
-     renderAnnotations();
-   });
+    if (!map) return;
+    if (map.getLayer("satellite")) {
+      map.setLayoutProperty("satellite", "visibility", isSatelliteMode ? "visible" : "none");
+    }
+    // 航空写真モード時は背景色塗りつぶし（地図消去）を自動で非表示にする
+    if (map.getLayer("custom-erasers-fill")) {
+      map.setLayoutProperty("custom-erasers-fill", "visibility", isSatelliteMode ? "none" : "visible");
+    }
+  }
 
-   function updateFineAdjustButtonUI() {
-     const btn = document.getElementById("toggleFineAdjustBtn");
-     if (isFineAdjustMode) {
-       btn.textContent = "🔓 微調整: ON";
-       btn.classList.add("active");
-     } else {
-       btn.textContent = "🔒 微調整: OFF";
-       btn.classList.remove("active");
-     }
-   }
+  document.getElementById("satelliteToggleBtn").addEventListener("click", () => {
+    setSatelliteMode(!isSatelliteMode);
+  });
+  
+  document.getElementById("drawModeBtn").addEventListener("click", () => {
+    if (!isAdminMode || isNavigating || isPreviewingRoute) return;
+    closeSheets();
+    isDrawMode = true;
+    isFineAdjustMode = false;
+    activeRoadEditIndex = -1;
+    activeSpeedZoneEditIndex = -1;
+    selectedAnnotationIndex = -1;
+    updateFineAdjustButtonUI();
 
-   document.getElementById("toggleFineAdjustBtn").addEventListener("click", () => {
-     isFineAdjustMode = !isFineAdjustMode;
-     activeRoadEditIndex = -1;
-     updateFineAdjustButtonUI();
-     renderAnnotations();
-   });
+    wasSatelliteBeforeRoadTool = isSatelliteMode;
+    // 道路作成ツールが選択されている場合は自動で航空写真モードにする
+    if (activeDrawTool === "road") {
+      setSatelliteMode(true);
+    }
 
-   document.getElementById("finishCurrentRoadBtn").addEventListener("click", () => {
-     activeRoadEditIndex = -1;
-     renderAnnotations();
-   });
+    document.getElementById("mainBottomDock").style.display = "none";
+    document.getElementById("speedWidget").style.display = "none";
+    document.getElementById("drawTopBar").style.display = "flex";
+    document.getElementById("drawPaletteSheet").style.display = "block";
+    document.getElementById("drawFloatingActions").style.display = "flex";
+    updateDrawToolUI();
+    renderAnnotations();
+  });
 
-   document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", () => {
-     activeSpeedZoneEditIndex = -1;
-     renderAnnotations();
-   });
+  function updateFineAdjustButtonUI() {
+    const btn = document.getElementById("toggleFineAdjustBtn");
+    if (isFineAdjustMode) {
+      btn.textContent = "🔓 微調整: ON";
+      btn.classList.add("active");
+    } else {
+      btn.textContent = "🔒 微調整: OFF";
+      btn.classList.remove("active");
+    }
+  }
 
-   function exitDrawMode() {
-     isDrawMode = false;
-     isFineAdjustMode = false;
-     activeRoadEditIndex = -1;
-     markerStrokePoints = [];
-     if (map) map.dragPan.enable();
-     document.getElementById("drawTopBar").style.display = "none";
-     document.getElementById("drawPaletteSheet").style.display = "none";
-     document.getElementById("drawFloatingActions").style.display = "none";
-     if (!isNavigating && !isPreviewingRoute) {
-       document.getElementById("mainBottomDock").style.display = "block";
-     }
-     document.getElementById("speedWidget").style.display = "flex";
-     renderAnnotations();
-   }
+  document.getElementById("toggleFineAdjustBtn").addEventListener("click", () => {
+    isFineAdjustMode = !isFineAdjustMode;
+    activeRoadEditIndex = -1;
+    activeSpeedZoneEditIndex = -1;
+    selectedAnnotationIndex = -1;
+    updateFineAdjustButtonUI();
+    renderAnnotations();
+  });
 
-   document.getElementById("exitDrawBtn").addEventListener("click", exitDrawMode);
+  document.getElementById("finishCurrentRoadBtn").addEventListener("click", () => {
+    activeRoadEditIndex = -1;
+    selectedAnnotationIndex = -1;
+    renderAnnotations();
+  });
 
-   async function syncAnnotationsToGas() {
-     saveAnnotationsLocal();
-     try {
-       await fetch(GAS_URL, {
-         method: "POST",
-         body: JSON.stringify({
-           action: "save",
-           id: "shared_annotations_v1",
-           lat: "0",
-           lng: "0",
-           name: ANNOTATION_PIN_NAME,
-           memo: JSON.stringify(mapAnnotations),
-           staff: currentUser || "staff",
-           updated: new Date().toLocaleString("ja-JP")
-         })
-       });
-     } catch (e) {}
-   }
+  document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", () => {
+    activeSpeedZoneEditIndex = -1;
+    selectedAnnotationIndex = -1;
+    renderAnnotations();
+  });
 
-   document.getElementById("saveDrawBtn").addEventListener("click", async () => {
-     const saveBtn = document.getElementById("saveDrawBtn");
-     saveBtn.textContent = "保存中...";
-     await syncAnnotationsToGas();
-     saveBtn.textContent = "保存（全員共有）";
-     exitDrawMode();
-   });
+  function exitDrawMode() {
+    isDrawMode = false;
+    isFineAdjustMode = false;
+    activeRoadEditIndex = -1;
+    activeSpeedZoneEditIndex = -1;
+    selectedAnnotationIndex = -1;
+    markerStrokePoints = [];
+    if (map) map.dragPan.enable();
+    // 描画モード終了時は元の地図表示モードへ戻す
+    setSatelliteMode(wasSatelliteBeforeRoadTool);
 
-   document.querySelectorAll(".draw-tab").forEach(tab => {
-     tab.addEventListener("click", () => {
-       document.querySelectorAll(".draw-tab").forEach(t => t.classList.remove("active"));
-       tab.classList.add("active");
-       activeDrawTool = tab.dataset.tool;
-       if (activeDrawTool !== "road") activeRoadEditIndex = -1;
-       if (activeDrawTool !== "speedzone") activeSpeedZoneEditIndex = -1;
-       updateDrawToolUI();
-       renderAnnotations();
-     });
-   });
+    document.getElementById("drawTopBar").style.display = "none";
+    document.getElementById("drawPaletteSheet").style.display = "none";
+    document.getElementById("drawFloatingActions").style.display = "none";
+    if (!isNavigating && !isPreviewingRoute) {
+      document.getElementById("mainBottomDock").style.display = "block";
+    }
+    document.getElementById("speedWidget").style.display = "flex";
+    renderAnnotations();
+  }
 
-   // 道路の制限速度チップ切替
-   document.querySelectorAll("#roadSpeedChips .speed-chip").forEach(chip => {
-     chip.addEventListener("click", () => {
-       document.querySelectorAll("#roadSpeedChips .speed-chip").forEach(c => c.classList.remove("selected"));
-       chip.classList.add("selected");
-       selectedRoadSpeedLimit = parseInt(chip.dataset.speed, 10);
-       if (activeRoadEditIndex !== -1 && mapAnnotations[activeRoadEditIndex] && mapAnnotations[activeRoadEditIndex].type === "road") {
-         mapAnnotations[activeRoadEditIndex].speedLimit = selectedRoadSpeedLimit;
-         saveAnnotationsLocal();
-         renderAnnotations();
-       }
-     });
-   });
+  document.getElementById("exitDrawBtn").addEventListener("click", exitDrawMode);
 
-   // 速度区間の速度チップ切替
-   document.querySelectorAll("#speedzoneSpeedChips .speed-chip").forEach(chip => {
-     chip.addEventListener("click", () => {
-       document.querySelectorAll("#speedzoneSpeedChips .speed-chip").forEach(c => c.classList.remove("selected"));
-       chip.classList.add("selected");
-       selectedSpeedZoneLimit = parseInt(chip.dataset.speed, 10);
-       if (activeSpeedZoneEditIndex !== -1 && mapAnnotations[activeSpeedZoneEditIndex] && mapAnnotations[activeSpeedZoneEditIndex].type === "speedzone") {
-         mapAnnotations[activeSpeedZoneEditIndex].speedLimit = selectedSpeedZoneLimit;
-         saveAnnotationsLocal();
-         renderAnnotations();
-       }
-     });
-   });
+  async function syncAnnotationsToGas() {
+    saveAnnotationsLocal();
+    try {
+      await fetch(GAS_URL, {
+        method: "POST",
+        body: JSON.stringify({
+          action: "save",
+          id: "shared_annotations_v1",
+          lat: "0",
+          lng: "0",
+          name: ANNOTATION_PIN_NAME,
+          memo: JSON.stringify(mapAnnotations),
+          staff: currentUser || "staff",
+          updated: new Date().toLocaleString("ja-JP")
+        })
+      });
+    } catch (e) {}
+  }
 
-   // 速度制限標識の速度チップ切替
-   document.querySelectorAll("#stampSpeedPicker .speed-chip").forEach(chip => {
-     chip.addEventListener("click", () => {
-       document.querySelectorAll("#stampSpeedPicker .speed-chip").forEach(c => c.classList.remove("selected"));
-       chip.classList.add("selected");
-       selectedStampSpeedLimit = parseInt(chip.dataset.speed, 10);
-     });
-   });
+  document.getElementById("saveDrawBtn").addEventListener("click", async () => {
+    const saveBtn = document.getElementById("saveDrawBtn");
+    saveBtn.textContent = "保存中...";
+    await syncAnnotationsToGas();
+    saveBtn.textContent = "保存（全員共有）";
+    exitDrawMode();
+  });
 
-   document.querySelectorAll(".color-dot").forEach(dot => {
-     dot.addEventListener("click", () => {
-       document.querySelectorAll(".color-dot").forEach(d => d.classList.remove("selected"));
-       dot.classList.add("selected");
-       activeDrawColor = dot.dataset.color;
-       const target = mapAnnotations[selectedAnnotationIndex];
-       if (target && (target.type === "building" || target.type === "sticky")) {
-         target.color = activeDrawColor;
-         saveAnnotationsLocal();
-         renderAnnotations();
-       }
-     });
-   });
+  document.querySelectorAll(".draw-tab").forEach(tab => {
+    tab.addEventListener("click", () => {
+      document.querySelectorAll(".draw-tab").forEach(t => t.classList.remove("active"));
+      tab.classList.add("active");
+      const prevTool = activeDrawTool;
+      activeDrawTool = tab.dataset.tool;
 
-   document.querySelectorAll(".stamp-item").forEach(item => {
-     item.addEventListener("click", () => {
-       document.querySelectorAll(".stamp-item").forEach(i => i.classList.remove("selected"));
-       item.classList.add("selected");
-       activeStampText = item.dataset.stamp;
-       activeStampKind = item.dataset.kind || "note";
-       document.getElementById("stampSpeedPicker").style.display = activeStampKind === "speed" ? "flex" : "none";
-     });
-   });
+      // ツール切替時は別の道路・建物と勝手につながらないよう選択状態を必ずリセット
+      activeRoadEditIndex = -1;
+      activeSpeedZoneEditIndex = -1;
+      selectedAnnotationIndex = -1;
 
-   function updateDrawToolUI() {
-     document.getElementById("roadToolPanel").style.display = activeDrawTool === "road" ? "block" : "none";
-     document.getElementById("speedzoneToolPanel").style.display = activeDrawTool === "speedzone" ? "block" : "none";
-     document.getElementById("stampToolPanel").style.display = activeDrawTool === "stamp" ? "block" : "none";
-     document.getElementById("stickyHintBox").style.display = activeDrawTool === "sticky" ? "block" : "none";
-     document.getElementById("buildingSizePanel").style.display = activeDrawTool === "building" ? "block" : "none";
-     document.getElementById("penWidthPanel").style.display = activeDrawTool === "marker" ? "block" : "none";
-     syncSlidersToSelectedBuilding();
-   }
+      // 道路作成タブの時だけ自動で航空写真モードに切替
+      if (activeDrawTool === "road") {
+        setSatelliteMode(true);
+      } else if (prevTool === "road") {
+        setSatelliteMode(wasSatelliteBeforeRoadTool);
+      }
 
-   function syncSlidersToSelectedBuilding() {
-     const item = mapAnnotations[selectedAnnotationIndex];
-     if (item && item.type === "building") {
-       document.getElementById("shapeWidthSlider").value = item.wMeters || 18;
-       document.getElementById("shapeHeightSlider").value = item.hMeters || 14;
-       document.getElementById("shapeAngleSlider").value = item.angle || 0;
-     }
-   }
+      updateDrawToolUI();
+      renderAnnotations();
+    });
+  });
 
-   document.getElementById("penWidthSlider").addEventListener("input", (e) => {
-     activePenWidth = parseInt(e.target.value, 10);
-     document.getElementById("penWidthLabel").textContent = `${activePenWidth}px`;
-   });
+  // 道路の制限速度チップ切替
+  document.querySelectorAll("#roadSpeedChips .speed-chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      document.querySelectorAll("#roadSpeedChips .speed-chip").forEach(c => c.classList.remove("selected"));
+      chip.classList.add("selected");
+      selectedRoadSpeedLimit = parseInt(chip.dataset.speed, 10);
+      if (activeRoadEditIndex !== -1 && mapAnnotations[activeRoadEditIndex] && mapAnnotations[activeRoadEditIndex].type === "road") {
+        mapAnnotations[activeRoadEditIndex].speedLimit = selectedRoadSpeedLimit;
+        saveAnnotationsLocal();
+        renderAnnotations();
+      }
+    });
+  });
 
-   ["shapeWidthSlider", "shapeHeightSlider", "shapeAngleSlider"].forEach(id => {
-     document.getElementById(id).addEventListener("input", () => {
-       let target = mapAnnotations[selectedAnnotationIndex];
-       if (!target || target.type !== "building") {
-         for (let i = mapAnnotations.length - 1; i >= 0; i--) {
-           if (mapAnnotations[i].type === "building") {
-             selectedAnnotationIndex = i;
-             target = mapAnnotations[i];
-             break;
-           }
-         }
-       }
-       if (!target || target.type !== "building") return;
-       target.wMeters = parseInt(document.getElementById("shapeWidthSlider").value, 10);
-       target.hMeters = parseInt(document.getElementById("shapeHeightSlider").value, 10);
-       target.angle = parseInt(document.getElementById("shapeAngleSlider").value, 10);
-       target.coords = buildRotatedRectangleCoords(target.centerLat, target.centerLng, target.wMeters, target.hMeters, target.angle);
-       saveAnnotationsLocal();
-       renderAnnotations();
-     });
-   });
+  // 速度区間の速度チップ切替
+  document.querySelectorAll("#speedzoneSpeedChips .speed-chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      document.querySelectorAll("#speedzoneSpeedChips .speed-chip").forEach(c => c.classList.remove("selected"));
+      chip.classList.add("selected");
+      selectedSpeedZoneLimit = parseInt(chip.dataset.speed, 10);
+      if (activeSpeedZoneEditIndex !== -1 && mapAnnotations[activeSpeedZoneEditIndex] && mapAnnotations[activeSpeedZoneEditIndex].type === "speedzone") {
+        mapAnnotations[activeSpeedZoneEditIndex].speedLimit = selectedSpeedZoneLimit;
+        saveAnnotationsLocal();
+        renderAnnotations();
+      }
+    });
+  });
 
-   function handleDrawMapClick(lat, lng) {
-     // 微調整モード中は誤って新しいオブジェクトを置かない
-     if (isFineAdjustMode) return;
+  // 速度制限標識の速度チップ切替
+  document.querySelectorAll("#stampSpeedPicker .speed-chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      document.querySelectorAll("#stampSpeedPicker .speed-chip").forEach(c => c.classList.remove("selected"));
+      chip.classList.add("selected");
+      selectedStampSpeedLimit = parseInt(chip.dataset.speed, 10);
+    });
+  });
 
-     if (activeDrawTool === "road") {
-       if (activeRoadEditIndex === -1 || !mapAnnotations[activeRoadEditIndex] || mapAnnotations[activeRoadEditIndex].type !== "road") {
-         mapAnnotations.push({
-           type: "road",
-           speedLimit: selectedRoadSpeedLimit,
-           coords: [[lng, lat]]
-         });
-         activeRoadEditIndex = mapAnnotations.length - 1;
-         selectedAnnotationIndex = activeRoadEditIndex;
-       } else {
-         mapAnnotations[activeRoadEditIndex].coords.push([lng, lat]);
-       }
-       saveAnnotationsLocal();
-       renderAnnotations();
-       return;
-     }
+  document.querySelectorAll(".color-dot").forEach(dot => {
+    dot.addEventListener("click", () => {
+      document.querySelectorAll(".color-dot").forEach(d => d.classList.remove("selected"));
+      dot.classList.add("selected");
+      activeDrawColor = dot.dataset.color;
+      // 微調整モードで明示的に選択中のものだけ色変更
+      if (isFineAdjustMode && selectedAnnotationIndex !== -1) {
+        const target = mapAnnotations[selectedAnnotationIndex];
+        if (target && (target.type === "building" || target.type === "sticky")) {
+          target.color = activeDrawColor;
+          saveAnnotationsLocal();
+          renderAnnotations();
+        }
+      }
+    });
+  });
 
-     if (activeDrawTool === "speedzone") {
-       if (activeSpeedZoneEditIndex === -1 || !mapAnnotations[activeSpeedZoneEditIndex] || mapAnnotations[activeSpeedZoneEditIndex].type !== "speedzone") {
-         mapAnnotations.push({
-           type: "speedzone",
-           speedLimit: selectedSpeedZoneLimit,
-           coords: [[lng, lat]]
-         });
-         activeSpeedZoneEditIndex = mapAnnotations.length - 1;
-         selectedAnnotationIndex = activeSpeedZoneEditIndex;
-       } else {
-         mapAnnotations[activeSpeedZoneEditIndex].coords.push([lng, lat]);
-       }
-       saveAnnotationsLocal();
-       renderAnnotations();
-       return;
-     }
+  document.querySelectorAll(".stamp-item").forEach(item => {
+    item.addEventListener("click", () => {
+      document.querySelectorAll(".stamp-item").forEach(i => i.classList.remove("selected"));
+      item.classList.add("selected");
+      activeStampText = item.dataset.stamp;
+      activeStampKind = item.dataset.kind || "note";
+      document.getElementById("stampSpeedPicker").style.display = activeStampKind === "speed" ? "flex" : "none";
+    });
+  });
 
-     if (activeDrawTool === "stamp") {
-       if (activeStampKind === "speed") {
-         mapAnnotations.push({
-           type: "stamp",
-           kind: "speed",
-           speedLimit: selectedStampSpeedLimit,
-           lat,
-           lng,
-           text: `🔢 ${selectedStampSpeedLimit}km制限`
-         });
-       } else if (activeStampKind === "caution") {
-         const msg = prompt("注意喚起の音声・表示内容を入力してください（例：冬道スリップ注意、段差あり）：");
-         if (!msg || !msg.trim()) return;
-         mapAnnotations.push({
-           type: "stamp",
-           kind: "caution",
-           cautionText: msg.trim(),
-           lat,
-           lng,
-           text: `⚠️ ${msg.trim()}`
-         });
-       } else {
-         mapAnnotations.push({
-           type: "stamp",
-           kind: activeStampKind,
-           lat,
-           lng,
-           text: activeStampText
-         });
-       }
-       selectedAnnotationIndex = mapAnnotations.length - 1;
-       saveAnnotationsLocal();
-       renderAnnotations();
-     } else if (activeDrawTool === "sticky") {
-       const label = prompt("付箋に表示する文字（建物名・入口目印など）:");
-       if (label && label.trim()) {
-         mapAnnotations.push({ type: "sticky", lat, lng, text: label.trim(), color: activeDrawColor });
-         selectedAnnotationIndex = mapAnnotations.length - 1;
-         saveAnnotationsLocal();
-         renderAnnotations();
-       }
-     } else if (activeDrawTool === "building") {
-       const wMeters = parseInt(document.getElementById("shapeWidthSlider").value, 10);
-       const hMeters = parseInt(document.getElementById("shapeHeightSlider").value, 10);
-       const angle = parseInt(document.getElementById("shapeAngleSlider").value, 10);
-       const coords = buildRotatedRectangleCoords(lat, lng, wMeters, hMeters, angle);
-       mapAnnotations.push({
-         type: "building",
-         color: activeDrawColor,
-         centerLat: lat,
-         centerLng: lng,
-         wMeters,
-         hMeters,
-         angle,
-         coords
-       });
-       selectedAnnotationIndex = mapAnnotations.length - 1;
-       saveAnnotationsLocal();
-       renderAnnotations();
-     }
-   }
+  function updateDrawToolUI() {
+    document.getElementById("roadToolPanel").style.display = activeDrawTool === "road" ? "block" : "none";
+    document.getElementById("speedzoneToolPanel").style.display = activeDrawTool === "speedzone" ? "block" : "none";
+    document.getElementById("stampToolPanel").style.display = activeDrawTool === "stamp" ? "block" : "none";
+    document.getElementById("stickyHintBox").style.display = activeDrawTool === "sticky" ? "block" : "none";
+
+    const isBoxShapeTool = activeDrawTool === "building" || activeDrawTool === "eraser";
+    document.getElementById("buildingSizePanel").style.display = isBoxShapeTool ? "block" : "none";
+    document.getElementById("buildingColorRow").style.display = activeDrawTool === "building" ? "flex" : "none";
+    document.getElementById("eraserHintBanner").style.display = activeDrawTool === "eraser" ? "block" : "none";
+
+    document.getElementById("penWidthPanel").style.display = activeDrawTool === "marker" ? "block" : "none";
+    syncSlidersToSelectedBuilding();
+  }
+
+  function syncSlidersToSelectedBuilding() {
+    if (selectedAnnotationIndex === -1) return;
+    const item = mapAnnotations[selectedAnnotationIndex];
+    if (item && (item.type === "building" || item.type === "eraser")) {
+      document.getElementById("shapeWidthSlider").value = item.wMeters || 18;
+      document.getElementById("shapeHeightSlider").value = item.hMeters || 14;
+      document.getElementById("shapeAngleSlider").value = item.angle || 0;
+    }
+  }
+
+  document.getElementById("penWidthSlider").addEventListener("input", (e) => {
+    activePenWidth = parseInt(e.target.value, 10);
+    document.getElementById("penWidthLabel").textContent = `${activePenWidth}px`;
+  });
+
+  // スライダーは「微調整モードで明示的に選択中の建物/消去図形」だけを変更し、既存の別図形を勝手に変形させない
+  ["shapeWidthSlider", "shapeHeightSlider", "shapeAngleSlider"].forEach(id => {
+    document.getElementById(id).addEventListener("input", () => {
+      if (!isFineAdjustMode || selectedAnnotationIndex === -1) return;
+      const target = mapAnnotations[selectedAnnotationIndex];
+      if (!target || (target.type !== "building" && target.type !== "eraser")) return;
+
+      target.wMeters = parseInt(document.getElementById("shapeWidthSlider").value, 10);
+      target.hMeters = parseInt(document.getElementById("shapeHeightSlider").value, 10);
+      target.angle = parseInt(document.getElementById("shapeAngleSlider").value, 10);
+      target.coords = buildRotatedRectangleCoords(target.centerLat, target.centerLng, target.wMeters, target.hMeters, target.angle);
+      saveAnnotationsLocal();
+      renderAnnotations();
+    });
+  });
+
+  function handleDrawMapClick(lat, lng) {
+    // 微調整モード中は誤って新しいオブジェクトを置かない
+    if (isFineAdjustMode) return;
+
+    if (activeDrawTool === "road") {
+      if (activeRoadEditIndex === -1 || !mapAnnotations[activeRoadEditIndex] || mapAnnotations[activeRoadEditIndex].type !== "road") {
+        // 既存の道路と勝手につながらない独立した新規道路として作成
+        mapAnnotations.push({
+          type: "road",
+          speedLimit: selectedRoadSpeedLimit,
+          coords: [[lng, lat]]
+        });
+        activeRoadEditIndex = mapAnnotations.length - 1;
+        selectedAnnotationIndex = activeRoadEditIndex;
+      } else {
+        mapAnnotations[activeRoadEditIndex].coords.push([lng, lat]);
+      }
+      saveAnnotationsLocal();
+      renderAnnotations();
+      return;
+    }
+
+    if (activeDrawTool === "speedzone") {
+      if (activeSpeedZoneEditIndex === -1 || !mapAnnotations[activeSpeedZoneEditIndex] || mapAnnotations[activeSpeedZoneEditIndex].type !== "speedzone") {
+        mapAnnotations.push({
+          type: "speedzone",
+          speedLimit: selectedSpeedZoneLimit,
+          coords: [[lng, lat]]
+        });
+        activeSpeedZoneEditIndex = mapAnnotations.length - 1;
+        selectedAnnotationIndex = activeSpeedZoneEditIndex;
+      } else {
+        mapAnnotations[activeSpeedZoneEditIndex].coords.push([lng, lat]);
+      }
+      saveAnnotationsLocal();
+      renderAnnotations();
+      return;
+    }
+
+    if (activeDrawTool === "stamp") {
+      if (activeStampKind === "speed") {
+        mapAnnotations.push({
+          type: "stamp",
+          kind: "speed",
+          speedLimit: selectedStampSpeedLimit,
+          lat,
+          lng,
+          text: `🔢 ${selectedStampSpeedLimit}km制限`
+        });
+      } else if (activeStampKind === "caution") {
+        const msg = prompt("注意喚起の音声・表示内容を入力してください（例：冬道スリップ注意、段差あり）：");
+        if (!msg || !msg.trim()) return;
+        mapAnnotations.push({
+          type: "stamp",
+          kind: "caution",
+          cautionText: msg.trim(),
+          lat,
+          lng,
+          text: `⚠️ ${msg.trim()}`
+        });
+      } else {
+        mapAnnotations.push({
+          type: "stamp",
+          kind: activeStampKind,
+          lat,
+          lng,
+          text: activeStampText
+        });
+      }
+      selectedAnnotationIndex = -1;
+      saveAnnotationsLocal();
+      renderAnnotations();
+    } else if (activeDrawTool === "sticky") {
+      const label = prompt("付箋に表示する文字（建物名・入口目印など）:");
+      if (label && label.trim()) {
+        mapAnnotations.push({ type: "sticky", lat, lng, text: label.trim(), color: activeDrawColor });
+        selectedAnnotationIndex = -1;
+        saveAnnotationsLocal();
+        renderAnnotations();
+      }
+    } else if (activeDrawTool === "building" || activeDrawTool === "eraser") {
+      // 既存の建物・道路と結合しない独立したポリゴンとして新規追加
+      const wMeters = parseInt(document.getElementById("shapeWidthSlider").value, 10);
+      const hMeters = parseInt(document.getElementById("shapeHeightSlider").value, 10);
+      const angle = parseInt(document.getElementById("shapeAngleSlider").value, 10);
+      const coords = buildRotatedRectangleCoords(lat, lng, wMeters, hMeters, angle);
+      mapAnnotations.push({
+        type: activeDrawTool,
+        color: activeDrawTool === "eraser" ? ERASER_BG_COLOR : activeDrawColor,
+        centerLat: lat,
+        centerLng: lng,
+        wMeters,
+        hMeters,
+        angle,
+        coords
+      });
+      selectedAnnotationIndex = -1;
+      saveAnnotationsLocal();
+      renderAnnotations();
+    }
+  }
 
    function buildRotatedRectangleCoords(lat, lng, wMeters, hMeters, angleDeg) {
      const rad = (angleDeg * Math.PI) / 180;
@@ -2225,268 +2311,270 @@
    }
 
    function renderAnnotations(isPreviewStroke = false) {
-     if (!map) return;
+    if (!map) return;
 
-     annotationMarkers.forEach(m => m.remove());
-     annotationMarkers = [];
+    annotationMarkers.forEach(m => m.remove());
+    annotationMarkers = [];
 
-     // 管理者以外は地図上に速度設定・標識・図形を表示しない（音声・ポップアップ案内のみ動作）
-     if (!isAdminMode) {
-       const emptyFC = { type: "FeatureCollection", features: [] };
-       ["custom-speedzones", "custom-roads", "custom-annotations", "custom-buildings", "custom-markers"].forEach(src => {
-         if (map.getSource(src)) map.getSource(src).setData(emptyFC);
-       });
-       return;
-     }
+    const roadFeatures = [];
+    const buildingFeatures = [];
+    const eraserFeatures = [];
+    const speedzoneFeatures = [];
+    const annotationFeatures = [];
+    const markerFeatures = [];
 
-     const roadFeatures = [];
-     const speedzoneFeatures = [];
-     const annotationFeatures = [];
-     const buildingFeatures = [];
-     const markerFeatures = [];
+    mapAnnotations.forEach((item, idx) => {
+      // 1. 全スタッフ共有表示：作成した道路
+      if (item.type === "road" && Array.isArray(item.coords) && item.coords.length >= 1) {
+        if (item.coords.length >= 2) {
+          roadFeatures.push({
+            type: "Feature",
+            properties: { speedLimit: item.speedLimit || 30 },
+            geometry: { type: "LineString", coordinates: item.coords }
+          });
+        }
 
-     mapAnnotations.forEach((item, idx) => {
-       if (item.type === "road" && Array.isArray(item.coords) && item.coords.length >= 1) {
-         if (item.coords.length >= 2) {
-           roadFeatures.push({
-             type: "Feature",
-             properties: { speedLimit: item.speedLimit || 30 },
-             geometry: { type: "LineString", coordinates: item.coords }
-           });
-         }
+        const showRoadHandles = isAdminMode && isDrawMode && (isFineAdjustMode || idx === activeRoadEditIndex);
+        if (showRoadHandles) {
+          item.coords.forEach(([cLng, cLat], ptIdx) => {
+            const wrap = document.createElement("div");
+            wrap.className = "building-handle-wrap";
 
-         // 作成中の道路の頂点、または「微調整: ON」時のみ道路の頂点ハンドルを表示
-         const showRoadHandles = isDrawMode && (isFineAdjustMode || idx === activeRoadEditIndex);
-         if (showRoadHandles) {
-           item.coords.forEach(([cLng, cLat], ptIdx) => {
-             const wrap = document.createElement("div");
-             wrap.className = "building-handle-wrap";
+            const dot = document.createElement("div");
+            const isEnd = ptIdx === 0 || ptIdx === item.coords.length - 1;
+            dot.className = "road-vertex-handle" + (isEnd ? " endpoint" : "");
+            wrap.appendChild(dot);
 
-             const dot = document.createElement("div");
-             const isEnd = ptIdx === 0 || ptIdx === item.coords.length - 1;
-             dot.className = "road-vertex-handle" + (isEnd ? " endpoint" : "");
-             dot.title = "ドラッグで道路の位置・接続を微調整";
-             wrap.appendChild(dot);
+            if (ptIdx === 0 && isFineAdjustMode) {
+              const delBtn = document.createElement("button");
+              delBtn.type = "button";
+              delBtn.className = "item-inline-del-btn";
+              delBtn.textContent = "✕";
+              delBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                deleteAnnotationAtIndex(idx);
+              });
+              wrap.appendChild(delBtn);
+            }
 
-             // 始点（0番目）にだけ道路全体の削除ボタンを表示
-             if (ptIdx === 0 && isFineAdjustMode) {
-               const delBtn = document.createElement("button");
-               delBtn.type = "button";
-               delBtn.className = "item-inline-del-btn";
-               delBtn.textContent = "✕";
-               delBtn.title = "この道路を削除";
-               delBtn.addEventListener("click", (e) => {
-                 e.stopPropagation();
-                 deleteAnnotationAtIndex(idx);
-               });
-               wrap.appendChild(delBtn);
-             }
+            const vm = new maplibregl.Marker({ element: wrap, anchor: "center", draggable: isFineAdjustMode })
+              .setLngLat([cLng, cLat])
+              .addTo(map);
 
-             const vm = new maplibregl.Marker({ element: wrap, anchor: "center", draggable: isFineAdjustMode })
-               .setLngLat([cLng, cLat])
-               .addTo(map);
+            if (isFineAdjustMode) {
+              vm.on("dragend", () => {
+                const p = vm.getLngLat();
+                item.coords[ptIdx] = [p.lng, p.lat];
+                saveAnnotationsLocal();
+                renderAnnotations();
+              });
+            }
+            annotationMarkers.push(vm);
+          });
+        }
 
-             if (isFineAdjustMode) {
-               vm.on("dragend", () => {
-                 const p = vm.getLngLat();
-                 item.coords[ptIdx] = [p.lng, p.lat];
-                 saveAnnotationsLocal();
-                 renderAnnotations();
-               });
-             }
-             annotationMarkers.push(vm);
-           });
-         }
-       } else if (item.type === "stamp" || item.type === "sticky") {
-         const iconImage = ensureAnnotationBadgeImage(item.type, item.text, item.kind || "");
-         if (iconImage) {
-           annotationFeatures.push({
-             type: "Feature",
-             properties: { iconImage },
-             geometry: { type: "Point", coordinates: [item.lng, item.lat] }
-           });
-         }
+      // 2. 全スタッフ共有表示：作成した建物 ＆ 消した道路・建物（背景色塗りつぶし）
+      } else if ((item.type === "building" || item.type === "eraser") && item.coords) {
+        const polyFeature = {
+          type: "Feature",
+          properties: { color: item.type === "eraser" ? ERASER_BG_COLOR : (item.color || "#facc15") },
+          geometry: { type: "Polygon", coordinates: [item.coords] }
+        };
+        if (item.type === "eraser") {
+          eraserFeatures.push(polyFeature);
+        } else {
+          buildingFeatures.push(polyFeature);
+        }
 
-         // 誤操作防止ロック：微調整モードON時のみ移動・削除ハンドルを表示
-         if (isDrawMode && isFineAdjustMode) {
-           const handleWrap = document.createElement("div");
-           handleWrap.className = "building-handle-wrap";
+        if (isAdminMode && isDrawMode && isFineAdjustMode && item.centerLat && item.centerLng) {
+          const handleWrap = document.createElement("div");
+          handleWrap.className = "building-handle-wrap";
 
-           const handleEl = document.createElement("div");
-           handleEl.className = "building-drag-handle" + (idx === selectedAnnotationIndex ? " selected" : "");
-           handleEl.textContent = "✥";
+          const handleEl = document.createElement("div");
+          handleEl.className = "building-drag-handle" + (idx === selectedAnnotationIndex ? " selected" : "");
+          handleEl.textContent = item.type === "eraser" ? "🧹" : "✥";
+          handleEl.addEventListener("click", (e) => {
+            e.stopPropagation();
+            selectedAnnotationIndex = idx;
+            syncSlidersToSelectedBuilding();
+            renderAnnotations();
+          });
 
-           const delBtn = document.createElement("button");
-           delBtn.type = "button";
-           delBtn.className = "item-inline-del-btn";
-           delBtn.textContent = "✕";
-           delBtn.addEventListener("click", (e) => {
-             e.stopPropagation();
-             deleteAnnotationAtIndex(idx);
-           });
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "item-inline-del-btn";
+          delBtn.textContent = "✕";
+          delBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            deleteAnnotationAtIndex(idx);
+          });
 
-           handleWrap.appendChild(handleEl);
-           handleWrap.appendChild(delBtn);
+          handleWrap.appendChild(handleEl);
+          handleWrap.appendChild(delBtn);
 
-           const m = new maplibregl.Marker({ element: handleWrap, anchor: "center", draggable: true })
-             .setLngLat([item.lng, item.lat])
-             .addTo(map);
+          const hm = new maplibregl.Marker({ element: handleWrap, draggable: true })
+            .setLngLat([item.centerLng, item.centerLat])
+            .addTo(map);
+          hm.on("dragend", () => {
+            const pos = hm.getLngLat();
+            item.centerLat = pos.lat;
+            item.centerLng = pos.lng;
+            item.coords = buildRotatedRectangleCoords(pos.lat, pos.lng, item.wMeters || 18, item.hMeters || 14, item.angle || 0);
+            selectedAnnotationIndex = idx;
+            saveAnnotationsLocal();
+            renderAnnotations();
+          });
+          annotationMarkers.push(hm);
+        }
 
-           handleEl.addEventListener("click", (e) => {
-             e.stopPropagation();
-             selectedAnnotationIndex = idx;
-             if (item.type === "sticky") {
-               const edited = prompt("付箋の文字を編集:", item.text);
-               if (edited !== null && edited.trim() !== "") {
-                 item.text = edited.trim();
-                 saveAnnotationsLocal();
-                 renderAnnotations();
-               }
-             }
-           });
+      // 3. 管理者のみ地図表示：標識・制限速度マーク・付箋（スタッフは裏側の音声・警告判定のみ動作）
+      } else if (isAdminMode && (item.type === "stamp" || item.type === "sticky")) {
+        const iconImage = ensureAnnotationBadgeImage(item.type, item.text, item.kind || "");
+        if (iconImage) {
+          annotationFeatures.push({
+            type: "Feature",
+            properties: { iconImage },
+            geometry: { type: "Point", coordinates: [item.lng, item.lat] }
+          });
+        }
 
-           m.on("dragend", () => {
-             const p = m.getLngLat();
-             item.lat = p.lat;
-             item.lng = p.lng;
-             saveAnnotationsLocal();
-             renderAnnotations();
-           });
+        if (isDrawMode && isFineAdjustMode) {
+          const handleWrap = document.createElement("div");
+          handleWrap.className = "building-handle-wrap";
 
-           annotationMarkers.push(m);
-         }
-       } else if (item.type === "building" && item.coords) {
-         buildingFeatures.push({
-           type: "Feature",
-           properties: { color: item.color || "#facc15" },
-           geometry: { type: "Polygon", coordinates: [item.coords] }
-         });
-         // 誤操作防止ロック：微調整モードON時のみ移動・削除ハンドルを表示
-         if (isDrawMode && isFineAdjustMode && item.centerLat && item.centerLng) {
-           const handleWrap = document.createElement("div");
-           handleWrap.className = "building-handle-wrap";
+          const handleEl = document.createElement("div");
+          handleEl.className = "building-drag-handle" + (idx === selectedAnnotationIndex ? " selected" : "");
+          handleEl.textContent = "✥";
 
-           const handleEl = document.createElement("div");
-           handleEl.className = "building-drag-handle" + (idx === selectedAnnotationIndex ? " selected" : "");
-           handleEl.textContent = "✥";
-           handleEl.addEventListener("click", (e) => {
-             e.stopPropagation();
-             selectedAnnotationIndex = idx;
-             syncSlidersToSelectedBuilding();
-             renderAnnotations();
-           });
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "item-inline-del-btn";
+          delBtn.textContent = "✕";
+          delBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            deleteAnnotationAtIndex(idx);
+          });
 
-           const delBtn = document.createElement("button");
-           delBtn.type = "button";
-           delBtn.className = "item-inline-del-btn";
-           delBtn.textContent = "✕";
-           delBtn.addEventListener("click", (e) => {
-             e.stopPropagation();
-             deleteAnnotationAtIndex(idx);
-           });
+          handleWrap.appendChild(handleEl);
+          handleWrap.appendChild(delBtn);
 
-           handleWrap.appendChild(handleEl);
-           handleWrap.appendChild(delBtn);
+          const m = new maplibregl.Marker({ element: handleWrap, anchor: "center", draggable: true })
+            .setLngLat([item.lng, item.lat])
+            .addTo(map);
 
-           const hm = new maplibregl.Marker({ element: handleWrap, draggable: true })
-             .setLngLat([item.centerLng, item.centerLat])
-             .addTo(map);
-           hm.on("dragend", () => {
-             const pos = hm.getLngLat();
-             item.centerLat = pos.lat;
-             item.centerLng = pos.lng;
-             item.coords = buildRotatedRectangleCoords(pos.lat, pos.lng, item.wMeters || 18, item.hMeters || 14, item.angle || 0);
-             selectedAnnotationIndex = idx;
-             saveAnnotationsLocal();
-             renderAnnotations();
-           });
-           annotationMarkers.push(hm);
-         }
-       } else if (item.type === "marker" && item.coords) {
-         markerFeatures.push({
-           type: "Feature",
-           properties: { color: item.color || "#ef4444", width: item.width || 6 },
-           geometry: { type: "LineString", coordinates: item.coords }
-         });
-       }
-     });
+          handleEl.addEventListener("click", (e) => {
+            e.stopPropagation();
+            selectedAnnotationIndex = idx;
+            if (item.type === "sticky") {
+              const edited = prompt("付箋の文字を編集:", item.text);
+              if (edited !== null && edited.trim() !== "") {
+                item.text = edited.trim();
+                saveAnnotationsLocal();
+                renderAnnotations();
+              }
+            }
+          });
 
-     if (isPreviewStroke && markerStrokePoints.length >= 2) {
-       markerFeatures.push({
-         type: "Feature",
-         properties: { color: activeDrawColor, width: activePenWidth },
-         geometry: { type: "LineString", coordinates: markerStrokePoints }
-       });
-     }
+          m.on("dragend", () => {
+            const p = m.getLngLat();
+            item.lat = p.lat;
+            item.lng = p.lng;
+            saveAnnotationsLocal();
+            renderAnnotations();
+          });
 
-     mapAnnotations.forEach((item, idx) => {
-       if (item.type === "speedzone" && Array.isArray(item.coords) && item.coords.length >= 1) {
-         const spd = item.speedLimit || 30;
-         if (item.coords.length >= 2) {
-           speedzoneFeatures.push({
-             type: "Feature",
-             properties: { speedLimit: spd, color: SPEEDZONE_COLORS[spd] || "#2563eb" },
-             geometry: { type: "LineString", coordinates: item.coords }
-           });
-         }
-         const showHandles = isDrawMode && (isFineAdjustMode || idx === activeSpeedZoneEditIndex);
-         if (showHandles) {
-           item.coords.forEach(([cLng, cLat], ptIdx) => {
-             const wrap = document.createElement("div");
-             wrap.className = "building-handle-wrap";
-             const dot = document.createElement("div");
-             dot.className = "road-vertex-handle" + ((ptIdx === 0 || ptIdx === item.coords.length - 1) ? " endpoint" : "");
-             wrap.appendChild(dot);
+          annotationMarkers.push(m);
+        }
 
-             if (ptIdx === 0 && isFineAdjustMode) {
-               const delBtn = document.createElement("button");
-               delBtn.type = "button";
-               delBtn.className = "item-inline-del-btn";
-               delBtn.textContent = "✕";
-               delBtn.addEventListener("click", (e) => {
-                 e.stopPropagation();
-                 if (activeSpeedZoneEditIndex === idx) activeSpeedZoneEditIndex = -1;
-                 deleteAnnotationAtIndex(idx);
-               });
-               wrap.appendChild(delBtn);
-             }
+      // 4. 管理者のみ地図表示：フリーハンドペン
+      } else if (isAdminMode && item.type === "marker" && item.coords) {
+        markerFeatures.push({
+          type: "Feature",
+          properties: { color: item.color || "#ef4444", width: item.width || 6 },
+          geometry: { type: "LineString", coordinates: item.coords }
+        });
 
-             const vm = new maplibregl.Marker({ element: wrap, anchor: "center", draggable: isFineAdjustMode })
-               .setLngLat([cLng, cLat])
-               .addTo(map);
-             if (isFineAdjustMode) {
-               vm.on("dragend", () => {
-                 const p = vm.getLngLat();
-                 item.coords[ptIdx] = [p.lng, p.lat];
-                 saveAnnotationsLocal();
-                 renderAnnotations();
-               });
-             }
-             annotationMarkers.push(vm);
-           });
-         }
-       }
-     });
+      // 5. 管理者のみ地図表示：速度設定の線（スタッフは裏側の制限速度判定のみ動作）
+      } else if (isAdminMode && item.type === "speedzone" && Array.isArray(item.coords) && item.coords.length >= 1) {
+        const spd = item.speedLimit || 30;
+        if (item.coords.length >= 2) {
+          speedzoneFeatures.push({
+            type: "Feature",
+            properties: { speedLimit: spd, color: SPEEDZONE_COLORS[spd] || "#2563eb" },
+            geometry: { type: "LineString", coordinates: item.coords }
+          });
+        }
+        const showHandles = isDrawMode && (isFineAdjustMode || idx === activeSpeedZoneEditIndex);
+        if (showHandles) {
+          item.coords.forEach(([cLng, cLat], ptIdx) => {
+            const wrap = document.createElement("div");
+            wrap.className = "building-handle-wrap";
+            const dot = document.createElement("div");
+            dot.className = "road-vertex-handle" + ((ptIdx === 0 || ptIdx === item.coords.length - 1) ? " endpoint" : "");
+            wrap.appendChild(dot);
 
-     if (map.getSource("custom-speedzones")) {
-       map.getSource("custom-speedzones").setData({ type: "FeatureCollection", features: speedzoneFeatures });
-     }
+            if (ptIdx === 0 && isFineAdjustMode) {
+              const delBtn = document.createElement("button");
+              delBtn.type = "button";
+              delBtn.className = "item-inline-del-btn";
+              delBtn.textContent = "✕";
+              delBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                if (activeSpeedZoneEditIndex === idx) activeSpeedZoneEditIndex = -1;
+                deleteAnnotationAtIndex(idx);
+              });
+              wrap.appendChild(delBtn);
+            }
 
-     if (map.getSource("custom-roads")) {
-       map.getSource("custom-roads").setData({ type: "FeatureCollection", features: roadFeatures });
-     }
-     if (map.getSource("custom-annotations")) {
-       map.getSource("custom-annotations").setData({ type: "FeatureCollection", features: annotationFeatures });
-     }
-     if (map.getSource("custom-buildings")) {
-       map.getSource("custom-buildings").setData({ type: "FeatureCollection", features: buildingFeatures });
-     }
-     if (map.getSource("custom-markers")) {
-       map.getSource("custom-markers").setData({ type: "FeatureCollection", features: markerFeatures });
-     }
+            const vm = new maplibregl.Marker({ element: wrap, anchor: "center", draggable: isFineAdjustMode })
+              .setLngLat([cLng, cLat])
+              .addTo(map);
+            if (isFineAdjustMode) {
+              vm.on("dragend", () => {
+                const p = vm.getLngLat();
+                item.coords[ptIdx] = [p.lng, p.lat];
+                saveAnnotationsLocal();
+                renderAnnotations();
+              });
+            }
+            annotationMarkers.push(vm);
+          });
+        }
+      }
+    });
 
-     updateAnnotationZoomRange();
-   }
+    if (isAdminMode && isPreviewStroke && markerStrokePoints.length >= 2) {
+      markerFeatures.push({
+        type: "Feature",
+        properties: { color: activeDrawColor, width: activePenWidth },
+        geometry: { type: "LineString", coordinates: markerStrokePoints }
+      });
+    }
+
+    // 全スタッフ共有レイヤー更新
+    if (map.getSource("custom-erasers")) {
+      map.getSource("custom-erasers").setData({ type: "FeatureCollection", features: eraserFeatures });
+    }
+    if (map.getSource("custom-roads")) {
+      map.getSource("custom-roads").setData({ type: "FeatureCollection", features: roadFeatures });
+    }
+    if (map.getSource("custom-buildings")) {
+      map.getSource("custom-buildings").setData({ type: "FeatureCollection", features: buildingFeatures });
+    }
+
+    // 管理者専用レイヤー更新（スタッフ側では空データをセットして非表示）
+    if (map.getSource("custom-speedzones")) {
+      map.getSource("custom-speedzones").setData({ type: "FeatureCollection", features: speedzoneFeatures });
+    }
+    if (map.getSource("custom-annotations")) {
+      map.getSource("custom-annotations").setData({ type: "FeatureCollection", features: annotationFeatures });
+    }
+    if (map.getSource("custom-markers")) {
+      map.getSource("custom-markers").setData({ type: "FeatureCollection", features: markerFeatures });
+    }
+
+    updateAnnotationZoomRange();
+  }
 
    // ==========================================
    // 7. GPS追跡 ＆ 管理者向け現在地・目的地座標送信
