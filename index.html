@@ -169,6 +169,59 @@
    /* 地図コンテナ */
    #map { position: fixed; inset: 0; width: 100%; height: 100%; }
 
+  /* カーナビ風 中央警告モーダル */
+  #centerWarningModal {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: min(88vw, 380px);
+    background: #0d1326;
+    border: 2px solid #94a3b8;
+    border-radius: 6px;
+    box-shadow: 0 14px 38px rgba(0, 0, 0, 0.7);
+    z-index: 950;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .center-warn-body {
+    padding: 26px 18px 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    text-align: center;
+  }
+  .center-warn-title {
+    color: #ffffff;
+    font-size: 20px;
+    font-weight: 900;
+    line-height: 1.4;
+    letter-spacing: 0.02em;
+  }
+  .center-warn-sub {
+    color: #cbd5e1;
+    font-size: 13px;
+    font-weight: 700;
+    margin-top: -6px;
+  }
+  .center-warn-close-btn {
+    width: 100%;
+    background: #4b5563;
+    border: none;
+    border-top: 1px solid #6b7280;
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 800;
+    padding: 13px 0;
+    cursor: pointer;
+  }
+  .center-warn-close-btn:active {
+    background: #374151;
+  }
+
    /* 左上：時刻・担当バッジ */
    #topLeftStack {
      position: fixed; top: calc(env(safe-area-inset-top, 10px) + 8px);
@@ -662,7 +715,7 @@
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.5.0</div>
+     <div>Ver 3.6.0</div>
    </div>
  </div>
 
@@ -696,6 +749,21 @@
    </div>
  </div>
 
+ <!-- カーナビ風 中央警告ポップアップ -->
+<div id="centerWarningModal" role="alert">
+  <div class="center-warn-body">
+    <svg width="74" height="66" viewBox="0 0 80 70" aria-hidden="true">
+      <polygon points="40,4 76,65 4,65" fill="#facc15" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" />
+      <polygon points="40,9 71,62 9,62" fill="none" stroke="#0f172a" stroke-width="2.5" stroke-linejoin="round" />
+      <rect x="36.5" y="24" width="7" height="21" rx="3" fill="#0f172a" />
+      <circle cx="40" cy="53" r="4.2" fill="#0f172a" />
+    </svg>
+    <div class="center-warn-title" id="centerWarningTitle">注意してください</div>
+    <div class="center-warn-sub" id="centerWarningSub" style="display:none;"></div>
+  </div>
+  <button type="button" class="center-warn-close-btn" id="centerWarningCloseBtn">閉じる</button>
+</div>
+ 
  <!-- 地図 -->
  <div id="map"></div>
 
@@ -2491,6 +2559,10 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
        checkPrefectureBoundary(displayLat, displayLng);
      }
 
+      if (Date.now() - lastWeatherCheckTime > 900000) {
+      checkLocalWeatherAndWarn(displayLat, displayLng);
+    }
+
      updateSpeedAndLimit(displayLat, displayLng, speedKmh);
      if (isNavigating) updateNavigationProgress(displayLat, displayLng, speedKmh);
    }
@@ -3015,6 +3087,131 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
    }
 
    // ==========================================
+  // 9.5 カーナビ風 中央警告ポップアップ ＆ 天気スリップ注意
+  // ==========================================
+  let centerWarningTimer = null;
+  let isOverspeedModalActive = false;
+  let overspeedDismissedUntil = 0;
+  let lastWeatherCheckTime = 0;
+  let lastWeatherWarnKey = "";
+  let lastWeatherWarnTime = 0;
+
+  function showCenterWarning(title, options = {}) {
+    const {
+      subText = "",
+      autoCloseMs = 5000,
+      persistent = false,
+      speakText = ""
+    } = options;
+
+    // 速度超過の継続警告が出ている間は、通常の5秒警告で上書きしない
+    if (!persistent && isOverspeedModalActive) return;
+
+    const modal = document.getElementById("centerWarningModal");
+    const titleEl = document.getElementById("centerWarningTitle");
+    const subEl = document.getElementById("centerWarningSub");
+    if (!modal || !titleEl) return;
+
+    if (centerWarningTimer) {
+      clearTimeout(centerWarningTimer);
+      centerWarningTimer = null;
+    }
+
+    titleEl.textContent = title;
+    if (subText) {
+      subEl.textContent = subText;
+      subEl.style.display = "block";
+    } else {
+      subEl.style.display = "none";
+    }
+
+    isOverspeedModalActive = Boolean(persistent);
+    modal.style.display = "flex";
+
+    if (speakText) {
+      speakWithChime(speakText, true, true);
+    }
+
+    if (!persistent && autoCloseMs > 0) {
+      centerWarningTimer = setTimeout(() => {
+        hideCenterWarning();
+      }, autoCloseMs);
+    }
+  }
+
+  function hideCenterWarning() {
+    if (centerWarningTimer) {
+      clearTimeout(centerWarningTimer);
+      centerWarningTimer = null;
+    }
+    isOverspeedModalActive = false;
+    const modal = document.getElementById("centerWarningModal");
+    if (modal) modal.style.display = "none";
+  }
+
+  document.getElementById("centerWarningCloseBtn").addEventListener("click", () => {
+    // 速度超過中に手動で「閉じる」を押した場合は10秒間だけ一時非表示（超過が続いていれば再表示）
+    if (isOverspeedModalActive) {
+      overspeedDismissedUntil = Date.now() + 10000;
+    }
+    hideCenterWarning();
+  });
+
+  // 現在地の天気を取得してスリップ・悪天候注意を案内（Open-Meteo API / 無料・キー不要）
+  async function checkLocalWeatherAndWarn(lat, lng) {
+    lastWeatherCheckTime = Date.now();
+    try {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,precipitation,snowfall,weather_code&timezone=Asia%2FTokyo`;
+      const res = await fetch(url);
+      if (!res.ok) return;
+      const data = await res.json();
+      const cur = data && data.current;
+      if (!cur) return;
+
+      const temp = typeof cur.temperature_2m === "number" ? cur.temperature_2m : null;
+      const snowfall = cur.snowfall || 0;
+      const precip = cur.precipitation || 0;
+      const code = cur.weather_code || 0;
+
+      // 雪・みぞれ・着氷性雨のWMOコード
+      const icyCodes = [56, 57, 66, 67, 71, 73, 75, 77, 85, 86];
+      // 濃霧・豪雨・雷雨のWMOコード
+      const severeWeatherCodes = [45, 48, 65, 82, 95, 96, 99];
+
+      let warnKey = "";
+      let title = "";
+      let sub = "";
+      let voice = "";
+
+      if (snowfall > 0 || icyCodes.includes(code) || (temp !== null && temp <= 2.0)) {
+        warnKey = "slip_ice";
+        const tempLabel = temp !== null ? `現在気温 ${temp.toFixed(1)}℃` : "低温・降雪検知";
+        title = "路面凍結・スリップ注意";
+        sub = `${tempLabel} ／ 急発進・急ブレーキ厳禁`;
+        voice = temp !== null
+          ? `現在の気温は${Math.round(temp)}度です。路面凍結やスリップに注意して走行してください。`
+          : "周辺は降雪または低温です。路面凍結やスリップに注意して走行してください。";
+      } else if (severeWeatherCodes.includes(code) || precip >= 5.0) {
+        warnKey = "heavy_weather";
+        title = "悪天候・スリップ注意";
+        sub = "雨・霧による視界不良とハイドロプレーニングに注意";
+        voice = "周辺は悪天候です。視界不良やスリップに注意して走行してください。";
+      }
+
+      // 同じ天気警告は30分間連続再生しない
+      if (warnKey && (warnKey !== lastWeatherWarnKey || Date.now() - lastWeatherWarnTime > 1800000)) {
+        lastWeatherWarnKey = warnKey;
+        lastWeatherWarnTime = Date.now();
+        showCenterWarning(title, {
+          subText: sub,
+          autoCloseMs: 5000,
+          speakText: voice
+        });
+      }
+    } catch (e) {}
+  }
+  
+   // ==========================================
    // 10. 速度計・任意登録標識（止まれ・横断歩道・速度制限・注意喚起）判定
    // ==========================================
    function renderSpeedWidgetSign() {
@@ -3034,41 +3231,145 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
      }
    }
 
-   function updateSpeedAndLimit(lat, lng, speedKmh) {
-     document.getElementById("speedValue").textContent = speedKmh;
-     let nearHazard = null;
-     let customSpeedOverride = null;
+  function updateSpeedAndLimit(lat, lng, speedKmh) {
+    document.getElementById("speedValue").textContent = speedKmh;
+    let nearHazard = null;
+    let customSpeedOverride = null;
 
-     // 1) 任意登録された標識・注意喚起（止まれ・横断歩道・速度設定・自由注意）をチェック
-     mapAnnotations.forEach((item, idx) => {
-       if (item.type === "stamp") {
-         const d = calcDistanceMeters(lat, lng, item.lat, item.lng);
-         if (item.kind === "stop" && d <= 65) {
-           nearHazard = "stop";
-           if (!spokenFlags[`custom_stop_${idx}`]) {
-             spokenFlags[`custom_stop_${idx}`] = true;
-             speakWithChime("この先、一時停止があります。", true, true);
-           }
-         } else if (item.kind === "crosswalk" && d <= 65) {
-           if (!nearHazard) nearHazard = "crosswalk";
-           if (!spokenFlags[`custom_cw_${idx}`]) {
-             spokenFlags[`custom_cw_${idx}`] = true;
-             speakWithChime("この先、横断歩道があります。歩行者に注意してください。", true, true);
-           }
-         } else if (item.kind === "caution" && d <= 75) {
-           if (!spokenFlags[`custom_caution_${idx}`]) {
-             spokenFlags[`custom_caution_${idx}`] = true;
-             speakWithChime(`注意ポイントです。${item.cautionText || "前方に注意してください。"}`, true, true);
-           }
-         } else if (item.kind === "speed" && d <= 90) {
-           customSpeedOverride = item.speedLimit || 30;
-         }
-         } else if ((item.type === "road" || item.type === "speedzone") && Array.isArray(item.coords) && item.coords.length >= 2) {
-           const snap = snapToRoute(lat, lng, item.coords);
-           if (snap.distance <= 25) {
-              customSpeedOverride = item.speedLimit || 30;
+    // 1) 任意登録された標識・注意喚起（止まれ・横断歩道・速度設定・自由注意）をチェック
+    mapAnnotations.forEach((item, idx) => {
+      if (item.type === "stamp") {
+        const d = calcDistanceMeters(lat, lng, item.lat, item.lng);
+        if (item.kind === "stop" && d <= 65) {
+          nearHazard = "stop";
+          if (!spokenFlags[`custom_stop_${idx}`]) {
+            spokenFlags[`custom_stop_${idx}`] = true;
+            showCenterWarning("一時停止があります", {
+              subText: "停止線の手前で確実に一時停止してください",
+              autoCloseMs: 5000,
+              speakText: "この先、一時停止があります。"
+            });
+          }
+        } else if (item.kind === "crosswalk" && d <= 65) {
+          if (!nearHazard) nearHazard = "crosswalk";
+          if (!spokenFlags[`custom_cw_${idx}`]) {
+            spokenFlags[`custom_cw_${idx}`] = true;
+            showCenterWarning("横断歩道があります", {
+              subText: "歩行者の横断に注意してください",
+              autoCloseMs: 5000,
+              speakText: "この先、横断歩道があります。歩行者に注意してください。"
+            });
+          }
+        } else if (item.kind === "caution" && d <= 75) {
+          if (!spokenFlags[`custom_caution_${idx}`]) {
+            spokenFlags[`custom_caution_${idx}`] = true;
+            const cText = item.cautionText || "前方に注意してください";
+            showCenterWarning(cText, {
+              subText: "登録された注意ポイントです",
+              autoCloseMs: 5000,
+              speakText: `注意ポイントです。${cText}`
+            });
+          }
+        } else if (item.kind === "speed" && d <= 90) {
+          customSpeedOverride = item.speedLimit || 30;
+        }
+      } else if ((item.type === "road" || item.type === "speedzone") && Array.isArray(item.coords) && item.coords.length >= 2) {
+        const snap = snapToRoute(lat, lng, item.coords);
+        if (snap.distance <= 25) {
+          customSpeedOverride = item.speedLimit || 30;
         }
       }
+    });
+
+    // 2) 標準OSMデータの踏切・一時停止も併用チェック
+    if (!nearHazard) {
+      for (let i = 0; i < routeLevelCrossings.length; i++) {
+        if (calcDistanceMeters(lat, lng, routeLevelCrossings[i].lat, routeLevelCrossings[i].lng) <= 90) {
+          nearHazard = "rail";
+          if (!spokenFlags[`rail_${i}`] && isNavigating) {
+            spokenFlags[`rail_${i}`] = true;
+            showCenterWarning("踏切があります", {
+              subText: "踏切手前で一時停止・安全確認を行ってください",
+              autoCloseMs: 5000,
+              speakText: "この先、踏切があります。"
+            });
+          }
+          break;
+        }
+      }
+    }
+    if (!nearHazard) {
+      for (let i = 0; i < routeStopSigns.length; i++) {
+        if (calcDistanceMeters(lat, lng, routeStopSigns[i].lat, routeStopSigns[i].lng) <= 60) {
+          nearHazard = "stop";
+          if (!spokenFlags[`stop_${i}`] && isNavigating) {
+            spokenFlags[`stop_${i}`] = true;
+            showCenterWarning("一時停止があります", {
+              subText: "停止線の手前で確実に一時停止してください",
+              autoCloseMs: 5000,
+              speakText: "この先、一時停止があります。"
+            });
+          }
+          break;
+        }
+      }
+    }
+
+    if (nearHazard !== activeHazardSign) {
+      activeHazardSign = nearHazard;
+      renderSpeedWidgetSign();
+    }
+
+    // 3) 制限速度の更新（任意登録の速度設定を最優先 → なければ住宅街30km/hルール適用済み道路データ）
+    if (customSpeedOverride !== null) {
+      if (customSpeedOverride !== currentSpeedLimit) {
+        const prevLimit = currentSpeedLimit;
+        currentSpeedLimit = customSpeedOverride;
+        if (!activeHazardSign) renderSpeedWidgetSign();
+        speakWithChime(`社内速度設定により、制限速度が${prevLimit}から${currentSpeedLimit}に変わりました。`, false, true);
+      }
+    } else if (roadSpeedWays.length > 0) {
+      let bestDist = 35, matchedWay = null;
+      for (const way of roadSpeedWays) {
+        const snap = snapToRoute(lat, lng, way.coords);
+        if (snap.distance < bestDist) { bestDist = snap.distance; matchedWay = way; }
+      }
+      if (matchedWay && matchedWay.maxspeed !== currentSpeedLimit) {
+        const prevLimit = currentSpeedLimit;
+        currentSpeedLimit = matchedWay.maxspeed;
+        if (!activeHazardSign) renderSpeedWidgetSign();
+        speakWithChime(matchedWay.isZone30 ? "住宅街エリア、30キロ制限です。" : `制限速度が${prevLimit}から${currentSpeedLimit}に変わりました。`, false, true);
+      }
+    }
+
+    // 4) 速度超過アラート（制限速度内に戻るまで中央に表示し続ける）
+    const widget = document.getElementById("speedWidget");
+    if (speedKmh > currentSpeedLimit) {
+      widget.classList.add("overspeed");
+      if (Date.now() >= overspeedDismissedUntil) {
+        const shouldSpeak = Date.now() - lastOverspeedSpoken > 9000;
+        if (shouldSpeak) lastOverspeedSpoken = Date.now();
+
+        if (!isOverspeedModalActive || shouldSpeak) {
+          showCenterWarning("速度超過しています", {
+            subText: `制限速度 ${currentSpeedLimit} km/h（現在 ${speedKmh} km/h）`,
+            persistent: true,
+            speakText: shouldSpeak ? `速度超過です。${currentSpeedLimit}キロ制限です。` : ""
+          });
+        } else {
+          // モーダル表示中は現在の速度表示だけリアルタイム更新
+          const subEl = document.getElementById("centerWarningSub");
+          if (subEl) subEl.textContent = `制限速度 ${currentSpeedLimit} km/h（現在 ${speedKmh} km/h）`;
+        }
+      }
+    } else {
+      widget.classList.remove("overspeed");
+      overspeedDismissedUntil = 0;
+      if (isOverspeedModalActive) {
+        hideCenterWarning();
+      }
+    }
+  }
      });
 
      // 2) 標準OSMデータの踏切・一時停止も併用チェック
