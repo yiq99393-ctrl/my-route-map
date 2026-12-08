@@ -763,7 +763,7 @@
   </div>
   <button type="button" class="center-warn-close-btn" id="centerWarningCloseBtn">閉じる</button>
 </div>
- 
+
  <!-- 地図 -->
  <div id="map"></div>
 
@@ -953,22 +953,24 @@
        <button type="button" class="speed-chip" data-speed="60">60km/h</button>
      </div>
    </div>
-    <!-- 1.5) 速度区間パネル -->
-  <div id="speedzoneToolPanel" class="slider-control-box" style="display:none;">
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
-      <span style="font-size:11px; color:#0d9488; font-weight:900;">道路に沿ってタップで速度区間を線で繋ぐ（約25m以内で最優先）</span>
-      <button type="button" id="finishCurrentSpeedZoneBtn" style="background:#0284c7; color:#fff; border:none; border-radius:8px; padding:5px 10px; font-size:11px; font-weight:900; cursor:pointer; white-space:nowrap;">✓ この区間を確定</button>
-    </div>
-    <div style="font-size:11px; font-weight:800; color:#334155; text-align:center;">この区間の制限速度：</div>
-    <div class="speed-chip-row" id="speedzoneSpeedChips">
-      <button type="button" class="speed-chip" data-speed="20">20km/h</button>
-      <button type="button" class="speed-chip selected" data-speed="30">30km/h</button>
-      <button type="button" class="speed-chip" data-speed="40">40km/h</button>
-      <button type="button" class="speed-chip" data-speed="50">50km/h</button>
-      <button type="button" class="speed-chip" data-speed="60">60km/h</button>
-    </div>
-  </div>
-    <!-- 3) 付箋パネル -->
+
+   <!-- 1.5) 速度区間パネル -->
+   <div id="speedzoneToolPanel" class="slider-control-box" style="display:none;">
+     <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+       <span style="font-size:11px; color:#0d9488; font-weight:900;">道路に沿ってタップで速度区間を線で繋ぐ（約25m以内で最優先）</span>
+       <button type="button" id="finishCurrentSpeedZoneBtn" style="background:#0284c7; color:#fff; border:none; border-radius:8px; padding:5px 10px; font-size:11px; font-weight:900; cursor:pointer; white-space:nowrap;">✓ この区間を確定</button>
+     </div>
+     <div style="font-size:11px; font-weight:800; color:#334155; text-align:center;">この区間の制限速度：</div>
+     <div class="speed-chip-row" id="speedzoneSpeedChips">
+       <button type="button" class="speed-chip" data-speed="20">20km/h</button>
+       <button type="button" class="speed-chip selected" data-speed="30">30km/h</button>
+       <button type="button" class="speed-chip" data-speed="40">40km/h</button>
+       <button type="button" class="speed-chip" data-speed="50">50km/h</button>
+       <button type="button" class="speed-chip" data-speed="60">60km/h</button>
+     </div>
+   </div>
+
+   <!-- 3) 付箋パネル -->
    <div id="stickyHintBox" style="display:none; text-align:center; font-size:12px; font-weight:700; color:#334155; padding:6px 0;">
      地図タップで付箋配置（※誤移動防止のため通常時はロック中。「微調整: ON」で移動・編集可能）
    </div>
@@ -1284,8 +1286,8 @@
    let activeStampKind = "stop";
    let selectedRoadSpeedLimit = 30;
    let selectedSpeedZoneLimit = 30;
-  let activeSpeedZoneEditIndex = -1;
-  const SPEEDZONE_COLORS = { 20: "#9333ea", 30: "#2563eb", 40: "#16a34a", 50: "#ea580c", 60: "#dc2626" };
+   let activeSpeedZoneEditIndex = -1;
+   const SPEEDZONE_COLORS = { 20: "#9333ea", 30: "#2563eb", 40: "#16a34a", 50: "#ea580c", 60: "#dc2626" };
    let selectedStampSpeedLimit = 30;
    let activePenWidth = 6;
    let mapAnnotations = JSON.parse(localStorage.getItem("routeMemoAnnotations") || "[]");
@@ -1474,7 +1476,7 @@
      closeSheets();
      document.getElementById("loginOverlay").style.display = "flex";
    });
-  
+
    // ==========================================
    // 5. 地図初期化（MapLibre GL JS ＋ 地図同色カスタム道路レイヤー）
    // ==========================================
@@ -1525,39 +1527,38 @@
              "line-width": ["interpolate", ["exponential", 2], ["zoom"], 13, 1.8, 15, 5, 17, 12, 19, 27]
            }
          });
-        
-        // 速度区間ライン＆ラベル
-        map.addSource("custom-speedzones", {
-          type: "geojson",
-          data: { type: "FeatureCollection", features: [] }
-        });
-        map.addLayer({
-          id: "custom-speedzones-line",
-          type: "line",
-          source: "custom-speedzones",
-          layout: { "line-join": "round", "line-cap": "round" },
-          paint: {
-            "line-color": ["get", "color"],
-            "line-width": 7,
-            "line-opacity": 0.78
-          }
-        });
-        map.addLayer({
-          id: "custom-speedzones-label",
-          type: "symbol",
-          source: "custom-speedzones",
-          layout: {
-            "symbol-placement": "line",
-            "text-field": ["concat", ["to-string", ["get", "speedLimit"]], "km/h"],
-            "text-size": 12
-          },
-          paint: {
-            "text-color": "#ffffff",
-            "text-halo-color": ["get", "color"],
-            "text-halo-width": 2
-          }
-        });
 
+         // 速度区間ライン＆ラベル
+         map.addSource("custom-speedzones", {
+           type: "geojson",
+           data: { type: "FeatureCollection", features: [] }
+         });
+         map.addLayer({
+           id: "custom-speedzones-line",
+           type: "line",
+           source: "custom-speedzones",
+           layout: { "line-join": "round", "line-cap": "round" },
+           paint: {
+             "line-color": ["get", "color"],
+             "line-width": 7,
+             "line-opacity": 0.78
+           }
+         });
+         map.addLayer({
+           id: "custom-speedzones-label",
+           type: "symbol",
+           source: "custom-speedzones",
+           layout: {
+             "symbol-placement": "line",
+             "text-field": ["concat", ["to-string", ["get", "speedLimit"]], "km/h"],
+             "text-size": 12
+           },
+           paint: {
+             "text-color": "#ffffff",
+             "text-halo-color": ["get", "color"],
+             "text-halo-width": 2
+           }
+         });
 
          // ナビ誘導ルート線
          map.addSource("route", {
@@ -1727,6 +1728,7 @@
        startGpsTracking();
      }
 
+     renderAnnotations();
      fetchPins();
      if (syncIntervalTimer) clearInterval(syncIntervalTimer);
      syncIntervalTimer = setInterval(() => {
@@ -1854,7 +1856,7 @@
    // ==========================================
    // 6. お絵描き・道路作成・標識登録 ＆ 微調整モード（誤操作防止ロック）
    // ==========================================
-     document.getElementById("drawModeBtn").addEventListener("click", () => {
+   document.getElementById("drawModeBtn").addEventListener("click", () => {
      if (!isAdminMode || isNavigating || isPreviewingRoute) return;
      closeSheets();
      isDrawMode = true;
@@ -1896,12 +1898,12 @@
      activeRoadEditIndex = -1;
      renderAnnotations();
    });
-  
-document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", () => {
-    activeSpeedZoneEditIndex = -1;
-    renderAnnotations();
-  });
-  
+
+   document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", () => {
+     activeSpeedZoneEditIndex = -1;
+     renderAnnotations();
+   });
+
    function exitDrawMode() {
      isDrawMode = false;
      isFineAdjustMode = false;
@@ -1973,20 +1975,20 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
      });
    });
 
-  // 速度区間の速度チップ切替
-  document.querySelectorAll("#speedzoneSpeedChips .speed-chip").forEach(chip => {
-    chip.addEventListener("click", () => {
-      document.querySelectorAll("#speedzoneSpeedChips .speed-chip").forEach(c => c.classList.remove("selected"));
-      chip.classList.add("selected");
-      selectedSpeedZoneLimit = parseInt(chip.dataset.speed, 10);
-      if (activeSpeedZoneEditIndex !== -1 && mapAnnotations[activeSpeedZoneEditIndex] && mapAnnotations[activeSpeedZoneEditIndex].type === "speedzone") {
-        mapAnnotations[activeSpeedZoneEditIndex].speedLimit = selectedSpeedZoneLimit;
-        saveAnnotationsLocal();
-        renderAnnotations();
-      }
-    });
-  });
-  
+   // 速度区間の速度チップ切替
+   document.querySelectorAll("#speedzoneSpeedChips .speed-chip").forEach(chip => {
+     chip.addEventListener("click", () => {
+       document.querySelectorAll("#speedzoneSpeedChips .speed-chip").forEach(c => c.classList.remove("selected"));
+       chip.classList.add("selected");
+       selectedSpeedZoneLimit = parseInt(chip.dataset.speed, 10);
+       if (activeSpeedZoneEditIndex !== -1 && mapAnnotations[activeSpeedZoneEditIndex] && mapAnnotations[activeSpeedZoneEditIndex].type === "speedzone") {
+         mapAnnotations[activeSpeedZoneEditIndex].speedLimit = selectedSpeedZoneLimit;
+         saveAnnotationsLocal();
+         renderAnnotations();
+       }
+     });
+   });
+
    // 速度制限標識の速度チップ切替
    document.querySelectorAll("#stampSpeedPicker .speed-chip").forEach(chip => {
      chip.addEventListener("click", () => {
@@ -2087,23 +2089,23 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
        return;
      }
 
-      if (activeDrawTool === "speedzone") {
-      if (activeSpeedZoneEditIndex === -1 || !mapAnnotations[activeSpeedZoneEditIndex] || mapAnnotations[activeSpeedZoneEditIndex].type !== "speedzone") {
-        mapAnnotations.push({
-          type: "speedzone",
-          speedLimit: selectedSpeedZoneLimit,
-          coords: [[lng, lat]]
-        });
-        activeSpeedZoneEditIndex = mapAnnotations.length - 1;
-        selectedAnnotationIndex = activeSpeedZoneEditIndex;
-      } else {
-        mapAnnotations[activeSpeedZoneEditIndex].coords.push([lng, lat]);
-      }
-      saveAnnotationsLocal();
-      renderAnnotations();
-      return;
-    }
-    
+     if (activeDrawTool === "speedzone") {
+       if (activeSpeedZoneEditIndex === -1 || !mapAnnotations[activeSpeedZoneEditIndex] || mapAnnotations[activeSpeedZoneEditIndex].type !== "speedzone") {
+         mapAnnotations.push({
+           type: "speedzone",
+           speedLimit: selectedSpeedZoneLimit,
+           coords: [[lng, lat]]
+         });
+         activeSpeedZoneEditIndex = mapAnnotations.length - 1;
+         selectedAnnotationIndex = activeSpeedZoneEditIndex;
+       } else {
+         mapAnnotations[activeSpeedZoneEditIndex].coords.push([lng, lat]);
+       }
+       saveAnnotationsLocal();
+       renderAnnotations();
+       return;
+     }
+
      if (activeDrawTool === "stamp") {
        if (activeStampKind === "speed") {
          mapAnnotations.push({
@@ -2236,8 +2238,6 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
        });
        return;
      }
-
-     const roadFeatures = [];
 
      const roadFeatures = [];
      const speedzoneFeatures = [];
@@ -2419,58 +2419,58 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
        });
      }
 
-    mapAnnotations.forEach((item, idx) => {
-      if (item.type === "speedzone" && Array.isArray(item.coords) && item.coords.length >= 1) {
-        const spd = item.speedLimit || 30;
-        if (item.coords.length >= 2) {
-          speedzoneFeatures.push({
-            type: "Feature",
-            properties: { speedLimit: spd, color: SPEEDZONE_COLORS[spd] || "#2563eb" },
-            geometry: { type: "LineString", coordinates: item.coords }
-          });
-        }
-        const showHandles = isDrawMode && (isFineAdjustMode || idx === activeSpeedZoneEditIndex);
-        if (showHandles) {
-          item.coords.forEach(([cLng, cLat], ptIdx) => {
-            const wrap = document.createElement("div");
-            wrap.className = "building-handle-wrap";
-            const dot = document.createElement("div");
-            dot.className = "road-vertex-handle" + ((ptIdx === 0 || ptIdx === item.coords.length - 1) ? " endpoint" : "");
-            wrap.appendChild(dot);
+     mapAnnotations.forEach((item, idx) => {
+       if (item.type === "speedzone" && Array.isArray(item.coords) && item.coords.length >= 1) {
+         const spd = item.speedLimit || 30;
+         if (item.coords.length >= 2) {
+           speedzoneFeatures.push({
+             type: "Feature",
+             properties: { speedLimit: spd, color: SPEEDZONE_COLORS[spd] || "#2563eb" },
+             geometry: { type: "LineString", coordinates: item.coords }
+           });
+         }
+         const showHandles = isDrawMode && (isFineAdjustMode || idx === activeSpeedZoneEditIndex);
+         if (showHandles) {
+           item.coords.forEach(([cLng, cLat], ptIdx) => {
+             const wrap = document.createElement("div");
+             wrap.className = "building-handle-wrap";
+             const dot = document.createElement("div");
+             dot.className = "road-vertex-handle" + ((ptIdx === 0 || ptIdx === item.coords.length - 1) ? " endpoint" : "");
+             wrap.appendChild(dot);
 
-            if (ptIdx === 0 && isFineAdjustMode) {
-              const delBtn = document.createElement("button");
-              delBtn.type = "button";
-              delBtn.className = "item-inline-del-btn";
-              delBtn.textContent = "✕";
-              delBtn.addEventListener("click", (e) => {
-                e.stopPropagation();
-                if (activeSpeedZoneEditIndex === idx) activeSpeedZoneEditIndex = -1;
-                deleteAnnotationAtIndex(idx);
-              });
-              wrap.appendChild(delBtn);
-            }
+             if (ptIdx === 0 && isFineAdjustMode) {
+               const delBtn = document.createElement("button");
+               delBtn.type = "button";
+               delBtn.className = "item-inline-del-btn";
+               delBtn.textContent = "✕";
+               delBtn.addEventListener("click", (e) => {
+                 e.stopPropagation();
+                 if (activeSpeedZoneEditIndex === idx) activeSpeedZoneEditIndex = -1;
+                 deleteAnnotationAtIndex(idx);
+               });
+               wrap.appendChild(delBtn);
+             }
 
-            const vm = new maplibregl.Marker({ element: wrap, anchor: "center", draggable: isFineAdjustMode })
-              .setLngLat([cLng, cLat])
-              .addTo(map);
-            if (isFineAdjustMode) {
-              vm.on("dragend", () => {
-                const p = vm.getLngLat();
-                item.coords[ptIdx] = [p.lng, p.lat];
-                saveAnnotationsLocal();
-                renderAnnotations();
-              });
-            }
-            annotationMarkers.push(vm);
-          });
-        }
-      }
-    });
+             const vm = new maplibregl.Marker({ element: wrap, anchor: "center", draggable: isFineAdjustMode })
+               .setLngLat([cLng, cLat])
+               .addTo(map);
+             if (isFineAdjustMode) {
+               vm.on("dragend", () => {
+                 const p = vm.getLngLat();
+                 item.coords[ptIdx] = [p.lng, p.lat];
+                 saveAnnotationsLocal();
+                 renderAnnotations();
+               });
+             }
+             annotationMarkers.push(vm);
+           });
+         }
+       }
+     });
 
-    if (map.getSource("custom-speedzones")) {
-      map.getSource("custom-speedzones").setData({ type: "FeatureCollection", features: speedzoneFeatures });
-    }
+     if (map.getSource("custom-speedzones")) {
+       map.getSource("custom-speedzones").setData({ type: "FeatureCollection", features: speedzoneFeatures });
+     }
 
      if (map.getSource("custom-roads")) {
        map.getSource("custom-roads").setData({ type: "FeatureCollection", features: roadFeatures });
@@ -2506,7 +2506,7 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
      );
    }
 
-     function sendOfflineStatusToGas() {
+   function sendOfflineStatusToGas() {
      if (!currentStaffCode || isAdminMode) return;
      const payload = JSON.stringify({
        action: "save",
@@ -2624,9 +2624,9 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
        checkPrefectureBoundary(displayLat, displayLng);
      }
 
-      if (Date.now() - lastWeatherCheckTime > 900000) {
-      checkLocalWeatherAndWarn(displayLat, displayLng);
-    }
+     if (Date.now() - lastWeatherCheckTime > 900000) {
+       checkLocalWeatherAndWarn(displayLat, displayLng);
+     }
 
      updateSpeedAndLimit(displayLat, displayLng, speedKmh);
      if (isNavigating) updateNavigationProgress(displayLat, displayLng, speedKmh);
@@ -2791,16 +2791,16 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
      if (distStartToDest < distEndToDest) {
        orderedCoords.reverse();
        segIdx = (orderedCoords.length - 2) - segIdx;
-    }
+     }
 
      const trimmed = [];
      for (let i = 0; i < orderedCoords.length; i++) {
        trimmed.push(orderedCoords[i]);
        if (i >= segIdx) {
-        trimmed.push([bestSnap.lng, bestSnap.lat]);
-        break;
-      }
-    }
+         trimmed.push([bestSnap.lng, bestSnap.lat]);
+         break;
+       }
+     }
      const entryCoord = trimmed[0]; // 公道と接するカスタム道路入口 [lng, lat]
      return {
        entryLat: entryCoord[1],
@@ -2858,7 +2858,6 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
 
        // カスタム道路が接続している場合、公道終点からカスタム道路を合体させる
        if (customConn && customConn.customCoords.length >= 2) {
-         // 既存の最後のarriveステップを手前に調整し、カスタム道路ステップを挿入
          const arriveStep = mergedSteps.length && mergedSteps[mergedSteps.length - 1].maneuver.type === "arrive"
            ? mergedSteps.pop()
            : null;
@@ -3152,130 +3151,127 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
    }
 
    // ==========================================
-  // 9.5 カーナビ風 中央警告ポップアップ ＆ 天気スリップ注意
-  // ==========================================
-  let centerWarningTimer = null;
-  let isOverspeedModalActive = false;
-  let overspeedDismissedUntil = 0;
-  let lastWeatherCheckTime = 0;
-  let lastWeatherWarnKey = "";
-  let lastWeatherWarnTime = 0;
+   // 9.5 カーナビ風 中央警告ポップアップ ＆ 天気スリップ注意
+   // ==========================================
+   let centerWarningTimer = null;
+   let isOverspeedModalActive = false;
+   let overspeedDismissedUntil = 0;
+   let lastWeatherCheckTime = 0;
+   let lastWeatherWarnKey = "";
+   let lastWeatherWarnTime = 0;
 
-  function showCenterWarning(title, options = {}) {
-    const {
-      subText = "",
-      autoCloseMs = 5000,
-      persistent = false,
-      speakText = ""
-    } = options;
+   function showCenterWarning(title, options = {}) {
+     const {
+       subText = "",
+       autoCloseMs = 5000,
+       persistent = false,
+       speakText = ""
+     } = options;
 
-    // 速度超過の継続警告が出ている間は、通常の5秒警告で上書きしない
-    if (!persistent && isOverspeedModalActive) return;
+     // 速度超過の継続警告が出ている間は、通常の5秒警告で上書きしない
+     if (!persistent && isOverspeedModalActive) return;
 
-    const modal = document.getElementById("centerWarningModal");
-    const titleEl = document.getElementById("centerWarningTitle");
-    const subEl = document.getElementById("centerWarningSub");
-    if (!modal || !titleEl) return;
+     const modal = document.getElementById("centerWarningModal");
+     const titleEl = document.getElementById("centerWarningTitle");
+     const subEl = document.getElementById("centerWarningSub");
+     if (!modal || !titleEl) return;
 
-    if (centerWarningTimer) {
-      clearTimeout(centerWarningTimer);
-      centerWarningTimer = null;
-    }
+     if (centerWarningTimer) {
+       clearTimeout(centerWarningTimer);
+       centerWarningTimer = null;
+     }
 
-    titleEl.textContent = title;
-    if (subText) {
-      subEl.textContent = subText;
-      subEl.style.display = "block";
-    } else {
-      subEl.style.display = "none";
-    }
+     titleEl.textContent = title;
+     if (subText) {
+       subEl.textContent = subText;
+       subEl.style.display = "block";
+     } else {
+       subEl.style.display = "none";
+     }
 
-    isOverspeedModalActive = Boolean(persistent);
-    modal.style.display = "flex";
+     isOverspeedModalActive = Boolean(persistent);
+     modal.style.display = "flex";
 
-    if (speakText) {
-      speakWithChime(speakText, true, true);
-    }
+     if (speakText) {
+       speakWithChime(speakText, true, true);
+     }
 
-    if (!persistent && autoCloseMs > 0) {
-      centerWarningTimer = setTimeout(() => {
-        hideCenterWarning();
-      }, autoCloseMs);
-    }
-  }
+     if (!persistent && autoCloseMs > 0) {
+       centerWarningTimer = setTimeout(() => {
+         hideCenterWarning();
+       }, autoCloseMs);
+     }
+   }
 
-  function hideCenterWarning() {
-    if (centerWarningTimer) {
-      clearTimeout(centerWarningTimer);
-      centerWarningTimer = null;
-    }
-    isOverspeedModalActive = false;
-    const modal = document.getElementById("centerWarningModal");
-    if (modal) modal.style.display = "none";
-  }
+   function hideCenterWarning() {
+     if (centerWarningTimer) {
+       clearTimeout(centerWarningTimer);
+       centerWarningTimer = null;
+     }
+     isOverspeedModalActive = false;
+     const modal = document.getElementById("centerWarningModal");
+     if (modal) modal.style.display = "none";
+   }
 
-  document.getElementById("centerWarningCloseBtn").addEventListener("click", () => {
-    // 速度超過中に手動で「閉じる」を押した場合は10秒間だけ一時非表示（超過が続いていれば再表示）
-    if (isOverspeedModalActive) {
-      overspeedDismissedUntil = Date.now() + 10000;
-    }
-    hideCenterWarning();
-  });
+   document.getElementById("centerWarningCloseBtn").addEventListener("click", () => {
+     // 速度超過中に手動で「閉じる」を押した場合は10秒間だけ一時非表示（超過が続いていれば再表示）
+     if (isOverspeedModalActive) {
+       overspeedDismissedUntil = Date.now() + 10000;
+     }
+     hideCenterWarning();
+   });
 
-  // 現在地の天気を取得してスリップ・悪天候注意を案内（Open-Meteo API / 無料・キー不要）
-  async function checkLocalWeatherAndWarn(lat, lng) {
-    lastWeatherCheckTime = Date.now();
-    try {
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,precipitation,snowfall,weather_code&timezone=Asia%2FTokyo`;
-      const res = await fetch(url);
-      if (!res.ok) return;
-      const data = await res.json();
-      const cur = data && data.current;
-      if (!cur) return;
+   // 現在地の天気を取得してスリップ・悪天候注意を案内（Open-Meteo API / 無料・キー不要）
+   async function checkLocalWeatherAndWarn(lat, lng) {
+     lastWeatherCheckTime = Date.now();
+     try {
+       const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,precipitation,snowfall,weather_code&timezone=Asia%2FTokyo`;
+       const res = await fetch(url);
+       if (!res.ok) return;
+       const data = await res.json();
+       const cur = data && data.current;
+       if (!cur) return;
 
-      const temp = typeof cur.temperature_2m === "number" ? cur.temperature_2m : null;
-      const snowfall = cur.snowfall || 0;
-      const precip = cur.precipitation || 0;
-      const code = cur.weather_code || 0;
+       const temp = typeof cur.temperature_2m === "number" ? cur.temperature_2m : null;
+       const snowfall = cur.snowfall || 0;
+       const precip = cur.precipitation || 0;
+       const code = cur.weather_code || 0;
 
-      // 雪・みぞれ・着氷性雨のWMOコード
-      const icyCodes = [56, 57, 66, 67, 71, 73, 75, 77, 85, 86];
-      // 濃霧・豪雨・雷雨のWMOコード
-      const severeWeatherCodes = [45, 48, 65, 82, 95, 96, 99];
+       const icyCodes = [56, 57, 66, 67, 71, 73, 75, 77, 85, 86];
+       const severeWeatherCodes = [45, 48, 65, 82, 95, 96, 99];
 
-      let warnKey = "";
-      let title = "";
-      let sub = "";
-      let voice = "";
+       let warnKey = "";
+       let title = "";
+       let sub = "";
+       let voice = "";
 
-      if (snowfall > 0 || icyCodes.includes(code) || (temp !== null && temp <= 2.0)) {
-        warnKey = "slip_ice";
-        const tempLabel = temp !== null ? `現在気温 ${temp.toFixed(1)}℃` : "低温・降雪検知";
-        title = "路面凍結・スリップ注意";
-        sub = `${tempLabel} ／ 急発進・急ブレーキ厳禁`;
-        voice = temp !== null
-          ? `現在の気温は${Math.round(temp)}度です。路面凍結やスリップに注意して走行してください。`
-          : "周辺は降雪または低温です。路面凍結やスリップに注意して走行してください。";
-      } else if (severeWeatherCodes.includes(code) || precip >= 5.0) {
-        warnKey = "heavy_weather";
-        title = "悪天候・スリップ注意";
-        sub = "雨・霧による視界不良とハイドロプレーニングに注意";
-        voice = "周辺は悪天候です。視界不良やスリップに注意して走行してください。";
-      }
+       if (snowfall > 0 || icyCodes.includes(code) || (temp !== null && temp <= 2.0)) {
+         warnKey = "slip_ice";
+         const tempLabel = temp !== null ? `現在気温 ${temp.toFixed(1)}℃` : "低温・降雪検知";
+         title = "路面凍結・スリップ注意";
+         sub = `${tempLabel} ／ 急発進・急ブレーキ厳禁`;
+         voice = temp !== null
+           ? `現在の気温は${Math.round(temp)}度です。路面凍結やスリップに注意して走行してください。`
+           : "周辺は降雪または低温です。路面凍結やスリップに注意して走行してください。";
+       } else if (severeWeatherCodes.includes(code) || precip >= 5.0) {
+         warnKey = "heavy_weather";
+         title = "悪天候・スリップ注意";
+         sub = "雨・霧による視界不良とハイドロプレーニングに注意";
+         voice = "周辺は悪天候です。視界不良やスリップに注意して走行してください。";
+       }
 
-      // 同じ天気警告は30分間連続再生しない
-      if (warnKey && (warnKey !== lastWeatherWarnKey || Date.now() - lastWeatherWarnTime > 1800000)) {
-        lastWeatherWarnKey = warnKey;
-        lastWeatherWarnTime = Date.now();
-        showCenterWarning(title, {
-          subText: sub,
-          autoCloseMs: 5000,
-          speakText: voice
-        });
-      }
-    } catch (e) {}
-  }
-  
+       if (warnKey && (warnKey !== lastWeatherWarnKey || Date.now() - lastWeatherWarnTime > 1800000)) {
+         lastWeatherWarnKey = warnKey;
+         lastWeatherWarnTime = Date.now();
+         showCenterWarning(title, {
+           subText: sub,
+           autoCloseMs: 5000,
+           speakText: voice
+         });
+       }
+     } catch (e) {}
+   }
+
    // ==========================================
    // 10. 速度計・任意登録標識（止まれ・横断歩道・速度制限・注意喚起）判定
    // ==========================================
@@ -3296,147 +3292,146 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
      }
    }
 
-  function updateSpeedAndLimit(lat, lng, speedKmh) {
-    document.getElementById("speedValue").textContent = speedKmh;
-    let nearHazard = null;
-    let customSpeedOverride = null;
+   function updateSpeedAndLimit(lat, lng, speedKmh) {
+     document.getElementById("speedValue").textContent = speedKmh;
+     let nearHazard = null;
+     let customSpeedOverride = null;
 
-    // 1) 任意登録された標識・注意喚起（止まれ・横断歩道・速度設定・自由注意）をチェック
-    mapAnnotations.forEach((item, idx) => {
-      if (item.type === "stamp") {
-        const d = calcDistanceMeters(lat, lng, item.lat, item.lng);
-        if (item.kind === "stop" && d <= 65) {
-          nearHazard = "stop";
-          if (!spokenFlags[`custom_stop_${idx}`]) {
-            spokenFlags[`custom_stop_${idx}`] = true;
-            showCenterWarning("一時停止があります", {
-              subText: "停止線の手前で確実に一時停止してください",
-              autoCloseMs: 5000,
-              speakText: "この先、一時停止があります。"
-            });
-          }
-        } else if (item.kind === "crosswalk" && d <= 65) {
-          if (!nearHazard) nearHazard = "crosswalk";
-          if (!spokenFlags[`custom_cw_${idx}`]) {
-            spokenFlags[`custom_cw_${idx}`] = true;
-            showCenterWarning("横断歩道があります", {
-              subText: "歩行者の横断に注意してください",
-              autoCloseMs: 5000,
-              speakText: "この先、横断歩道があります。歩行者に注意してください。"
-            });
-          }
-        } else if (item.kind === "caution" && d <= 75) {
-          if (!spokenFlags[`custom_caution_${idx}`]) {
-            spokenFlags[`custom_caution_${idx}`] = true;
-            const cText = item.cautionText || "前方に注意してください";
-            showCenterWarning(cText, {
-              subText: "登録された注意ポイントです",
-              autoCloseMs: 5000,
-              speakText: `注意ポイントです。${cText}`
-            });
-          }
-        } else if (item.kind === "speed" && d <= 90) {
-          customSpeedOverride = item.speedLimit || 30;
-        }
-      } else if ((item.type === "road" || item.type === "speedzone") && Array.isArray(item.coords) && item.coords.length >= 2) {
-        const snap = snapToRoute(lat, lng, item.coords);
-        if (snap.distance <= 25) {
-          customSpeedOverride = item.speedLimit || 30;
-        }
-      }
-    });
+     // 1) 任意登録された標識・注意喚起（止まれ・横断歩道・速度設定・自由注意）をチェック
+     mapAnnotations.forEach((item, idx) => {
+       if (item.type === "stamp") {
+         const d = calcDistanceMeters(lat, lng, item.lat, item.lng);
+         if (item.kind === "stop" && d <= 65) {
+           nearHazard = "stop";
+           if (!spokenFlags[`custom_stop_${idx}`]) {
+             spokenFlags[`custom_stop_${idx}`] = true;
+             showCenterWarning("一時停止があります", {
+               subText: "停止線の手前で確実に一時停止してください",
+               autoCloseMs: 5000,
+               speakText: "この先、一時停止があります。"
+             });
+           }
+         } else if (item.kind === "crosswalk" && d <= 65) {
+           if (!nearHazard) nearHazard = "crosswalk";
+           if (!spokenFlags[`custom_cw_${idx}`]) {
+             spokenFlags[`custom_cw_${idx}`] = true;
+             showCenterWarning("横断歩道があります", {
+               subText: "歩行者の横断に注意してください",
+               autoCloseMs: 5000,
+               speakText: "この先、横断歩道があります。歩行者に注意してください。"
+             });
+           }
+         } else if (item.kind === "caution" && d <= 75) {
+           if (!spokenFlags[`custom_caution_${idx}`]) {
+             spokenFlags[`custom_caution_${idx}`] = true;
+             const cText = item.cautionText || "前方に注意してください";
+             showCenterWarning(cText, {
+               subText: "登録された注意ポイントです",
+               autoCloseMs: 5000,
+               speakText: `注意ポイントです。${cText}`
+             });
+           }
+         } else if (item.kind === "speed" && d <= 90) {
+           customSpeedOverride = item.speedLimit || 30;
+         }
+       } else if ((item.type === "road" || item.type === "speedzone") && Array.isArray(item.coords) && item.coords.length >= 2) {
+         const snap = snapToRoute(lat, lng, item.coords);
+         if (snap.distance <= 25) {
+           customSpeedOverride = item.speedLimit || 30;
+         }
+       }
+     });
 
-    // 2) 標準OSMデータの踏切・一時停止も併用チェック
-    if (!nearHazard) {
-      for (let i = 0; i < routeLevelCrossings.length; i++) {
-        if (calcDistanceMeters(lat, lng, routeLevelCrossings[i].lat, routeLevelCrossings[i].lng) <= 90) {
-          nearHazard = "rail";
-          if (!spokenFlags[`rail_${i}`] && isNavigating) {
-            spokenFlags[`rail_${i}`] = true;
-            showCenterWarning("踏切があります", {
-              subText: "踏切手前で一時停止・安全確認を行ってください",
-              autoCloseMs: 5000,
-              speakText: "この先、踏切があります。"
-            });
-          }
-          break;
-        }
-      }
-    }
-    if (!nearHazard) {
-      for (let i = 0; i < routeStopSigns.length; i++) {
-        if (calcDistanceMeters(lat, lng, routeStopSigns[i].lat, routeStopSigns[i].lng) <= 60) {
-          nearHazard = "stop";
-          if (!spokenFlags[`stop_${i}`] && isNavigating) {
-            spokenFlags[`stop_${i}`] = true;
-            showCenterWarning("一時停止があります", {
-              subText: "停止線の手前で確実に一時停止してください",
-              autoCloseMs: 5000,
-              speakText: "この先、一時停止があります。"
-            });
-          }
-          break;
-        }
-      }
-    }
+     // 2) 標準OSMデータの踏切・一時停止も併用チェック
+     if (!nearHazard) {
+       for (let i = 0; i < routeLevelCrossings.length; i++) {
+         if (calcDistanceMeters(lat, lng, routeLevelCrossings[i].lat, routeLevelCrossings[i].lng) <= 90) {
+           nearHazard = "rail";
+           if (!spokenFlags[`rail_${i}`] && isNavigating) {
+             spokenFlags[`rail_${i}`] = true;
+             showCenterWarning("踏切があります", {
+               subText: "踏切手前で一時停止・安全確認を行ってください",
+               autoCloseMs: 5000,
+               speakText: "この先、踏切があります。"
+             });
+           }
+           break;
+         }
+       }
+     }
+     if (!nearHazard) {
+       for (let i = 0; i < routeStopSigns.length; i++) {
+         if (calcDistanceMeters(lat, lng, routeStopSigns[i].lat, routeStopSigns[i].lng) <= 60) {
+           nearHazard = "stop";
+           if (!spokenFlags[`stop_${i}`] && isNavigating) {
+             spokenFlags[`stop_${i}`] = true;
+             showCenterWarning("一時停止があります", {
+               subText: "停止線の手前で確実に一時停止してください",
+               autoCloseMs: 5000,
+               speakText: "この先、一時停止があります。"
+             });
+           }
+           break;
+         }
+       }
+     }
 
-    if (nearHazard !== activeHazardSign) {
-      activeHazardSign = nearHazard;
-      renderSpeedWidgetSign();
-    }
+     if (nearHazard !== activeHazardSign) {
+       activeHazardSign = nearHazard;
+       renderSpeedWidgetSign();
+     }
 
-    // 3) 制限速度の更新（任意登録の速度設定を最優先 → なければ住宅街30km/hルール適用済み道路データ）
-    if (customSpeedOverride !== null) {
-      if (customSpeedOverride !== currentSpeedLimit) {
-        const prevLimit = currentSpeedLimit;
-        currentSpeedLimit = customSpeedOverride;
-        if (!activeHazardSign) renderSpeedWidgetSign();
-        speakWithChime(`社内速度設定により、制限速度が${prevLimit}から${currentSpeedLimit}に変わりました。`, false, true);
-      }
-    } else if (roadSpeedWays.length > 0) {
-      let bestDist = 35, matchedWay = null;
-      for (const way of roadSpeedWays) {
-        const snap = snapToRoute(lat, lng, way.coords);
-        if (snap.distance < bestDist) { bestDist = snap.distance; matchedWay = way; }
-      }
-      if (matchedWay && matchedWay.maxspeed !== currentSpeedLimit) {
-        const prevLimit = currentSpeedLimit;
-        currentSpeedLimit = matchedWay.maxspeed;
-        if (!activeHazardSign) renderSpeedWidgetSign();
-        speakWithChime(matchedWay.isZone30 ? "住宅街エリア、30キロ制限です。" : `制限速度が${prevLimit}から${currentSpeedLimit}に変わりました。`, false, true);
-      }
-    }
+     // 3) 制限速度の更新（任意登録の速度設定を最優先 → なければ住宅街30km/hルール適用済み道路データ）
+     if (customSpeedOverride !== null) {
+       if (customSpeedOverride !== currentSpeedLimit) {
+         const prevLimit = currentSpeedLimit;
+         currentSpeedLimit = customSpeedOverride;
+         if (!activeHazardSign) renderSpeedWidgetSign();
+         speakWithChime(`社内速度設定により、制限速度が${prevLimit}から${currentSpeedLimit}に変わりました。`, false, true);
+       }
+     } else if (roadSpeedWays.length > 0) {
+       let bestDist = 35, matchedWay = null;
+       for (const way of roadSpeedWays) {
+         const snap = snapToRoute(lat, lng, way.coords);
+         if (snap.distance < bestDist) { bestDist = snap.distance; matchedWay = way; }
+       }
+       if (matchedWay && matchedWay.maxspeed !== currentSpeedLimit) {
+         const prevLimit = currentSpeedLimit;
+         currentSpeedLimit = matchedWay.maxspeed;
+         if (!activeHazardSign) renderSpeedWidgetSign();
+         speakWithChime(matchedWay.isZone30 ? "住宅街エリア、30キロ制限です。" : `制限速度が${prevLimit}から${currentSpeedLimit}に変わりました。`, false, true);
+       }
+     }
 
-    // 4) 速度超過アラート（制限速度内に戻るまで中央に表示し続ける）
-    const widget = document.getElementById("speedWidget");
-    if (speedKmh > currentSpeedLimit) {
-      widget.classList.add("overspeed");
-      if (Date.now() >= overspeedDismissedUntil) {
-        const shouldSpeak = Date.now() - lastOverspeedSpoken > 9000;
-        if (shouldSpeak) lastOverspeedSpoken = Date.now();
+     // 4) 速度超過アラート（制限速度内に戻るまで中央に表示し続ける）
+     const widget = document.getElementById("speedWidget");
+     if (speedKmh > currentSpeedLimit) {
+       widget.classList.add("overspeed");
+       if (Date.now() >= overspeedDismissedUntil) {
+         const shouldSpeak = Date.now() - lastOverspeedSpoken > 9000;
+         if (shouldSpeak) lastOverspeedSpoken = Date.now();
 
-        if (!isOverspeedModalActive || shouldSpeak) {
-          showCenterWarning("速度超過しています", {
-            subText: `制限速度 ${currentSpeedLimit} km/h（現在 ${speedKmh} km/h）`,
-            persistent: true,
-            speakText: shouldSpeak ? `速度超過です。${currentSpeedLimit}キロ制限です。` : ""
-          });
-        } else {
-          // モーダル表示中は現在の速度表示だけリアルタイム更新
-          const subEl = document.getElementById("centerWarningSub");
-          if (subEl) subEl.textContent = `制限速度 ${currentSpeedLimit} km/h（現在 ${speedKmh} km/h）`;
-        }
-      }
-    } else {
-      widget.classList.remove("overspeed");
-      overspeedDismissedUntil = 0;
-      if (isOverspeedModalActive) {
-        hideCenterWarning();
-      }
-    }
-  }
+         if (!isOverspeedModalActive || shouldSpeak) {
+           showCenterWarning("速度超過しています", {
+             subText: `制限速度 ${currentSpeedLimit} km/h（現在 ${speedKmh} km/h）`,
+             persistent: true,
+             speakText: shouldSpeak ? `速度超過です。${currentSpeedLimit}キロ制限です。` : ""
+           });
+         } else {
+           const subEl = document.getElementById("centerWarningSub");
+           if (subEl) subEl.textContent = `制限速度 ${currentSpeedLimit} km/h（現在 ${speedKmh} km/h）`;
+         }
+       }
+     } else {
+       widget.classList.remove("overspeed");
+       overspeedDismissedUntil = 0;
+       if (isOverspeedModalActive) {
+         hideCenterWarning();
+       }
+     }
+   }
 
-    document.getElementById("speedLimitSign").addEventListener("click", () => {
+   document.getElementById("speedLimitSign").addEventListener("click", () => {
      if (!isAdminMode) return;
      activeHazardSign = null;
      const prevLimit = currentSpeedLimit;
@@ -3531,7 +3526,7 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
          }
        }
 
-         // 4) スタッフ現在地・向かっている目的地データ（ログイン中・45秒以内の更新のみ表示）
+       // 4) スタッフ現在地・向かっている目的地データ（ログイン中・45秒以内の更新のみ表示）
        const liveMap = new Map();
        rawList.forEach(p => {
          if (p.name && p.name.startsWith(LIVE_LOCATION_PREFIX)) {
@@ -3563,7 +3558,7 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
        });
        renderLiveStaffMarkers();
        if (isAdminMode && document.getElementById("staffLiveSheet").style.display === "block") {
-         openStaffLiveSheet();
+         renderStaffLiveListContent();
        }
        if (isAdminMode && watchedStaffCode) {
          const stillOnline = liveStaffLocations.some(s => s.staffCode === watchedStaffCode);
@@ -3808,12 +3803,11 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
 
    document.getElementById("adminStaffTrackerBtn").addEventListener("click", openStaffLiveSheet);
 
-   function openStaffLiveSheet() {
-     closeSheets();
+   function renderStaffLiveListContent() {
      const container = document.getElementById("staffLiveListContainer");
      container.innerHTML = "";
      if (!liveStaffLocations.length) {
-       container.innerHTML = `<div style="padding:16px; color:#64748b; text-align:center; font-weight:700;">現在ログイン中の配達スタッフ位置情報はまだ受信されていません</div>`;
+       container.innerHTML = `<div style="padding:16px; color:#64748b; text-align:center; font-weight:700;">現在ログイン中の配達スタッフはいません</div>`;
      } else {
        liveStaffLocations.forEach(st => {
          const div = document.createElement("div");
@@ -3833,6 +3827,11 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
          container.appendChild(div);
        });
      }
+   }
+
+   function openStaffLiveSheet() {
+     closeSheets();
+     renderStaffLiveListContent();
      document.getElementById("staffLiveSheet").style.display = "block";
    }
 
@@ -3921,6 +3920,7 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
            lng: String(newLng),
            name: `${LIVE_LOCATION_PREFIX}${targetStaffCode}`,
            memo: JSON.stringify({
+             online: true,
              staffName: staffLabel,
              staffCode: targetStaffCode,
              speedKmh: st ? st.speedKmh : 0,
@@ -4067,17 +4067,17 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
        statusEl.textContent = "⚠️ 転送に失敗しました。通信を確認してください";
      }
    }
-  
-  function escapeHtml(str) {
-    if (str == null) return "";
-    return String(str)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
-  }
-  
+
+   function escapeHtml(str) {
+     if (str == null) return "";
+     return String(str)
+       .replace(/&/g, "&amp;")
+       .replace(/</g, "&lt;")
+       .replace(/>/g, "&gt;")
+       .replace(/"/g, "&quot;")
+       .replace(/'/g, "&#39;");
+   }
+
    function parsePinExtra(memoRaw) {
      if (!memoRaw) return { text: "" };
      const idx = memoRaw.indexOf("||JSON:");
