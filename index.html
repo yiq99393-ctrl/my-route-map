@@ -715,7 +715,7 @@
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.6.1</div>
+     <div>Ver 3.6.2</div>
    </div>
  </div>
 
@@ -3363,16 +3363,6 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
         }
       }
     } else {
-      widget.classList.remove("overspeed");
-      overspeedDismissedUntil = 0;
-      if (isOverspeedModalActive) {
-        hideCenterWarning();
-      }
-    }
-  }
-     });
-
-      } else {
       widget.classList.remove("overspeed");
       overspeedDismissedUntil = 0;
       if (isOverspeedModalActive) {
