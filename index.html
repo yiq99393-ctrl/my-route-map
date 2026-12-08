@@ -715,7 +715,7 @@
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.6.2</div>
+     <div>Ver 3.6.3</div>
    </div>
  </div>
 
@@ -780,7 +780,7 @@
 
  <!-- 右側コントロール縦並び -->
  <div id="rightMapStack">
-   <button class="map-white-circle" id="drawModeBtn" title="道路作成・標識・地図メモ">✏️</button>
+   <button class="map-white-circle" id="drawModeBtn" title="道路作成・標識・地図メモ" style="display:none;">✏️</button>
    <button class="map-white-circle active" id="voiceToggleBtn" title="音声案内">🔊</button>
    <div class="zoom-pill">
      <button class="zoom-btn" id="zoomInBtn" title="拡大">＋</button>
@@ -1216,6 +1216,7 @@
 
    // リアルタイム同期・通知管理
    let syncIntervalTimer = null;
+   let liveHeartbeatTimer = null;
    let lastLocationPushTime = 0;
    let knownCompletedPinIds = null;
    let knownActivePinIds = null;
@@ -1434,10 +1435,21 @@
        knownAdhocCompleteIds = null;
 
        document.getElementById("staffBadgeText").textContent = currentUser;
+       document.getElementById("drawModeBtn").style.display = isAdminMode ? "flex" : "none";
        document.getElementById("bulkImportDictBtn").style.display = isAdminMode ? "inline-block" : "none";
        document.getElementById("adminStaffTrackerBtn").style.display = isAdminMode ? "inline-block" : "none";
        document.getElementById("loginOverlay").style.display = "none";
        document.getElementById("loginError").textContent = "";
+
+       if (liveHeartbeatTimer) clearInterval(liveHeartbeatTimer);
+       if (!isAdminMode) {
+         liveHeartbeatTimer = setInterval(() => {
+           if (currentUser && !isAdminMode && userPos && document.visibilityState === "visible") {
+             pushLiveLocationToGas(userPos.lat, userPos.lng, userPos.speedKmh || 0, true);
+           }
+         }, 12000);
+       }
+
        initApp();
      } else {
        document.getElementById("loginError").textContent = "スタッフコードが正しくありません";
@@ -1445,6 +1457,8 @@
    });
 
    document.getElementById("logoutBtn").addEventListener("click", () => {
+     sendOfflineStatusToGas();
+     if (liveHeartbeatTimer) { clearInterval(liveHeartbeatTimer); liveHeartbeatTimer = null; }
      stopNavigation();
      cancelRoutePreview();
      stopSimulation();
@@ -1455,11 +1469,12 @@
      currentUser = null;
      currentStaffCode = null;
      isAdminMode = false;
+     document.getElementById("drawModeBtn").style.display = "none";
      document.getElementById("staffCodeInput").value = "";
      closeSheets();
      document.getElementById("loginOverlay").style.display = "flex";
    });
-
+  
    // ==========================================
    // 5. 地図初期化（MapLibre GL JS ＋ 地図同色カスタム道路レイヤー）
    // ==========================================
@@ -1839,8 +1854,8 @@
    // ==========================================
    // 6. お絵描き・道路作成・標識登録 ＆ 微調整モード（誤操作防止ロック）
    // ==========================================
-   document.getElementById("drawModeBtn").addEventListener("click", () => {
-     if (isNavigating || isPreviewingRoute) return;
+     document.getElementById("drawModeBtn").addEventListener("click", () => {
+     if (!isAdminMode || isNavigating || isPreviewingRoute) return;
      closeSheets();
      isDrawMode = true;
      isFineAdjustMode = false;
@@ -2213,6 +2228,17 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
      annotationMarkers.forEach(m => m.remove());
      annotationMarkers = [];
 
+     // 管理者以外は地図上に速度設定・標識・図形を表示しない（音声・ポップアップ案内のみ動作）
+     if (!isAdminMode) {
+       const emptyFC = { type: "FeatureCollection", features: [] };
+       ["custom-speedzones", "custom-roads", "custom-annotations", "custom-buildings", "custom-markers"].forEach(src => {
+         if (map.getSource(src)) map.getSource(src).setData(emptyFC);
+       });
+       return;
+     }
+
+     const roadFeatures = [];
+
      const roadFeatures = [];
      const speedzoneFeatures = [];
      const annotationFeatures = [];
@@ -2480,8 +2506,46 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
      );
    }
 
+     function sendOfflineStatusToGas() {
+     if (!currentStaffCode || isAdminMode) return;
+     const payload = JSON.stringify({
+       action: "save",
+       id: `live_loc_${currentStaffCode}`,
+       lat: "0",
+       lng: "0",
+       name: `${LIVE_LOCATION_PREFIX}${currentStaffCode}`,
+       memo: JSON.stringify({
+         online: false,
+         staffName: currentUser || "",
+         staffCode: currentStaffCode,
+         ts: 0
+       }),
+       staff: currentUser || "",
+       updated: new Date().toLocaleString("ja-JP")
+     });
+     try {
+       if (navigator.sendBeacon) {
+         navigator.sendBeacon(GAS_URL, new Blob([payload], { type: "text/plain;charset=UTF-8" }));
+       } else {
+         fetch(GAS_URL, { method: "POST", body: payload, keepalive: true });
+       }
+     } catch (e) {}
+   }
+
+   window.addEventListener("pagehide", sendOfflineStatusToGas);
+   window.addEventListener("beforeunload", sendOfflineStatusToGas);
+   document.addEventListener("visibilitychange", () => {
+     if (!currentUser || isAdminMode) return;
+     if (document.visibilityState === "hidden") {
+       sendOfflineStatusToGas();
+     } else if (document.visibilityState === "visible" && userPos) {
+       pushLiveLocationToGas(userPos.lat, userPos.lng, userPos.speedKmh || 0, true);
+     }
+   });
+
    async function pushLiveLocationToGas(lat, lng, speedKmh, forceImmediate = false) {
-     if (!currentUser || !currentStaffCode) return;
+     if (!currentUser || !currentStaffCode || isAdminMode) return;
+     if (document.visibilityState === "hidden") return;
      if (!forceImmediate && Date.now() - lastLocationPushTime < 8000) return;
      lastLocationPushTime = Date.now();
      try {
@@ -2494,6 +2558,7 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
            lng: String(lng),
            name: `${LIVE_LOCATION_PREFIX}${currentStaffCode}`,
            memo: JSON.stringify({
+             online: true,
              staffName: currentUser,
              staffCode: currentStaffCode,
              speedKmh: speedKmh || 0,
@@ -3371,8 +3436,8 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
     }
   }
 
-   document.getElementById("speedLimitSign").addEventListener("click", () => {
-
+    document.getElementById("speedLimitSign").addEventListener("click", () => {
+     if (!isAdminMode) return;
      activeHazardSign = null;
      const prevLimit = currentSpeedLimit;
      currentSpeedLimit = LIMIT_CYCLE[(LIMIT_CYCLE.indexOf(currentSpeedLimit) + 1) % LIMIT_CYCLE.length];
@@ -3466,7 +3531,7 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
          }
        }
 
-       // 4) スタッフ現在地・向かっている目的地データ
+         // 4) スタッフ現在地・向かっている目的地データ（ログイン中・45秒以内の更新のみ表示）
        const liveMap = new Map();
        rawList.forEach(p => {
          if (p.name && p.name.startsWith(LIVE_LOCATION_PREFIX)) {
@@ -3479,7 +3544,8 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
            const info = JSON.parse(row.memo || "{}");
            const lat = parseFloat(row.lat);
            const lng = parseFloat(row.lng);
-           if (!isNaN(lat) && !isNaN(lng) && info.staffCode !== currentStaffCode) {
+           const isOnline = info.online !== false && info.ts && (Date.now() - Number(info.ts) <= 45000);
+           if (isOnline && !isNaN(lat) && !isNaN(lng) && (lat !== 0 || lng !== 0) && info.staffCode !== currentStaffCode) {
              liveStaffLocations.push({
                lat,
                lng,
@@ -3496,8 +3562,17 @@ document.getElementById("finishCurrentSpeedZoneBtn").addEventListener("click", (
          } catch (e) {}
        });
        renderLiveStaffMarkers();
+       if (isAdminMode && document.getElementById("staffLiveSheet").style.display === "block") {
+         openStaffLiveSheet();
+       }
        if (isAdminMode && watchedStaffCode) {
-         updateAdminWatchedStaffView();
+         const stillOnline = liveStaffLocations.some(s => s.staffCode === watchedStaffCode);
+         if (!stillOnline) {
+           stopAdminStaffWatch();
+           showLiveToast("ℹ️ 監視中のスタッフがアプリを閉じたため監視を終了しました");
+         } else {
+           updateAdminWatchedStaffView();
+         }
        }
 
        // 5) 配達ピン ＆ 検索辞書
