@@ -684,11 +684,7 @@
  </style>
 </head>
 <body>
- <script>
-window.onerror = function(msg, url, line, col) {
-  alert("エラー発生 (" + line + "行目): " + msg);
-};
-</script>
+ 
 
  <!-- 初回起動時 同意画面オーバーレイ -->
  <div id="consentOverlay">
@@ -759,7 +755,7 @@ window.onerror = function(msg, url, line, col) {
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.6.8</div>
+     <div>Ver 3.6.9</div>
    </div>
  </div>
 
@@ -5326,7 +5322,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
      executeSearch(text, true);
    }
 
-   // 右側ボタン・汎用関数
+ // 右側ボタン・汎用関数
    document.getElementById("zoomInBtn").addEventListener("click", () => { if (map) map.zoomIn({ duration: 250 }); });
    document.getElementById("zoomOutBtn").addEventListener("click", () => { if (map) map.zoomOut({ duration: 250 }); });
    document.getElementById("locateBtn").addEventListener("click", () => {
@@ -5342,9 +5338,6 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
        });
      }
    });
-     followUser = true;
-     if (userPos && map) map.easeTo({ center: [userPos.lng, userPos.lat], zoom: 17.5, duration: 500 });
-   });
    document.getElementById("voiceToggleBtn").addEventListener("click", (e) => {
      voiceEnabled = !voiceEnabled;
      e.target.textContent = voiceEnabled ? "🔊" : "🔇";
@@ -5353,7 +5346,6 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
    document.getElementById("rerouteBtn").addEventListener("click", () => triggerReroute());
    document.getElementById("syncBtn").addEventListener("click", () => fetchPins());
    document.getElementById("endNavBtn").addEventListener("click", () => stopNavigation());
-
    function closeSheets() {
      document.querySelectorAll(".modal-sheet").forEach(el => el.style.display = "none");
    }
