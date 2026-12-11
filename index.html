@@ -684,6 +684,11 @@
  </style>
 </head>
 <body>
+ <script>
+window.onerror = function(msg, url, line, col) {
+  alert("エラー発生 (" + line + "行目): " + msg);
+};
+</script>
 
  <!-- 初回起動時 同意画面オーバーレイ -->
  <div id="consentOverlay">
@@ -754,7 +759,7 @@
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.6.7</div>
+     <div>Ver 3.6.8</div>
    </div>
  </div>
 
