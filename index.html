@@ -643,6 +643,40 @@
    @media (orientation: landscape) {
      #mainBottomDock, #routePreviewBar { max-width: 420px; left: 12px; right: auto; }
    }
+   /* 建物タップ時の住所ポップアップ */
+  .building-addr-popup .maplibregl-popup-content {
+    border-radius: 12px;
+    padding: 10px 14px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.22);
+    border: 2px solid #cbd5e1;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+    max-width: 260px;
+  }
+  .building-addr-title {
+    font-size: 11px;
+    font-weight: 800;
+    color: #64748b;
+    margin-bottom: 3px;
+  }
+  .building-addr-text {
+    font-size: 14px;
+    font-weight: 900;
+    color: #0f172a;
+    line-height: 1.4;
+    word-break: break-all;
+  }
+  .building-addr-nav-btn {
+    margin-top: 8px;
+    width: 100%;
+    background: #0284c7;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
  </style>
 </head>
 <body>
@@ -984,11 +1018,11 @@
       地図タップで不要な道路・建物を背景色で塗りつぶして隠します（全スタッフ共有）
     </div>
      <div class="draw-colors" id="buildingColorRow">
-      <div class="color-dot selected" data-color="#3b82f6" style="background:#3b82f6;"></div>
+      <div class="color-dot selected" data-color="#d9d0c9" title="地図と同じ色" style="background:#d9d0c9; border:1.5px solid #94a3b8;"></div>
+      <div class="color-dot" data-color="#3b82f6" style="background:#3b82f6;"></div>
       <div class="color-dot" data-color="#84cc16" style="background:#84cc16;"></div>
       <div class="color-dot" data-color="#facc15" style="background:#facc15;"></div>
       <div class="color-dot" data-color="#f87171" style="background:#f87171;"></div>
-      <div class="color-dot" data-color="#a855f7" style="background:#a855f7;"></div>
     </div>
      <div class="slider-row">
        <span style="width:46px;">横幅</span>
@@ -1287,6 +1321,31 @@
   let isSatelliteMode = false;
   let wasSatelliteBeforeRoadTool = false;
   const ERASER_BG_COLOR = "#f2efe9"; // 通常地図の背景色
+  const MAP_BUILDING_FILL_COLOR = "#d9d0c9"; // 地図上の建物と同じ塗り色
+  const MAP_BUILDING_LINE_COLOR = "#bfb5ab"; // 地図上の建物と同じ枠線色
+
+  // 同じ住所・同じ完了状態の重複ピンを自動排除する関数
+  function deduplicatePins(pinList) {
+    if (!Array.isArray(pinList)) return [];
+    const seen = new Map();
+    for (const p of pinList) {
+      if (!p) continue;
+      // 共有アノテーション用レコードは除外せず保持
+      if (p.name === ANNOTATION_PIN_NAME || p.id === "shared_annotations_v1") {
+        seen.set("shared_annotations_v1", p);
+        continue;
+      }
+      const normAddr = String(p.name || p.address || "").replace(/\s+/g, "").trim();
+      const statusKey = p.done || p.completed ? "1" : "0";
+      const staffKey = String(p.staff || "全員").trim();
+      const key = normAddr ? `${normAddr}_${statusKey}_${staffKey}` : String(p.id || Math.random());
+
+      // 同じキーがあれば最新のものを残して重複を潰す
+      seen.set(key, p);
+    }
+    return Array.from(seen.values());
+  }
+
   let isDrawMode = false;
    let isFineAdjustMode = false;
    let activeDrawTool = "road";
@@ -1564,7 +1623,7 @@
           }
         });
 
-        // 建物ぬり図形（全スタッフ表示）
+       // 建物ぬり図形（地図上の建物と同じ色・質感で全スタッフ表示）
         map.addSource("custom-buildings", {
           type: "geojson",
           data: { type: "FeatureCollection", features: [] }
@@ -1573,13 +1632,19 @@
           id: "custom-buildings-fill",
           type: "fill",
           source: "custom-buildings",
-          paint: { "fill-color": ["get", "color"], "fill-opacity": 0.65 }
+          paint: {
+            "fill-color": ["coalesce", ["get", "color"], MAP_BUILDING_FILL_COLOR],
+            "fill-opacity": 0.96
+          }
         });
-        map.addLayer({
+         map.addLayer({
           id: "custom-buildings-line",
           type: "line",
           source: "custom-buildings",
-          paint: { "line-color": ["get", "color"], "line-width": 2.5 }
+          paint: {
+            "line-color": ["coalesce", ["get", "lineColor"], MAP_BUILDING_LINE_COLOR],
+            "line-width": 1.2
+          }
         });
 
         // 速度区間ライン＆ラベル（管理者のみ表示）
@@ -1691,7 +1756,54 @@
 
         renderAnnotations();
       });
+      
+  // 建物のホバー時カーソル変更
+        map.on("mouseenter", "custom-buildings-fill", () => {
+          if (!isDrawMode) map.getCanvas().style.cursor = "pointer";
+        });
+        map.on("mouseleave", "custom-buildings-fill", () => {
+          map.getCanvas().style.cursor = "";
+        });
 
+        // 建物をタップしたときに登録住所をポップアップ表示
+        map.on("click", "custom-buildings-fill", (e) => {
+          if (isDrawMode) return; // 描画モード中は誤作動防止
+          const feat = e.features && e.features[0];
+          if (!feat) return;
+
+          const addr = (feat.properties && feat.properties.address) ? String(feat.properties.address).trim() : "";
+          const cLat = Number(feat.properties && feat.properties.centerLat);
+          const cLng = Number(feat.properties && feat.properties.centerLng);
+
+          if (!addr) return; // 住所未登録の建物は何もしない
+
+          const container = document.createElement("div");
+          container.innerHTML = `
+            <div class="building-addr-title">🏢 登録住所・建物名</div>
+            <div class="building-addr-text"></div>
+            ${(!isNaN(cLat) && !isNaN(cLng)) ? `<button type="button" class="building-addr-nav-btn">▲ ここへナビ</button>` : ""}
+          `;
+          container.querySelector(".building-addr-text").textContent = addr;
+
+          const popup = new maplibregl.Popup({
+            closeButton: true,
+            closeOnClick: true,
+            className: "building-addr-popup",
+            offset: 8
+          })
+            .setLngLat(e.lngLat)
+            .setDOMContent(container)
+            .addTo(map);
+
+          const navBtn = container.querySelector(".building-addr-nav-btn");
+          if (navBtn && typeof startNavigationTo === "function") {
+            navBtn.addEventListener("click", () => {
+              popup.remove();
+              startNavigationTo(cLat, cLng, addr);
+            });
+          }
+        });
+      
        map.on("dragstart", () => { followUser = false; });
 
        map.on("click", (e) => {
@@ -2018,19 +2130,25 @@
     exitDrawMode();
   });
 
-  document.querySelectorAll(".draw-tab").forEach(tab => {
+   document.querySelectorAll(".draw-tab").forEach(tab => {
     tab.addEventListener("click", () => {
       document.querySelectorAll(".draw-tab").forEach(t => t.classList.remove("active"));
       tab.classList.add("active");
       const prevTool = activeDrawTool;
       activeDrawTool = tab.dataset.tool;
 
-      // ツール切替時は別の道路・建物と勝手につながらないよう選択状態を必ずリセット
       activeRoadEditIndex = -1;
       activeSpeedZoneEditIndex = -1;
       selectedAnnotationIndex = -1;
 
-      // 道路作成タブの時だけ自動で航空写真モードに切替
+      // 建物タブに切り替えたときはデフォルト色を「地図と同じ建物色」にリセット
+      if (activeDrawTool === "building") {
+        activeDrawColor = MAP_BUILDING_FILL_COLOR;
+        document.querySelectorAll("#buildingColorRow .color-dot").forEach(d => {
+          d.classList.toggle("selected", d.dataset.color === MAP_BUILDING_FILL_COLOR);
+        });
+      }
+
       if (activeDrawTool === "road") {
         setSatelliteMode(true);
       } else if (prevTool === "road") {
@@ -2041,7 +2159,7 @@
       renderAnnotations();
     });
   });
-
+  
   // 道路の制限速度チップ切替
   document.querySelectorAll("#roadSpeedChips .speed-chip").forEach(chip => {
     chip.addEventListener("click", () => {
@@ -2233,14 +2351,21 @@
         renderAnnotations();
       }
     } else if (activeDrawTool === "building" || activeDrawTool === "eraser") {
-      // 既存の建物・道路と結合しない独立したポリゴンとして新規追加
+      let buildingAddress = "";
+      if (activeDrawTool === "building") {
+        const inputAddr = prompt("この建物に登録する住所・建物名を入力してください（不要な場合は空欄でOK）：");
+        if (inputAddr === null) return; // キャンセル時は配置しない
+        buildingAddress = inputAddr.trim();
+      }
+
       const wMeters = parseInt(document.getElementById("shapeWidthSlider").value, 10);
       const hMeters = parseInt(document.getElementById("shapeHeightSlider").value, 10);
       const angle = parseInt(document.getElementById("shapeAngleSlider").value, 10);
       const coords = buildRotatedRectangleCoords(lat, lng, wMeters, hMeters, angle);
       mapAnnotations.push({
         type: activeDrawTool,
-        color: activeDrawTool === "eraser" ? ERASER_BG_COLOR : activeDrawColor,
+        color: activeDrawTool === "eraser" ? ERASER_BG_COLOR : (activeDrawColor || MAP_BUILDING_FILL_COLOR),
+        address: buildingAddress,
         centerLat: lat,
         centerLng: lng,
         wMeters,
@@ -2253,7 +2378,7 @@
       renderAnnotations();
     }
   }
-
+  
    function buildRotatedRectangleCoords(lat, lng, wMeters, hMeters, angleDeg) {
      const rad = (angleDeg * Math.PI) / 180;
      const cosA = Math.cos(rad);
@@ -2373,11 +2498,25 @@
           });
         }
 
-      // 2. 全スタッフ共有表示：作成した建物 ＆ 消した道路・建物（背景色塗りつぶし）
+        // 2. 全スタッフ共有表示：作成した建物 ＆ 消した道路・建物（背景色塗りつぶし）
       } else if ((item.type === "building" || item.type === "eraser") && item.coords) {
+        const isMapDefaultColor = !item.color || item.color === MAP_BUILDING_FILL_COLOR;
+        const fillColor = item.type === "eraser"
+          ? ERASER_BG_COLOR
+          : (isMapDefaultColor ? MAP_BUILDING_FILL_COLOR : item.color);
+        const lineColor = item.type === "eraser"
+          ? ERASER_BG_COLOR
+          : (isMapDefaultColor ? MAP_BUILDING_LINE_COLOR : item.color);
+
         const polyFeature = {
           type: "Feature",
-          properties: { color: item.type === "eraser" ? ERASER_BG_COLOR : (item.color || "#facc15") },
+          properties: {
+            color: fillColor,
+            lineColor: lineColor,
+            address: item.address || "",
+            centerLat: item.centerLat || "",
+            centerLng: item.centerLng || ""
+          },
           geometry: { type: "Polygon", coordinates: [item.coords] }
         };
         if (item.type === "eraser") {
@@ -2397,6 +2536,14 @@
             e.stopPropagation();
             selectedAnnotationIndex = idx;
             syncSlidersToSelectedBuilding();
+            // 微調整モードで建物ハンドルをタップしたときも住所の登録・編集ができる
+            if (item.type === "building") {
+              const editedAddr = prompt("この建物の登録住所・建物名を編集：", item.address || "");
+              if (editedAddr !== null) {
+                item.address = editedAddr.trim();
+                saveAnnotationsLocal();
+              }
+            }
             renderAnnotations();
           });
 
@@ -3556,9 +3703,9 @@
    async function fetchPins(isBackgroundSync = false) {
      try {
        const res = await fetch(GAS_URL);
-       const data = await res.json();
-       const rawList = Array.isArray(data) ? data : (data.items || []);
-
+       const rawData = await res.json();
+       const data = Array.isArray(rawData) ? deduplicatePins(rawData) : rawData;
+       if (data && Array.isArray(data.pins)) data.pins = deduplicatePins(data.pins);
        // 1) 共有カスタム道路・標識・お絵描き図形
        const annoRows = rawList.filter(p => p.name === ANNOTATION_PIN_NAME);
        const sharedAnnoRow = annoRows.length > 0 ? annoRows[annoRows.length - 1] : null;
