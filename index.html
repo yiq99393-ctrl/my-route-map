@@ -275,6 +275,9 @@
      transition: top 0.2s;
    }
    body.nav-active #rightMapStack { top: calc(env(safe-area-inset-top, 24px) + 132px); }
+    body.draw-active #rightMapStack {
+     top: calc(env(safe-area-inset-top, 12px) + 58px);
+   }
    body.nav-active #drawModeBtn,
    body.nav-active #voiceToggleBtn,
    body.nav-active #rerouteBtn { display: none !important; }
@@ -750,7 +753,7 @@
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.6.5</div>
+     <div>Ver 3.6.6</div>
    </div>
  </div>
 
@@ -1069,7 +1072,14 @@
      </div>
    </div>
    <button type="button" id="cardCompleteToggleBtn" class="btn-complete">✅ 配達完了にする</button>
-   <div id="packageCardsContainer"></div>
+   <div id="adminCardDispatchBox" style="display:none; background:#f0f9ff; border:1.5px solid #38bdf8; border-radius:12px; padding:10px; margin-bottom:10px;">
+     <div style="font-size:12px; font-weight:900; color:#0369a1; margin-bottom:6px;">📡 この行き先をスタッフへ転送</div>
+     <div style="display:flex; gap:6px; align-items:center;">
+       <select id="cardDispatchStaffSelect" class="form-select" style="margin-bottom:0; flex:1; padding:8px 10px; font-size:13px;"></select>
+       <button type="button" id="cardDispatchSendBtn" class="solid-teal-btn" style="background:#0284c7; padding:9px 14px; font-size:13px; white-space:nowrap;">転送する</button>
+     </div>
+   </div> 
+  <div id="packageCardsContainer"></div>
    <div class="btn-row">
      <button class="close-btn" style="width:auto; padding:0 16px; border-radius:12px;" onclick="closeSheets()">閉じる</button>
      <button class="btn-primary" id="addMoreRoomBtn">＋ この建物に部屋・メモを追加</button>
@@ -1141,6 +1151,14 @@
        ✅ この場所で配達完了を管理者へ通知
      </button>
    </div>
+  <div id="adminPinDispatchBox" style="display:none; background:#f0f9ff; border:1.5px solid #38bdf8; border-radius:12px; padding:10px; margin-top:8px;">
+     <div style="font-size:12px; font-weight:900; color:#0369a1; margin-bottom:6px;">📡 この場所を行き先としてスタッフへ転送</div>
+     <div style="display:flex; gap:6px; align-items:center;">
+       <select id="pinSheetDispatchStaffSelect" class="form-select" style="margin-bottom:0; flex:1; padding:8px 10px; font-size:13px;"></select>
+       <button type="button" id="pinSheetDispatchSendBtn" class="solid-teal-btn" style="background:#0284c7; padding:9px 14px; font-size:13px; white-space:nowrap;">転送する</button>
+     </div>
+   </div>
+  
    <div class="btn-row" id="adminDictBtnRow" style="display:none; margin-top:6px;">
      <button class="outline-teal-btn" id="saveSearchDictBtn" style="width:100%; border-color:#0284c7; color:#0284c7;">
        📚 検索辞書として登録（地図にピンを出さない）
@@ -1526,7 +1544,7 @@
        knownAdhocCompleteIds = null;
 
        document.getElementById("staffBadgeText").textContent = currentUser;
-       document.getElementById("drawModeBtn").style.display = isAdminMode ? "flex" : "none";
+       document.getElementById("drawModeBtn").style.display = "flex";
        document.getElementById("bulkImportDictBtn").style.display = isAdminMode ? "inline-block" : "none";
        document.getElementById("adminStaffTrackerBtn").style.display = isAdminMode ? "inline-block" : "none";
        document.getElementById("loginOverlay").style.display = "none";
@@ -1571,7 +1589,7 @@
    // ==========================================
    function initApp() {
      if (!map) {
-       map = new maplibregl.Map({
+       map.on("click", "custom-buildings-fill({
          container: "map",
          style: {
            version: 8,
