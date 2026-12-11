@@ -750,7 +750,7 @@
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.6.4</div>
+     <div>Ver 3.6.5</div>
    </div>
  </div>
 
@@ -1324,27 +1324,48 @@
   const MAP_BUILDING_FILL_COLOR = "#d9d0c9"; // 地図上の建物と同じ塗り色
   const MAP_BUILDING_LINE_COLOR = "#bfb5ab"; // 地図上の建物と同じ枠線色
 
-  // 同じ住所・同じ完了状態の重複ピンを自動排除する関数
+  // すでに登録済みの青い建物（#3b82f6）を地図と同じ建物色（#d9d0c9）へ変換する
+  function convertLegacyBlueBuildings() {
+    if (!Array.isArray(mapAnnotations)) return false;
+    let changed = false;
+    mapAnnotations.forEach(item => {
+      if (item && item.type === "building" && (!item.color || item.color.toLowerCase() === "#3b82f6")) {
+        item.color = MAP_BUILDING_FILL_COLOR;
+        changed = true;
+      }
+    });
+    if (changed && typeof saveAnnotationsLocal === "function") {
+      saveAnnotationsLocal();
+    }
+    return changed;
+  }
+
+  // 同じ住所・同じ部屋・同じ完了状態の重複ピンを自動排除する関数
   function deduplicatePins(pinList) {
     if (!Array.isArray(pinList)) return [];
     const seen = new Map();
     for (const p of pinList) {
       if (!p) continue;
-      // 共有アノテーション用レコードは除外せず保持
-      if (p.name === ANNOTATION_PIN_NAME || p.id === "shared_annotations_v1") {
-        seen.set("shared_annotations_v1", p);
+      if (
+        p.name === ANNOTATION_PIN_NAME ||
+        p.id === "shared_annotations_v1" ||
+        (p.name && (p.name.startsWith(LIVE_LOCATION_PREFIX) || p.name.startsWith(DISPATCH_CMD_PREFIX) || p.name.startsWith(ADHOC_COMPLETE_PREFIX)))
+      ) {
+        seen.set(String(p.id || p.name), p);
         continue;
       }
-      const normAddr = String(p.name || p.address || "").replace(/\s+/g, "").trim();
-      const statusKey = p.done || p.completed ? "1" : "0";
-      const staffKey = String(p.staff || "全員").trim();
-      const key = normAddr ? `${normAddr}_${statusKey}_${staffKey}` : String(p.id || Math.random());
+      const meta = typeof parsePinExtra === "function" ? parsePinExtra(p.memo) : {};
+      const normAddr = String(p.name || meta.address || "").replace(/\s+/g, "").trim();
+      const normRoom = String(meta.room || "").replace(/\s+/g, "").trim();
+      const statusKey = meta.completed ? "1" : "0";
+      const staffKey = String(meta.assignee || p.staff || "全員").trim();
+      const key = normAddr ? `${normAddr}_${normRoom}_${statusKey}_${staffKey}` : String(p.id || Math.random());
 
-      // 同じキーがあれば最新のものを残して重複を潰す
       seen.set(key, p);
     }
     return Array.from(seen.values());
   }
+
 
   let isDrawMode = false;
    let isFineAdjustMode = false;
@@ -1767,7 +1788,7 @@
 
         // 建物をタップしたときに登録住所をポップアップ表示
         map.on("click", "custom-buildings-fill", (e) => {
-          if (isDrawMode) return; // 描画モード中は誤作動防止
+          if (isDrawMode) return;
           const feat = e.features && e.features[0];
           if (!feat) return;
 
@@ -1775,7 +1796,7 @@
           const cLat = Number(feat.properties && feat.properties.centerLat);
           const cLng = Number(feat.properties && feat.properties.centerLng);
 
-          if (!addr) return; // 住所未登録の建物は何もしない
+          if (!addr) return;
 
           const container = document.createElement("div");
           container.innerHTML = `
@@ -1796,14 +1817,14 @@
             .addTo(map);
 
           const navBtn = container.querySelector(".building-addr-nav-btn");
-          if (navBtn && typeof startNavigationTo === "function") {
+          if (navBtn) {
             navBtn.addEventListener("click", () => {
               popup.remove();
-              startNavigationTo(cLat, cLng, addr);
+              openRoutePreview(cLat, cLng, addr);
             });
           }
         });
-      
+
        map.on("dragstart", () => { followUser = false; });
 
        map.on("click", (e) => {
@@ -1823,6 +1844,14 @@
          if (isDrawMode) {
            handleDrawMapClick(lat, lng);
            return;
+         }
+
+         // 住所登録済みの建物をタップした場合はポップアップ表示のみ行い、赤い旗を立てない
+         if (map.getLayer("custom-buildings-fill")) {
+           const hitBuildings = map.queryRenderedFeatures(e.point, { layers: ["custom-buildings-fill"] });
+           if (hitBuildings && hitBuildings.some(f => f.properties && String(f.properties.address || "").trim() !== "")) {
+             return;
+           }
          }
 
          if (selectedFlagMarker) {
@@ -2026,6 +2055,7 @@
   document.getElementById("drawModeBtn").addEventListener("click", () => {
     if (!isAdminMode || isNavigating || isPreviewingRoute) return;
     closeSheets();
+    convertLegacyBlueBuildings();
     isDrawMode = true;
     isFineAdjustMode = false;
     activeRoadEditIndex = -1;
@@ -2500,7 +2530,7 @@
 
         // 2. 全スタッフ共有表示：作成した建物 ＆ 消した道路・建物（背景色塗りつぶし）
       } else if ((item.type === "building" || item.type === "eraser") && item.coords) {
-        const isMapDefaultColor = !item.color || item.color === MAP_BUILDING_FILL_COLOR;
+        const isMapDefaultColor = !item.color || item.color === MAP_BUILDING_FILL_COLOR || item.color.toLowerCase() === "#3b82f6";
         const fillColor = item.type === "eraser"
           ? ERASER_BG_COLOR
           : (isMapDefaultColor ? MAP_BUILDING_FILL_COLOR : item.color);
@@ -3700,12 +3730,13 @@
    // ==========================================
    // 12. データ読込（ピン・検索辞書・共有道路＆標識・スタッフ現在地＆ルート監視・通知）
    // ==========================================
-   async function fetchPins(isBackgroundSync = false) {
+    async function fetchPins(isBackgroundSync = false) {
      try {
        const res = await fetch(GAS_URL);
-       const rawData = await res.json();
-       const data = Array.isArray(rawData) ? deduplicatePins(rawData) : rawData;
-       if (data && Array.isArray(data.pins)) data.pins = deduplicatePins(data.pins);
+       const fetched = await res.json();
+       const rawArray = Array.isArray(fetched) ? fetched : (fetched && Array.isArray(fetched.pins) ? fetched.pins : []);
+       const rawList = deduplicatePins(rawArray);
+
        // 1) 共有カスタム道路・標識・お絵描き図形
        const annoRows = rawList.filter(p => p.name === ANNOTATION_PIN_NAME);
        const sharedAnnoRow = annoRows.length > 0 ? annoRows[annoRows.length - 1] : null;
@@ -3714,6 +3745,7 @@
            const parsed = JSON.parse(sharedAnnoRow.memo);
            if (Array.isArray(parsed)) {
              mapAnnotations = parsed;
+             convertLegacyBlueBuildings();
              saveAnnotationsLocal();
              renderAnnotations();
            }
@@ -3899,7 +3931,14 @@
        })
      });
 
-     if (alsoSavePin) {
+      if (alsoSavePin) {
+       const normPlace = resolvedPlace.replace(/\s+/g, "").trim();
+       const existingCompleted = savedPins.find(p => {
+         const m = parsePinExtra(p.memo);
+         return m.completed && String(p.name || "").replace(/\s+/g, "").trim() === normPlace;
+       });
+       const saveId = existingCompleted ? existingCompleted.id : String(Date.now());
+
        const extraObj = {
          address: resolvedPlace,
          completed: true,
@@ -3910,7 +3949,7 @@
          method: "POST",
          body: JSON.stringify({
            action: "save",
-           id: String(Date.now()),
+           id: saveId,
            lat: String(posLat),
            lng: String(posLng),
            name: resolvedPlace,
@@ -4569,10 +4608,25 @@
    }
 
    document.getElementById("savePinBtn").addEventListener("click", async () => {
-     const id = document.getElementById("editPinId").value || String(Date.now());
+     let id = document.getElementById("editPinId").value;
      const lat = document.getElementById("editPinLat").value;
      const lng = document.getElementById("editPinLng").value;
      const name = document.getElementById("pinNameInput").value.trim() || "名称未設定";
+     const roomVal = document.getElementById("pinRoomInput").value.trim();
+     const plainMemo = document.getElementById("pinMemoInput").value.trim();
+
+     if (!id) {
+       const normName = name.replace(/\s+/g, "").trim();
+       const normRoom = roomVal.replace(/\s+/g, "").trim();
+       const dup = savedPins.find(p => {
+         const m = parsePinExtra(p.memo);
+         return !m.completed &&
+           String(p.name || "").replace(/\s+/g, "").trim() === normName &&
+           String(m.room || "").replace(/\s+/g, "").trim() === normRoom;
+       });
+       id = dup ? dup.id : String(Date.now());
+     }
+
      const plainMemo = document.getElementById("pinMemoInput").value.trim();
 
      const extraObj = {
