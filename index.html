@@ -696,13 +696,13 @@ body.nav-active #speedWidget {
     cursor: pointer;
   }
 /* =========================================================
-     Route Memo クリーンUI統合CSS（夜地図修正・レイヤー統合・レイアウト調整版）
+     Route Memo クリーンUI統合CSS（ルート案内連動・下収納・宅配完了ボタン版）
      ========================================================= */
 
   /* 1. 旧UI・地図上の個別ペン/衛星ボタンを非表示（レイヤーメニューへ統合） */
   #topLeftStack,
   #addressJumpBtn, #mySpotsBtn, #qrBtn,
-  #drawModeBtn, #satelliteBtn, #satBtn, [data-action="satellite"],
+  #drawModeBtn, #satelliteBtn, #satBtn, #satToggleBtn, #satelliteToggleBtn, #mapStyleBtn,
   .dock-action-grid, .dock-section-header, #featuredPinCard,
   #dockCollapseBtn, #menuBtn {
     display: none !important;
@@ -717,15 +717,15 @@ body.nav-active #speedWidget {
     pointer-events: none;
   }
   #navHudTop *, #navHudBottom *, #routePreviewBar * {
-    pointer-events: auto;
+    pointer-events: auto !important;
   }
 
-  /* 2. 夜モードの地図表示（APIキー不要・日本の詳細地図をそのままダーク化） */
+  /* 2. 夜モードの地図表示（検索バー・タブは白のまま維持） */
   body.map-theme-night:not(.satellite-mode) .maplibregl-canvas {
     filter: invert(1) hue-rotate(180deg) brightness(0.86) contrast(1.12);
   }
 
-  /* 3. 右側ボタン（＋・－・現在地・音声）を下部ドックの上にスッキリ配置 */
+  /* 3. 右側ボタン（＋・－・現在地・音声）※収納時やルート時は自動で下に移動 */
   #rightMapStack {
     position: fixed !important;
     top: auto !important;
@@ -737,9 +737,14 @@ body.nav-active #speedWidget {
     align-items: center !important;
     gap: 8px !important;
     pointer-events: auto !important;
+    transition: bottom 0.25s ease;
+  }
+  body.dock-collapsed #rightMapStack,
+  body.route-preview-active #rightMapStack {
+    bottom: 135px !important;
   }
   body.nav-active #rightMapStack {
-    bottom: 120px !important;
+    bottom: 95px !important;
   }
 
   /* 4. 左上コンパス */
@@ -792,7 +797,7 @@ body.nav-active #speedWidget {
   .rm-jutaku-btn { font-size: 10px; font-weight: 900; line-height: 1.15; color: #0f172a; }
   .rm-jutaku-btn.active { background: #0d9488; color: #ffffff; }
 
-  /* 6. 左下：速度計 ＋ 縮尺 ＋ 交通情報OFF（重なり防止調整済） */
+  /* 6. 左下：速度計 ＋ 縮尺 ＋ 交通情報OFF（収納・ルート連動） */
   #rmBottomLeftHud {
     position: fixed;
     left: 12px;
@@ -803,17 +808,30 @@ body.nav-active #speedWidget {
     align-items: flex-start;
     gap: 6px;
     pointer-events: auto !important;
+    transition: bottom 0.25s ease;
   }
   #speedWidget {
     position: fixed !important;
     left: 12px !important;
     bottom: 368px !important;
     z-index: 8300 !important;
-    background: rgba(255, 255, 255, 0.92) !important;
+    background: rgba(255, 255, 255, 0.94) !important;
     color: #0f172a !important;
     padding: 4px 8px !important;
     border-radius: 12px !important;
     box-shadow: 0 2px 8px rgba(0,0,0,0.18) !important;
+    transition: bottom 0.25s ease;
+  }
+  body.dock-collapsed #rmBottomLeftHud,
+  body.route-preview-active #rmBottomLeftHud {
+    bottom: 135px !important;
+  }
+  body.dock-collapsed #speedWidget,
+  body.route-preview-active #speedWidget {
+    bottom: 208px !important;
+  }
+  body.nav-active #speedWidget {
+    bottom: 95px !important;
   }
   .rm-scale-wrap {
     font-size: 11px;
@@ -843,7 +861,7 @@ body.nav-active #speedWidget {
   }
   .rm-traffic-pill.active { background: #0d9488; color: #ffffff; }
 
-  /* 7. 下部ドックシート（完了率バーが下のタブに隠れない高さに調整） */
+  /* 7. 下部白いドックシート（常に白・下に収納可能） */
   #mainBottomDock {
     position: fixed !important;
     left: 0 !important;
@@ -851,12 +869,22 @@ body.nav-active #speedWidget {
     bottom: calc(58px + env(safe-area-inset-bottom, 0px)) !important;
     z-index: 8400 !important;
     background: #ffffff !important;
+    color: #0f172a !important;
     border-radius: 20px 20px 0 0 !important;
     box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.12) !important;
     padding: 8px 14px 12px !important;
-    transform: none !important;
+    transform: translateY(0);
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1) !important;
     pointer-events: auto !important;
   }
+  /* 下に収納した状態（検索バーだけ残す） */
+  #mainBottomDock.collapsed {
+    transform: translateY(calc(100% - 68px)) !important;
+  }
+
+  /* ルート開始確認画面・ナビ案内中は下のドック＆4タブを自動で消す */
+  body.route-preview-active #mainBottomDock,
+  body.route-preview-active #rmBottomTabBar,
   body.nav-active #mainBottomDock,
   body.nav-active #rmBottomTabBar,
   body.nav-active #rmTopLeftCompass,
@@ -864,9 +892,45 @@ body.nav-active #speedWidget {
   body.nav-active #rmBottomLeftHud {
     display: none !important;
   }
-  .dock-search-row {
-    margin-bottom: 8px !important;
+
+  /* ルート開始確認バー（#routePreviewBar）を最前面に出して押せるようにする */
+  #routePreviewBar {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    z-index: 8700 !important;
+    background: #ffffff !important;
+    padding: 14px 16px calc(env(safe-area-inset-bottom, 12px) + 14px) !important;
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.22) !important;
   }
+
+  /* ナビ案内中HUDと「宅配完了」ボタン */
+  #navHudTop {
+    z-index: 8750 !important;
+  }
+  #navHudBottom {
+    z-index: 8750 !important;
+    gap: 6px !important;
+    padding: 10px 12px calc(env(safe-area-inset-bottom, 12px) + 10px) !important;
+  }
+  .rm-nav-done-btn {
+    background: #10b981;
+    color: #ffffff;
+    border: none;
+    padding: 8px 13px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 900;
+    cursor: pointer;
+    white-space: nowrap;
+    box-shadow: 0 2px 6px rgba(16, 185, 129, 0.35);
+  }
+  .rm-nav-done-btn:active {
+    background: #059669;
+  }
+
+  .dock-search-row { margin-bottom: 8px !important; }
   .dock-search-wrap {
     display: flex !important;
     align-items: center !important;
@@ -940,7 +1004,7 @@ body.nav-active #speedWidget {
   .rm-stats-card .cnt-group { display: flex; gap: 10px; font-size: 12px; }
   .rm-stats-card .cnt-group b { font-size: 14px; color: #0f172a; }
 
-  /* 8. 最下部4タブバー */
+  /* 8. 最下部4タブバー（常に白維持） */
   #rmBottomTabBar {
     position: fixed;
     left: 0;
@@ -1019,16 +1083,7 @@ body.nav-active #speedWidget {
   .rm-opt-label { font-size: 11px; font-weight: 800; color: #1e293b; text-align: center; line-height: 1.2; }
   .modal-sheet { z-index: 9200 !important; pointer-events: auto !important; }
 
-  /* 10. 夜間モード時のUIダーク化 */
-  body.map-theme-night #mainBottomDock,
-  body.map-theme-night #rmBottomTabBar {
-    background: #0f172a !important;
-    border-color: #1e293b !important;
-  }
-  body.map-theme-night .rm-deliv-title,
-  body.map-theme-night .rm-5icon-btn span { color: #f8fafc !important; }
-  body.map-theme-night .rm-stats-card { background: #1e293b !important; color: #cbd5e1 !important; }
-  body.map-theme-night .rm-stats-card .cnt-group b { color: #ffffff !important; }
+  /* 10. 夜間モード時の縮尺文字視認性調整 */
   body.map-theme-night .rm-scale-wrap {
     color: #f8fafc !important;
     text-shadow: 0 0 4px #000, 0 0 4px #000 !important;
@@ -1122,7 +1177,7 @@ body.nav-active #speedWidget {
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.7.6</div>
+     <div>Ver 3.7.7</div>
    </div>
  </div>
 
@@ -5735,15 +5790,14 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
    if ("serviceWorker" in navigator) {
      navigator.serviceWorker.register("./sw.js").catch(() => {});
    }
-
 /* =========================================================
-   Route Memo 統合UIスクリプト（夜地図修正・レイヤー統合・管理モード限定版）
+   Route Memo 統合UIスクリプト（ルート開始連動・下収納・宅配完了ボタン版）
    ========================================================= */
 (function initRouteMemoCleanUI() {
   [
     "rmTopLeftCompass", "rmTopRightGroup", "rmBottomLeftHud",
     "rmCleanPanel", "rmBottomTabBar", "rmLayerModal",
-    "rmSearchOverlayScreen", "rmSearchScreenCustomStyle"
+    "rmSearchOverlayScreen", "rmSearchScreenCustomStyle", "rmNavCompleteBtn"
   ].forEach(id => {
     const old = document.getElementById(id);
     if (old) old.remove();
@@ -5753,7 +5807,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   let isTrafficOn = false;
   let mapThemeMode = "auto";
 
-  // 管理モード判定ヘルパー
+  // 管理モード判定
   function checkIsAdminMode() {
     if (typeof isAdmin !== "undefined" && isAdmin) return true;
     const trackerBtn = document.getElementById("adminStaffTrackerBtn");
@@ -5762,6 +5816,15 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     if (adminBar && adminBar.style.display !== "none" && adminBar.style.display !== "") return true;
     return false;
   }
+
+  // 右側スタックに残っている衛星ボタンを確実に隠す
+  document.querySelectorAll("#rightMapStack button").forEach(btn => {
+    const id = (btn.id || "").toLowerCase();
+    const title = (btn.title || btn.getAttribute("aria-label") || "");
+    if (id.includes("sat") || title.includes("衛星") || btn.innerHTML.includes("🛰")) {
+      btn.style.setProperty("display", "none", "important");
+    }
+  });
 
   // 全画面検索用スタイル
   const extraStyle = document.createElement("style");
@@ -5824,8 +5887,6 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   function applyMapTheme() {
     const useNight = mapThemeMode === "night" || (mapThemeMode === "auto" && isNightTimeNow());
     document.body.classList.toggle("map-theme-night", useNight);
-
-    // 以前追加されたエラー原因のタイルレイヤーがあれば削除
     if (typeof map !== "undefined" && map && map.isStyleLoaded()) {
       if (map.getLayer("rm-dark-osm-layer")) map.removeLayer("rm-dark-osm-layer");
       if (map.getSource("rm-dark-osm")) map.removeSource("rm-dark-osm");
@@ -5872,7 +5933,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   `;
   document.body.appendChild(bottomLeft);
 
-  // 下部白いシート内の4ボタン ＋ 配達地点・完了率
+  // 下部白いシート内の4ボタン ＋ 配達地点・完了率 ＋ 下収納動作
   const dock = document.getElementById("mainBottomDock");
   const origInput = document.getElementById("searchInput");
 
@@ -5912,6 +5973,86 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       </div>
     `;
     dock.appendChild(cleanPanel);
+
+    // つまみタップ＆上下スワイプで下に収納・展開
+    const dragArea = dock.querySelector(".dock-drag-area");
+    let touchStartY = 0;
+    if (dragArea) {
+      dragArea.addEventListener("click", () => {
+        const collapsed = dock.classList.toggle("collapsed");
+        document.body.classList.toggle("dock-collapsed", collapsed);
+      });
+      dragArea.addEventListener("touchstart", (e) => {
+        touchStartY = e.touches[0].clientY;
+      }, { passive: true });
+      dragArea.addEventListener("touchend", (e) => {
+        const diff = e.changedTouches[0].clientY - touchStartY;
+        if (Math.abs(diff) > 20) {
+          const shouldCollapse = diff > 0;
+          dock.classList.toggle("collapsed", shouldCollapse);
+          document.body.classList.toggle("dock-collapsed", shouldCollapse);
+        }
+      }, { passive: true });
+    }
+  }
+
+  // ルート案内中ボトムバー（#navHudBottom）に「宅配完了」ボタンを追加
+  const navHudBottom = document.getElementById("navHudBottom");
+  if (navHudBottom) {
+    const doneBtn = document.createElement("button");
+    doneBtn.type = "button";
+    doneBtn.id = "rmNavCompleteBtn";
+    doneBtn.className = "rm-nav-done-btn";
+    doneBtn.textContent = "✓ 宅配完了";
+
+    const endBtn = document.getElementById("endNavBtn");
+    if (endBtn && endBtn.parentNode === navHudBottom) {
+      navHudBottom.insertBefore(doneBtn, endBtn);
+    } else {
+      navHudBottom.appendChild(doneBtn);
+    }
+
+    doneBtn.addEventListener("click", () => {
+      if (typeof savedPins !== "undefined" && Array.isArray(savedPins)) {
+        // 案内中の目的地に最も近い未完了ピンを完了状態にする
+        let targetPin = null;
+        const dest = (typeof currentRouteDest !== "undefined" && currentRouteDest) ? currentRouteDest : null;
+
+        if (dest && Array.isArray(dest)) {
+          let bestDist = Infinity;
+          savedPins.forEach(p => {
+            if (!p || String(p.name || "").startsWith("__")) return;
+            const m = typeof parsePinExtra === "function" ? parsePinExtra(p.memo) : {};
+            if (m.completed) return;
+            const d = Math.hypot((p.lng - dest[0]), (p.lat - dest[1]));
+            if (d < bestDist) { bestDist = d; targetPin = p; }
+          });
+        }
+        if (!targetPin) {
+          targetPin = savedPins.find(p => {
+            if (!p || String(p.name || "").startsWith("__")) return false;
+            const m = typeof parsePinExtra === "function" ? parsePinExtra(p.memo) : {};
+            return !m.completed;
+          });
+        }
+
+        if (targetPin) {
+          const memoStr = String(targetPin.memo || "");
+          if (!memoStr.includes("[DONE]")) {
+            targetPin.memo = memoStr ? `${memoStr} [DONE]` : "[DONE]";
+          }
+          if (typeof savePinsToStorage === "function") savePinsToStorage();
+          if (typeof renderSavedPins === "function") renderSavedPins();
+          if (typeof showLiveToast === "function") {
+            showLiveToast(`✅ 「${targetPin.name || "配達先"}」を宅配完了にしました`);
+          }
+        }
+      }
+
+      // 案内を終了する（次の案内は終了ボタン側・元ロジックに準拠）
+      const endNavBtn = document.getElementById("endNavBtn");
+      if (endNavBtn) endNavBtn.click();
+    });
   }
 
   // 最下部4タブ
@@ -5937,7 +6078,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   `;
   document.body.appendChild(tabBar);
 
-  // レイヤー設定シート（衛星機能・ペン機能統合、雨雲・無料/プラン表現なし）
+  // レイヤー設定シート
   const layerModal = document.createElement("div");
   layerModal.id = "rmLayerModal";
   layerModal.innerHTML = `
@@ -5980,7 +6121,6 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   `;
   document.body.appendChild(layerModal);
 
-  // レイヤー画面を開く際に管理モード限定ボタンの表示/非表示を更新
   function openLayerModalWithRoleCheck() {
     const admin = checkIsAdminMode();
     layerModal.querySelectorAll(".rm-admin-only").forEach(el => {
@@ -6033,7 +6173,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   `;
   document.body.appendChild(searchScreen);
 
-  // 全画面検索と履歴の動作
+  // 全画面検索と履歴
   const soInput = document.getElementById("rmSoInput");
   let historyList = JSON.parse(localStorage.getItem("rm_search_history_v2") || "[]");
 
@@ -6219,7 +6359,6 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     });
   });
 
-  // 衛星・通常・住宅地図切替（レイヤー内）
   layerModal.querySelectorAll("#rmTypeGrp .rm-opt-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       layerModal.querySelectorAll("#rmTypeGrp .rm-opt-btn").forEach(b => b.classList.remove("selected"));
@@ -6232,7 +6371,6 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     });
   });
 
-  // ペン機能（レイヤー内から起動＆管理モード制限）
   layerModal.querySelectorAll("[data-draw]").forEach(btn => {
     btn.addEventListener("click", () => {
       const toolName = btn.dataset.draw;
@@ -6245,7 +6383,6 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       const db = document.getElementById("drawModeBtn");
       if (db) db.click();
       setTimeout(() => {
-        // 一般モード時はパレット内の道路・速度・標識タブも隠す
         document.querySelectorAll(".draw-tab").forEach(tab => {
           const t = tab.dataset.tool || "";
           const txt = tab.textContent || "";
@@ -6258,7 +6395,6 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     });
   });
 
-  // 地図の色（自動・昼・夜）
   layerModal.querySelectorAll("#rmThemeGrp .rm-opt-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       layerModal.querySelectorAll("#rmThemeGrp .rm-opt-btn").forEach(b => b.classList.remove("selected"));
@@ -6268,8 +6404,20 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     });
   });
 
+  // 定期監視：夜モード・ルート開始バー表示判定・収納状態同期・完了率・縮尺
   setInterval(() => {
     applyMapTheme();
+
+    // ルート開始画面（#routePreviewBar）が出ている間は下のバー・タブを自動非表示
+    const previewBar = document.getElementById("routePreviewBar");
+    const isPreviewing = previewBar && window.getComputedStyle(previewBar).display !== "none";
+    document.body.classList.toggle("route-preview-active", Boolean(isPreviewing));
+
+    // ドックの折りたたみ状態同期
+    if (dock) {
+      document.body.classList.toggle("dock-collapsed", dock.classList.contains("collapsed"));
+    }
+
     if (typeof savedPins !== "undefined" && Array.isArray(savedPins)) {
       let u = 0, a = 0, c = 0;
       savedPins.forEach(p => {
@@ -6293,7 +6441,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       document.getElementById("rmScaleText").textContent = m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${m} m`;
       document.getElementById("rmCompassArr").style.transform = `rotate(${-map.getBearing()}deg)`;
     }
-  }, 1000);
+  }, 300);
 })();
 </script>
 </body>
