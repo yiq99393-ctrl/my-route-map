@@ -695,438 +695,349 @@ body.nav-active #speedWidget {
     font-weight: 800;
     cursor: pointer;
   }
-  /* =========================================================
-   Route Memo クリーンUI統合CSS（透明壁解除・iPhone縦＆横CarPlay両対応）
-   ========================================================= */
+ /* =========================================================
+     Route Memo クリーンUI統合CSS（重なり・透明壁完全解消版）
+     ========================================================= */
 
-/* 1. 透明な壁になってタップを奪う旧レイヤーを完全に無害化 */
-.top-bar, .top-overlay, .search-row {
-  pointer-events: none !important;
-  background: transparent !important;
-  box-shadow: none !important;
-}
-#navHudTop, #navHudBottom, #routePreviewBar {
-  pointer-events: none;
-}
-#navHudTop *, #navHudBottom *, #routePreviewBar * {
-  pointer-events: auto;
-}
-
-/* 不要になった旧ボタン類は display:none で壁ごと消去（JSの.click()は有効） */
-#addressJumpBtn, #mySpotsBtn, #menuBtn, #qrBtn,
-.dock-quick-actions, .old-search-btns {
-  display: none !important;
-}
-
-/* 2. 操作ボタン群を確実に最前面へ配置＆タップ有効化 */
-.right-controls,
-#rmTopLeftCompass,
-#rmTopRightGroup,
-#rmBottomLeftHud,
-#mainBottomDock,
-#rmBottomTabBar,
-.modal-sheet,
-#rmLayerModal,
-#rmSearchOverlayScreen {
-  pointer-events: auto !important;
-}
-
-/* 右側ズーム・現在地ボタン */
-.right-controls {
-  position: fixed !important;
-  right: 12px !important;
-  bottom: 275px !important;
-  z-index: 8200 !important;
-  display: flex !important;
-  flex-direction: column !important;
-  gap: 8px !important;
-}
-
-/* 3. 左上コンパス */
-#rmTopLeftCompass {
-  position: fixed;
-  top: calc(env(safe-area-inset-top, 10px) + 10px);
-  left: 12px;
-  z-index: 8300;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.95);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  line-height: 1;
-}
-#rmTopLeftCompass .n-txt {
-  font-size: 9px;
-  font-weight: 900;
-  color: #ef4444;
-}
-#rmTopLeftCompass .n-arr {
-  font-size: 12px;
-  color: #ef4444;
-  transition: transform 0.2s;
-}
-
-/* 4. 右上：レイヤー ＋ 住宅地図ボタン */
-#rmTopRightGroup {
-  position: fixed;
-  top: calc(env(safe-area-inset-top, 10px) + 10px);
-  right: 12px;
-  z-index: 8300;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.rm-circle-white {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  border: none;
-  background: #ffffff;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  padding: 0;
-}
-.rm-jutaku-btn {
-  font-size: 10px;
-  font-weight: 900;
-  line-height: 1.15;
-  color: #0f172a;
-}
-.rm-jutaku-btn.active {
-  background: #0d9488;
-  color: #ffffff;
-}
-
-/* 5. 左下（下部ドックの上）：縮尺 ＋ 交通情報OFF */
-#rmBottomLeftHud {
-  position: fixed;
-  left: 12px;
-  bottom: 275px;
-  z-index: 8300;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-}
-.rm-scale-wrap {
-  font-size: 11px;
-  font-weight: 800;
-  color: #1e293b;
-  text-shadow: 0 0 3px #fff, 0 0 3px #fff;
-  line-height: 1.25;
-}
-.rm-scale-line {
-  width: 78px;
-  height: 5px;
-  border-left: 2px solid #0f172a;
-  border-right: 2px solid #0f172a;
-  border-bottom: 2px solid #0f172a;
-  margin-top: 2px;
-}
-.rm-traffic-pill {
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: none;
-  background: #ffffff;
-  color: #334155;
-  font-size: 12px;
-  font-weight: 800;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-  cursor: pointer;
-}
-.rm-traffic-pill.active {
-  background: #0d9488;
-  color: #ffffff;
-}
-
-/* 6. 下部白いシート（検索バー＋5アイコン＋配達地点） */
-#mainBottomDock {
-  position: fixed !important;
-  left: 0 !important;
-  right: 0 !important;
-  bottom: 58px !important;
-  z-index: 8400 !important;
-  background: #ffffff !important;
-  border-radius: 20px 20px 0 0 !important;
-  box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.1) !important;
-  padding: 10px 14px 12px !important;
-  max-height: none !important;
-}
-.dock-search-wrap {
-  display: flex !important;
-  align-items: center !important;
-  background: #ffffff !important;
-  border: 1.5px solid #cbd5e1 !important;
-  border-radius: 999px !important;
-  height: 44px !important;
-  padding: 0 14px !important;
-  margin-bottom: 10px !important;
-}
-#searchInput {
-  flex: 1 !important;
-  border: none !important;
-  background: transparent !important;
-  font-size: 14px !important;
-  font-weight: 700 !important;
-  color: #0f172a !important;
-  outline: none !important;
-}
-
-.rm-5icon-grid {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 4px;
-  margin-bottom: 10px;
-}
-.rm-5icon-btn {
-  background: none;
-  border: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 2px;
-  cursor: pointer;
-}
-.rm-5icon-btn span {
-  font-size: 11px;
-  font-weight: 800;
-  color: #1e293b;
-}
-
-.rm-deliv-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
-}
-.rm-deliv-title {
-  font-size: 16px;
-  font-weight: 900;
-  color: #0f172a;
-}
-.rm-route-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  border: none;
-  background: #cbd5e1;
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 800;
-  cursor: pointer;
-}
-.rm-route-btn.ready {
-  background: #14b8a6;
-}
-
-.rm-stats-card {
-  background: #f1f5f9;
-  border-radius: 12px;
-  padding: 10px 14px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 13px;
-  font-weight: 800;
-  color: #334155;
-  cursor: pointer;
-}
-.rm-stats-card .rate-val {
-  color: #0d9488;
-  font-size: 16px;
-  font-weight: 900;
-  margin-left: 4px;
-}
-.rm-stats-card .cnt-group {
-  display: flex;
-  gap: 10px;
-  font-size: 12px;
-}
-.rm-stats-card .cnt-group b {
-  font-size: 14px;
-  color: #0f172a;
-}
-
-/* 7. 最下部4タブバー */
-#rmBottomTabBar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: calc(58px + env(safe-area-inset-bottom, 0px));
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  z-index: 8500;
-  background: #ffffff;
-  border-top: 1px solid #e2e8f0;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-}
-.rm-tab-item {
-  border: none;
-  background: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  color: #64748b;
-  font-size: 10px;
-  font-weight: 800;
-  cursor: pointer;
-}
-.rm-tab-item.active {
-  color: #0d9488;
-}
-
-/* 8. レイヤー設定モーダル */
-#rmLayerModal {
-  position: fixed;
-  inset: 0;
-  z-index: 9500;
-  background: #ffffff;
-  display: none;
-  flex-direction: column;
-  padding-top: env(safe-area-inset-top, 10px);
-}
-.rm-layer-head {
-  display: flex;
-  justify-content: flex-end;
-  padding: 6px 14px;
-  border-bottom: 1px solid #f1f5f9;
-}
-.rm-layer-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 12px 16px 40px;
-}
-.rm-sec-title {
-  font-size: 14px;
-  font-weight: 900;
-  color: #0f172a;
-  margin: 14px 0 8px;
-}
-.rm-gray-box {
-  background: #f8fafc;
-  border-radius: 14px;
-  padding: 10px;
-}
-.rm-grid-3 {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-.rm-grid-4 {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-}
-.rm-opt-btn {
-  border: 2px solid transparent;
-  background: #ffffff;
-  border-radius: 12px;
-  padding: 8px 4px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  cursor: pointer;
-}
-.rm-opt-btn.selected {
-  border-color: #14b8a6;
-  background: #f0fdfa;
-}
-.rm-thumb {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
-  font-weight: 900;
-  background: #f1f5f9;
-}
-.rm-thumb.round {
-  border-radius: 50%;
-}
-.rm-opt-label {
-  font-size: 11px;
-  font-weight: 800;
-  color: #1e293b;
-  text-align: center;
-  line-height: 1.2;
-}
-.rm-weather-btn {
-  width: 100%;
-  padding: 12px;
-  border-radius: 14px;
-  border: 2px solid #e2e8f0;
-  background: #ffffff;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 14px;
-  font-weight: 800;
-  cursor: pointer;
-}
-.rm-weather-btn.selected {
-  border-color: #14b8a6;
-  background: #f0fdfa;
-}
-
-/* 9. モーダルシート（リスト・QR・詳細カード）を確実に最前面へ */
-.modal-sheet {
-  z-index: 9200 !important;
-}
-
-/* 10. 夜間モード時のUIダーク化 */
-body.map-theme-night #mainBottomDock,
-body.map-theme-night #rmBottomTabBar {
-  background: #0f172a !important;
-  border-color: #1e293b !important;
-}
-body.map-theme-night .rm-deliv-title,
-body.map-theme-night .rm-5icon-btn span {
-  color: #f8fafc !important;
-}
-body.map-theme-night .rm-stats-card {
-  background: #1e293b !important;
-  color: #cbd5e1 !important;
-}
-body.map-theme-night .rm-stats-card .cnt-group b {
-  color: #ffffff !important;
-}
-
-/* 11. 横画面（CarPlay・PC画面）レイアウト自動調整 */
-@media (orientation: landscape) and (min-width: 700px) {
-  #mainBottomDock {
-    left: 12px !important;
-    right: auto !important;
-    width: 340px !important;
-    bottom: 66px !important;
-    border-radius: 18px !important;
+  /* 1. 旧UIの整理（透明壁化を防止） */
+  #topLeftStack,
+  #addressJumpBtn, #mySpotsBtn, #qrBtn,
+  .dock-action-grid, .dock-section-header, #featuredPinCard {
+    display: none !important;
   }
+
+  .top-bar, .top-overlay, .search-row {
+    pointer-events: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  #navHudTop, #navHudBottom, #routePreviewBar {
+    pointer-events: none;
+  }
+  #navHudTop *, #navHudBottom *, #routePreviewBar * {
+    pointer-events: auto;
+  }
+
+  /* 2. 右側ボタン（＋・－・現在地・お絵描き）を右下へ移動し、右上ボタンと分離 */
+  #rightMapStack {
+    position: fixed !important;
+    top: auto !important;
+    bottom: 275px !important;
+    right: 12px !important;
+    z-index: 8250 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 8px !important;
+    pointer-events: auto !important;
+  }
+  body.nav-active #rightMapStack {
+    bottom: 120px !important;
+  }
+
+  /* 3. 左上コンパス */
+  #rmTopLeftCompass {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 10px) + 10px);
+    left: 12px;
+    z-index: 8300;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.95);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    line-height: 1;
+    pointer-events: auto !important;
+  }
+  #rmTopLeftCompass .n-txt { font-size: 9px; font-weight: 900; color: #ef4444; }
+  #rmTopLeftCompass .n-arr { font-size: 12px; color: #ef4444; transition: transform 0.2s; }
+
+  /* 4. 右上：レイヤー ＋ 住宅地図ボタン */
+  #rmTopRightGroup {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 10px) + 10px);
+    right: 12px;
+    z-index: 8300;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: auto !important;
+  }
+  .rm-circle-white {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: none;
+    background: #ffffff;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+  }
+  .rm-jutaku-btn { font-size: 10px; font-weight: 900; line-height: 1.15; color: #0f172a; }
+  .rm-jutaku-btn.active { background: #0d9488; color: #ffffff; }
+
+  /* 5. 左下：縮尺 ＋ 交通情報OFF（速度計はそのすぐ上に配置） */
   #rmBottomLeftHud {
-    left: 366px !important;
-    bottom: 68px !important;
+    position: fixed;
+    left: 12px;
+    bottom: 275px;
+    z-index: 8300;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    pointer-events: auto !important;
   }
-  .right-controls {
-    bottom: 68px !important;
+  #speedWidget {
+    left: 12px !important;
+    bottom: 342px !important;
+    z-index: 8300 !important;
   }
-}
- </style>
+  .rm-scale-wrap {
+    font-size: 11px;
+    font-weight: 800;
+    color: #1e293b;
+    text-shadow: 0 0 3px #fff, 0 0 3px #fff;
+    line-height: 1.25;
+  }
+  .rm-scale-line {
+    width: 78px;
+    height: 5px;
+    border-left: 2px solid #0f172a;
+    border-right: 2px solid #0f172a;
+    border-bottom: 2px solid #0f172a;
+    margin-top: 2px;
+  }
+  .rm-traffic-pill {
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: none;
+    background: #ffffff;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 800;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    cursor: pointer;
+  }
+  .rm-traffic-pill.active { background: #0d9488; color: #ffffff; }
+
+  /* 6. 下部白いシート（検索バー＋5アイコン＋配達地点） */
+  #mainBottomDock {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 58px !important;
+    z-index: 8400 !important;
+    background: #ffffff !important;
+    border-radius: 20px 20px 0 0 !important;
+    box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.1) !important;
+    padding: 10px 14px 12px !important;
+    transform: none !important;
+    pointer-events: auto !important;
+  }
+  body.nav-active #mainBottomDock,
+  body.nav-active #rmBottomTabBar,
+  body.nav-active #rmTopLeftCompass,
+  body.nav-active #rmTopRightGroup,
+  body.nav-active #rmBottomLeftHud {
+    display: none !important;
+  }
+  .dock-search-wrap {
+    display: flex !important;
+    align-items: center !important;
+    background: #ffffff !important;
+    border: 1.5px solid #cbd5e1 !important;
+    border-radius: 999px !important;
+    height: 44px !important;
+    padding: 0 14px !important;
+    margin-bottom: 10px !important;
+    cursor: pointer !important;
+  }
+  #searchInput {
+    flex: 1 !important;
+    border: none !important;
+    background: transparent !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    color: #0f172a !important;
+    outline: none !important;
+  }
+  .rm-5icon-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+    margin-bottom: 10px;
+  }
+  .rm-5icon-btn {
+    background: none;
+    border: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 2px;
+    cursor: pointer;
+  }
+  .rm-5icon-btn span { font-size: 11px; font-weight: 800; color: #1e293b; }
+  .rm-deliv-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .rm-deliv-title { font-size: 16px; font-weight: 900; color: #0f172a; }
+  .rm-route-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: none;
+    background: #cbd5e1;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .rm-route-btn.ready { background: #14b8a6; }
+  .rm-stats-card {
+    background: #f1f5f9;
+    border-radius: 12px;
+    padding: 10px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 800;
+    color: #334155;
+    cursor: pointer;
+  }
+  .rm-stats-card .rate-val { color: #0d9488; font-size: 16px; font-weight: 900; margin-left: 4px; }
+  .rm-stats-card .cnt-group { display: flex; gap: 10px; font-size: 12px; }
+  .rm-stats-card .cnt-group b { font-size: 14px; color: #0f172a; }
+
+  /* 7. 最下部4タブバー */
+  #rmBottomTabBar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(58px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    z-index: 8500;
+    background: #ffffff;
+    border-top: 1px solid #e2e8f0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    pointer-events: auto !important;
+  }
+  .rm-tab-item {
+    border: none;
+    background: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    color: #64748b;
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .rm-tab-item.active { color: #0d9488; }
+
+  /* 8. レイヤー設定モーダル＆各種モーダルシート */
+  #rmLayerModal {
+    position: fixed;
+    inset: 0;
+    z-index: 9500;
+    background: #ffffff;
+    display: none;
+    flex-direction: column;
+    padding-top: env(safe-area-inset-top, 10px);
+    pointer-events: auto !important;
+  }
+  .rm-layer-head { display: flex; justify-content: flex-end; padding: 6px 14px; border-bottom: 1px solid #f1f5f9; }
+  .rm-layer-body { flex: 1; overflow-y: auto; padding: 12px 16px 40px; }
+  .rm-sec-title { font-size: 14px; font-weight: 900; color: #0f172a; margin: 14px 0 8px; }
+  .rm-gray-box { background: #f8fafc; border-radius: 14px; padding: 10px; }
+  .rm-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .rm-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .rm-opt-btn {
+    border: 2px solid transparent;
+    background: #ffffff;
+    border-radius: 12px;
+    padding: 8px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+  }
+  .rm-opt-btn.selected { border-color: #14b8a6; background: #f0fdfa; }
+  .rm-thumb {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 900;
+    background: #f1f5f9;
+  }
+  .rm-thumb.round { border-radius: 50%; }
+  .rm-opt-label { font-size: 11px; font-weight: 800; color: #1e293b; text-align: center; line-height: 1.2; }
+  .rm-weather-btn {
+    width: 100%;
+    padding: 12px;
+    border-radius: 14px;
+    border: 2px solid #e2e8f0;
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .rm-weather-btn.selected { border-color: #14b8a6; background: #f0fdfa; }
+  .modal-sheet { z-index: 9200 !important; pointer-events: auto !important; }
+
+  /* 9. 夜間モード時のUIダーク化 */
+  body.map-theme-night #mainBottomDock,
+  body.map-theme-night #rmBottomTabBar {
+    background: #0f172a !important;
+    border-color: #1e293b !important;
+  }
+  body.map-theme-night .rm-deliv-title,
+  body.map-theme-night .rm-5icon-btn span { color: #f8fafc !important; }
+  body.map-theme-night .rm-stats-card { background: #1e293b !important; color: #cbd5e1 !important; }
+  body.map-theme-night .rm-stats-card .cnt-group b { color: #ffffff !important; }
+
+  /* 10. 横画面（CarPlay・PC画面）対応 */
+  @media (orientation: landscape) and (min-width: 700px) {
+    #mainBottomDock {
+      left: 12px !important;
+      right: auto !important;
+      width: 340px !important;
+      bottom: 66px !important;
+      border-radius: 18px !important;
+    }
+    #rmBottomLeftHud { left: 366px !important; bottom: 68px !important; }
+    #speedWidget { left: 366px !important; bottom: 135px !important; }
+    #rightMapStack { bottom: 68px !important; }
+  }
+</style>
 </head>
 <body>
  
@@ -1200,7 +1111,7 @@ body.map-theme-night .rm-stats-card .cnt-group b {
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.7.4</div>
+     <div>Ver 3.7.5</div>
    </div>
  </div>
 
@@ -5815,19 +5726,13 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
    }
 
 /* =========================================================
-   Route Memo 統合UIスクリプト（タッチ貫通修正・全画面検索・完全連動版）
+   Route Memo 統合UIスクリプト（全画面検索・ボタン完全連動版）
    ========================================================= */
-window.addEventListener("error", function (e) {
-  console.error("JS Error:", e.message, "line:", e.lineno);
-});
-
 (function initRouteMemoCleanUI() {
-  // 重複生成防止
   [
     "rmTopLeftCompass", "rmTopRightGroup", "rmBottomLeftHud",
     "rmCleanPanel", "rmBottomTabBar", "rmLayerModal",
-    "rmSearchOverlayScreen", "rmNavGoalPin", "rmNavMidBar",
-    "rmForceFixStyle"
+    "rmSearchOverlayScreen", "rmSearchScreenCustomStyle"
   ].forEach(id => {
     const old = document.getElementById(id);
     if (old) old.remove();
@@ -5836,156 +5741,60 @@ window.addEventListener("error", function (e) {
   let isJutakuOn = false;
   let isTrafficOn = false;
   let isRainOn = false;
-  let mapThemeMode = "auto"; // "auto" | "day" | "night"
+  let mapThemeMode = "auto";
 
-  // --- タッチブロック強制解除＆全画面検索・HUD配置CSS ---
-  const fixStyle = document.createElement("style");
-  fixStyle.id = "rmForceFixStyle";
-  fixStyle.textContent = `
-    /* 透明レイヤーがタップを奪う現象を完全に防止 */
-    #navHudTop, #navHudBottom, #routePreviewBar, .top-bar, .search-row, .top-overlay {
-      pointer-events: none;
-    }
-    #navHudTop *, #navHudBottom *, #routePreviewBar *,
-    .right-controls, .right-controls *,
-    #zoomInBtn, #zoomOutBtn, #locateBtn, #voiceToggleBtn, #rerouteBtn, #syncBtn, #endNavBtn,
-    #mainBottomDock, #mainBottomDock *,
-    #rmTopLeftCompass, #rmTopLeftCompass *,
-    #rmTopRightGroup, #rmTopRightGroup *,
-    #rmBottomLeftHud, #rmBottomLeftHud *,
-    #rmBottomTabBar, #rmBottomTabBar *,
-    #rmLayerModal, #rmLayerModal *,
-    #rmSearchOverlayScreen, #rmSearchOverlayScreen *,
-    .modal-sheet, .modal-sheet * {
+  // 全画面検索用スタイル
+  const extraStyle = document.createElement("style");
+  extraStyle.id = "rmSearchScreenCustomStyle";
+  extraStyle.textContent = `
+    #rmSearchOverlayScreen {
+      position: fixed !important; inset: 0 !important;
+      width: 100% !important; height: 100% !important;
+      z-index: 9900 !important; background: #ffffff !important;
+      display: none; flex-direction: column;
+      padding-top: calc(env(safe-area-inset-top, 12px) + 10px);
       pointer-events: auto !important;
     }
-
-    /* 操作ボタンを確実に最前面へ */
-    .right-controls {
-      z-index: 8200 !important;
-    }
-    #rmTopLeftCompass, #rmTopRightGroup, #rmBottomLeftHud {
-      z-index: 8300 !important;
-    }
-    #mainBottomDock {
-      z-index: 8400 !important;
-    }
-    #rmBottomTabBar {
-      z-index: 8500 !important;
-    }
-    .modal-sheet {
-      z-index: 9200 !important;
-    }
-    #rmLayerModal {
-      z-index: 9500 !important;
-    }
-
-    /* 全画面検索オーバーレイ */
-    #rmSearchOverlayScreen {
-      position: fixed !important;
-      inset: 0 !important;
-      width: 100% !important;
-      height: 100% !important;
-      z-index: 9900 !important;
-      background: #ffffff !important;
-      display: none;
-      flex-direction: column;
-      padding-top: calc(env(safe-area-inset-top, 12px) + 10px);
-    }
-    .rm-so-top {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 0 12px 12px;
-    }
+    .rm-so-top { display: flex; align-items: center; gap: 8px; padding: 0 12px 12px; }
     .rm-so-side-btn {
-      width: 38px;
-      height: 38px;
-      border: none;
-      background: none;
-      font-size: 26px;
-      font-weight: 600;
-      color: #1e293b;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      padding: 0;
-      flex-shrink: 0;
+      width: 38px; height: 38px; border: none; background: none;
+      font-size: 26px; font-weight: 600; color: #1e293b;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; padding: 0; flex-shrink: 0;
     }
     .rm-so-pill {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 24px;
-      height: 44px;
-      padding: 0 14px;
-      background: #ffffff;
+      flex: 1; display: flex; align-items: center; gap: 8px;
+      border: 1.5px solid #cbd5e1; border-radius: 24px;
+      height: 44px; padding: 0 14px; background: #ffffff;
       box-shadow: 0 1px 4px rgba(0,0,0,0.04);
     }
     .rm-so-pill input {
-      flex: 1;
-      border: none;
-      background: transparent;
-      font-size: 16px;
-      font-weight: 600;
-      color: #0f172a;
-      outline: none;
-      min-width: 0;
+      flex: 1; border: none; background: transparent;
+      font-size: 16px; font-weight: 600; color: #0f172a; outline: none; min-width: 0;
     }
     .rm-so-4grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      padding: 8px 16px 14px;
-      border-bottom: 1px solid #f1f5f9;
-      text-align: center;
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      padding: 8px 16px 14px; border-bottom: 1px solid #f1f5f9; text-align: center;
     }
     .rm-so-qbtn {
-      background: none;
-      border: none;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-      cursor: pointer;
-      padding: 6px 4px;
+      background: none; border: none; display: flex; flex-direction: column;
+      align-items: center; gap: 6px; cursor: pointer; padding: 6px 4px;
     }
-    .rm-so-qbtn span {
-      font-size: 11px;
-      font-weight: 800;
-      color: #1e293b;
-    }
-    .rm-so-body {
-      flex: 1;
-      overflow-y: auto;
-      padding: 14px 20px;
-    }
+    .rm-so-qbtn span { font-size: 11px; font-weight: 800; color: #1e293b; }
+    .rm-so-body { flex: 1; overflow-y: auto; padding: 14px 20px; }
     .rm-so-hist-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 14px;
-      font-weight: 900;
-      color: #0f172a;
-      margin-bottom: 10px;
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 14px; font-weight: 900; color: #0f172a; margin-bottom: 10px;
     }
     .rm-so-hist-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 13px 2px;
-      border-bottom: 1px solid #f1f5f9;
-      font-size: 15px;
-      font-weight: 700;
-      color: #1e293b;
-      cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 13px 2px; border-bottom: 1px solid #f1f5f9;
+      font-size: 15px; font-weight: 700; color: #1e293b; cursor: pointer;
     }
   `;
-  document.head.appendChild(fixStyle);
+  document.head.appendChild(extraStyle);
 
-  // --- A. 夜自動黒モード ---
+  // 夜自動黒モード
   function isNightTimeNow() {
     const h = new Date().getHours();
     const m = new Date().getMinutes();
@@ -5995,7 +5804,6 @@ window.addEventListener("error", function (e) {
   function applyMapTheme() {
     const useNight = mapThemeMode === "night" || (mapThemeMode === "auto" && isNightTimeNow());
     document.body.classList.toggle("map-theme-night", useNight);
-
     if (typeof map === "undefined" || !map || !map.isStyleLoaded()) return;
 
     if (!map.getSource("rm-dark-osm")) {
@@ -6006,30 +5814,12 @@ window.addEventListener("error", function (e) {
         attribution: "© OpenStreetMap © CARTO"
       });
       const beforeLayer = map.getLayer("satellite") ? "satellite" : undefined;
-      map.addLayer({
-        id: "rm-dark-osm-layer",
-        type: "raster",
-        source: "rm-dark-osm",
-        layout: { visibility: "none" }
-      }, beforeLayer);
+      map.addLayer({ id: "rm-dark-osm-layer", type: "raster", source: "rm-dark-osm", layout: { visibility: "none" } }, beforeLayer);
     }
-
     map.setLayoutProperty("rm-dark-osm-layer", "visibility", useNight ? "visible" : "none");
-
-    if (map.getLayer("custom-roads-fill")) {
-      map.setPaintProperty("custom-roads-fill", "line-color", useNight ? "#475569" : "#ffffff");
-      map.setPaintProperty("custom-roads-casing", "line-color", useNight ? "#1e293b" : "#c8c4bc");
-    }
-    if (map.getLayer("custom-erasers-fill")) {
-      map.setPaintProperty("custom-erasers-fill", "fill-color", useNight ? "#0b0f19" : "#f2efe9");
-    }
-    if (map.getLayer("custom-buildings-fill")) {
-      map.setPaintProperty("custom-buildings-fill", "fill-color", useNight ? "#1e293b" : ["coalesce", ["get", "color"], "#e2e8f0"]);
-      map.setPaintProperty("custom-buildings-line", "line-color", useNight ? "#334155" : ["coalesce", ["get", "lineColor"], "#94a3b8"]);
-    }
   }
 
-  // --- B. 左上コンパス ---
+  // 左上コンパス
   const compass = document.createElement("div");
   compass.id = "rmTopLeftCompass";
   compass.innerHTML = `<span class="n-txt">N</span><span class="n-arr" id="rmCompassArr">▲</span>`;
@@ -6038,7 +5828,7 @@ window.addEventListener("error", function (e) {
   });
   document.body.appendChild(compass);
 
-  // --- C. 右上：レイヤー ＋ 住宅地図OFF ---
+  // 右上：レイヤー ＋ 住宅地図OFF
   const topRight = document.createElement("div");
   topRight.id = "rmTopRightGroup";
   topRight.innerHTML = `
@@ -6056,7 +5846,7 @@ window.addEventListener("error", function (e) {
   `;
   document.body.appendChild(topRight);
 
-  // --- D. 左下：縮尺 ＋ 交通情報OFF ---
+  // 左下：縮尺 ＋ 交通情報OFF
   const bottomLeft = document.createElement("div");
   bottomLeft.id = "rmBottomLeftHud";
   bottomLeft.innerHTML = `
@@ -6069,7 +5859,7 @@ window.addEventListener("error", function (e) {
   `;
   document.body.appendChild(bottomLeft);
 
-  // --- E. 下部白いシート内の5ボタン ＋ 配達地点・完了率 ---
+  // 下部白いシート内の5ボタン ＋ 配達地点・完了率
   const dock = document.getElementById("mainBottomDock");
   const origInput = document.getElementById("searchInput");
 
@@ -6115,7 +5905,7 @@ window.addEventListener("error", function (e) {
     dock.appendChild(cleanPanel);
   }
 
-  // --- F. 最下部4タブ ---
+  // 最下部4タブ
   const tabBar = document.createElement("nav");
   tabBar.id = "rmBottomTabBar";
   tabBar.innerHTML = `
@@ -6138,7 +5928,7 @@ window.addEventListener("error", function (e) {
   `;
   document.body.appendChild(tabBar);
 
-  // --- G. レイヤー設定シート ---
+  // レイヤー設定シート
   const layerModal = document.createElement("div");
   layerModal.id = "rmLayerModal";
   layerModal.innerHTML = `
@@ -6153,25 +5943,10 @@ window.addEventListener("error", function (e) {
           <button type="button" class="rm-opt-btn" data-type="address"><div class="rm-thumb" style="background:#f3e8ff;">🏘️</div><span class="rm-opt-label">住所</span></button>
           <button type="button" class="rm-opt-btn" data-type="satellite"><div class="rm-thumb" style="background:#1e293b;">🛰️</div><span class="rm-opt-label">航空衛星</span></button>
           <button type="button" class="rm-opt-btn" data-type="paper"><div class="rm-thumb" style="background:#fefce8;">📄</div><span class="rm-opt-label">紙地図 (β)</span></button>
-          <div style="grid-column:span 2;background:#e6f7f5;border-radius:12px;padding:10px;display:flex;flex-direction:column;justify-content:center;">
-            <b style="font-size:12px;">地理把握に便利な情報量の多い地図</b>
-            <span style="font-size:11px;font-weight:800;color:#0d9488;margin-top:3px;">全モード無料で切り替え可能</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="rm-sec-title">地図に追加する情報</div>
-      <div class="rm-gray-box">
-        <div class="rm-grid-3">
-          <button type="button" class="rm-opt-btn selected" id="rmShortcutToggleBtn">
-            <div class="rm-thumb" style="color:#0284c7;">↪️</div>
-            <span class="rm-opt-label">抜け道</span>
-          </button>
         </div>
       </div>
 
       <div class="rm-sec-title">My宅配マップ</div>
-      <div style="font-size:12px;color:#475569;margin:-4px 0 8px;font-weight:600;">宅配に必要な情報を自由に書き込みできます。（無料）</div>
       <div class="rm-gray-box">
         <div class="rm-grid-4">
           <button type="button" class="rm-opt-btn" data-draw="stamp"><div class="rm-thumb">🛑</div><span class="rm-opt-label">スタンプ</span></button>
@@ -6190,40 +5965,6 @@ window.addEventListener("error", function (e) {
         </div>
       </div>
 
-      <div class="rm-sec-title">ピンの形状</div>
-      <div class="rm-gray-box">
-        <div class="rm-grid-3" id="rmPinShapeGrp">
-          <button type="button" class="rm-opt-btn selected" data-pshape="default"><div class="rm-thumb" style="color:#ef4444;">📍1</div><span class="rm-opt-label">デフォルト</span></button>
-          <button type="button" class="rm-opt-btn" data-pshape="pin"><div class="rm-thumb">📌1</div><span class="rm-opt-label">ピン留め</span></button>
-          <button type="button" class="rm-opt-btn" data-pshape="bubble"><div class="rm-thumb">💬1</div><span class="rm-opt-label">吹き出し</span></button>
-        </div>
-      </div>
-
-      <div class="rm-sec-title">ピンの情報</div>
-      <div class="rm-gray-box">
-        <div class="rm-grid-3" id="rmPinInfoGrp">
-          <button type="button" class="rm-opt-btn selected" data-pinfo="full"><div class="rm-thumb" style="font-size:12px;">全表示</div><span class="rm-opt-label">全表示</span></button>
-          <button type="button" class="rm-opt-btn" data-pinfo="icon"><div class="rm-thumb" style="font-size:16px;">📍1</div><span class="rm-opt-label">アイコン<br>のみ</span></button>
-          <button type="button" class="rm-opt-btn" data-pinfo="none"><div class="rm-thumb" style="opacity:0.4;font-size:16px;">📍</div><span class="rm-opt-label">表示しない</span></button>
-        </div>
-      </div>
-
-      <div class="rm-sec-title">交通規制・サポート機能（無料）</div>
-      <div class="rm-gray-box">
-        <div class="rm-grid-4" id="rmOvGrp">
-          <button type="button" class="rm-opt-btn"><div class="rm-thumb round" style="font-size:18px;">🚻⛽</div><span class="rm-opt-label">スポット<br>表示</span></button>
-          <button type="button" class="rm-opt-btn"><div class="rm-thumb round">🚦</div><span class="rm-opt-label">渋滞線</span></button>
-          <button type="button" class="rm-opt-btn"><div class="rm-thumb round">⛔</div><span class="rm-opt-label">進入禁止</span></button>
-          <button type="button" class="rm-opt-btn"><div class="rm-thumb round" style="font-size:12px;color:#0d9488;">ZONE<br>30</div><span class="rm-opt-label">ゾーン 30</span></button>
-          <button type="button" class="rm-opt-btn"><div class="rm-thumb round" style="font-size:12px;color:#dc2626;">3.3m<br>2.2m</div><span class="rm-opt-label">高さ・幅<br>重さ制限</span></button>
-          <button type="button" class="rm-opt-btn"><div class="rm-thumb round">🚛🚫</div><span class="rm-opt-label">車種別<br>通行止め</span></button>
-          <button type="button" class="rm-opt-btn"><div class="rm-thumb round" style="font-size:12px;">2.3m</div><span class="rm-opt-label">幅員</span></button>
-          <button type="button" class="rm-opt-btn"><div class="rm-thumb round" style="font-size:18px;color:#ec4899;">🅿️✕</div><span class="rm-opt-label">駐停車禁止</span></button>
-          <button type="button" class="rm-opt-btn"><div class="rm-thumb round" style="font-size:18px;color:#a855f7;">🚫P</div><span class="rm-opt-label">駐車禁止</span></button>
-          <button type="button" class="rm-opt-btn"><div class="rm-thumb round" style="font-size:11px;color:#0284c7;">〒049<br>-5721</div><span class="rm-opt-label">郵便番号<br>地図</span></button>
-        </div>
-      </div>
-
       <div class="rm-sec-title">便利な地図</div>
       <button type="button" id="rmRainToggleBtn" class="rm-weather-btn">
         <span style="font-size:26px;">🌧️</span>
@@ -6233,7 +5974,7 @@ window.addEventListener("error", function (e) {
   `;
   document.body.appendChild(layerModal);
 
-  // --- H. 全画面検索オーバーレイ ---
+  // 全画面検索オーバーレイ
   const searchScreen = document.createElement("div");
   searchScreen.id = "rmSearchOverlayScreen";
   searchScreen.innerHTML = `
@@ -6277,7 +6018,7 @@ window.addEventListener("error", function (e) {
   `;
   document.body.appendChild(searchScreen);
 
-  // --- I. 全画面検索と履歴の動作 ---
+  // 全画面検索と履歴の動作
   const soInput = document.getElementById("rmSoInput");
   let historyList = JSON.parse(localStorage.getItem("rm_search_history_v2") || "[]");
 
@@ -6315,10 +6056,7 @@ window.addEventListener("error", function (e) {
   }
 
   function openSearchScreen(e, hintText) {
-    if (e) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
+    if (e) { e.preventDefault(); e.stopPropagation(); }
     if (origInput) origInput.blur();
     soInput.placeholder = hintText || "検索";
     soInput.value = origInput ? origInput.value : "";
@@ -6333,11 +6071,8 @@ window.addEventListener("error", function (e) {
     addSearchHistory(q);
     soInput.blur();
     searchScreen.style.display = "none";
-
     if (origInput) origInput.value = q;
-    if (typeof executeSearch === "function") {
-      executeSearch(q, false);
-    }
+    if (typeof executeSearch === "function") executeSearch(q, false);
   }
 
   if (typeof handleQrData === "function") {
@@ -6392,7 +6127,6 @@ window.addEventListener("error", function (e) {
     });
   });
 
-  // --- J. 元機能への確実な呼び出しヘルパー ---
   function triggerQrAction() {
     const btn = document.getElementById("qrBtn");
     if (btn) btn.click();
@@ -6421,17 +6155,13 @@ window.addEventListener("error", function (e) {
 
   document.getElementById("rmSoMicBtn").addEventListener("click", () => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) {
-      alert("このブラウザは音声入力に対応していません");
-      return;
-    }
+    if (!SR) { alert("このブラウザは音声入力に対応していません"); return; }
     const r = new SR();
     r.lang = "ja-JP";
     r.onresult = (ev) => submitToOriginalSearch(ev.results[0][0].transcript);
     r.start();
   });
 
-  // --- K. 各ボタンの連動 ---
   document.getElementById("rmJutakuBtn").addEventListener("click", () => {
     isJutakuOn = !isJutakuOn;
     document.getElementById("rmJutakuBtn").classList.toggle("active", isJutakuOn);
@@ -6448,12 +6178,8 @@ window.addEventListener("error", function (e) {
     e.currentTarget.classList.toggle("active", isTrafficOn);
   });
 
-  document.getElementById("rmLayerOpenBtn").addEventListener("click", () => {
-    layerModal.style.display = "flex";
-  });
-  document.getElementById("rmCloseLayerBtn").addEventListener("click", () => {
-    layerModal.style.display = "none";
-  });
+  document.getElementById("rmLayerOpenBtn").addEventListener("click", () => { layerModal.style.display = "flex"; });
+  document.getElementById("rmCloseLayerBtn").addEventListener("click", () => { layerModal.style.display = "none"; });
 
   document.getElementById("rmCleanAddrBtn").addEventListener("click", (e) => openSearchScreen(e, "住所・建物名・メモで検索"));
   document.getElementById("rmCleanZipBtn").addEventListener("click", (e) => openSearchScreen(e, "郵便番号を入力（例: 049-5721）"));
@@ -6489,15 +6215,6 @@ window.addEventListener("error", function (e) {
     });
   });
 
-  document.getElementById("rmShortcutToggleBtn").addEventListener("click", (e) => {
-    const on = e.currentTarget.classList.toggle("selected");
-    if (typeof map !== "undefined" && map && map.getLayer("custom-roads-fill")) {
-      const vis = on ? "visible" : "none";
-      map.setLayoutProperty("custom-roads-fill", "visibility", vis);
-      map.setLayoutProperty("custom-roads-casing", "visibility", vis);
-    }
-  });
-
   layerModal.querySelectorAll("[data-draw]").forEach(btn => {
     btn.addEventListener("click", () => {
       layerModal.style.display = "none";
@@ -6519,37 +6236,6 @@ window.addEventListener("error", function (e) {
     });
   });
 
-  layerModal.querySelectorAll("#rmPinShapeGrp .rm-opt-btn").forEach(btn => {
-    btn.addEventListener("click", () => {
-      layerModal.querySelectorAll("#rmPinShapeGrp .rm-opt-btn").forEach(b => b.classList.remove("selected"));
-      btn.classList.add("selected");
-      const sh = btn.dataset.pshape;
-      document.querySelectorAll(".num-badge-pin").forEach(el => {
-        el.style.borderRadius = sh === "bubble" ? "7px" : "50%";
-      });
-    });
-  });
-
-  layerModal.querySelectorAll("#rmPinInfoGrp .rm-opt-btn").forEach(btn => {
-    btn.addEventListener("click", () => {
-      layerModal.querySelectorAll("#rmPinInfoGrp .rm-opt-btn").forEach(b => b.classList.remove("selected"));
-      btn.classList.add("selected");
-      const inf = btn.dataset.pinfo;
-      document.querySelectorAll(".num-badge-pin").forEach(el => {
-        el.style.display = inf === "none" ? "none" : "flex";
-      });
-    });
-  });
-
-  layerModal.querySelectorAll("#rmOvGrp .rm-opt-btn").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const on = btn.classList.toggle("selected");
-      if (typeof showLiveToast === "function") {
-        showLiveToast(`「${btn.innerText.replace(/\n/g, "")}」を${on ? "表示" : "非表示"}にしました`);
-      }
-    });
-  });
-
   document.getElementById("rmRainToggleBtn").addEventListener("click", (e) => {
     isRainOn = !isRainOn;
     e.currentTarget.classList.toggle("selected", isRainOn);
@@ -6562,10 +6248,8 @@ window.addEventListener("error", function (e) {
     }
   });
 
-  // 定期更新：夜モード・完了率・縮尺・コンパス
   setInterval(() => {
     applyMapTheme();
-
     if (typeof savedPins !== "undefined" && Array.isArray(savedPins)) {
       let u = 0, a = 0, c = 0;
       savedPins.forEach(p => {
@@ -6582,7 +6266,6 @@ window.addEventListener("error", function (e) {
       document.getElementById("rmCompVal").textContent = c;
       document.getElementById("rmCleanRouteBtn").classList.toggle("ready", (u + a) > 0);
     }
-
     if (typeof map !== "undefined" && map) {
       const z = map.getZoom();
       document.getElementById("rmZoomText").textContent = z.toFixed(1);
@@ -6592,7 +6275,6 @@ window.addEventListener("error", function (e) {
     }
   }, 1000);
 })();
-
- </script>
+</script>
 </body>
 </html>
