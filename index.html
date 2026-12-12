@@ -696,7 +696,7 @@ body.nav-active #speedWidget {
     cursor: pointer;
   }
 /* =========================================================
-     Route Memo クリーンUI統合CSS（住宅地図建物表記・検索連動・マイ宅配実績版）
+     Route Memo クリーンUI統合CSS（枠なし文字スタンプ住宅地図・検索連動・マイ宅配版）
      ========================================================= */
 
   /* 1. 旧UI・個別ボタンの非表示（レイヤーメニューへ統合） */
@@ -725,7 +725,68 @@ body.nav-active #speedWidget {
     filter: invert(0.86) hue-rotate(195deg) saturate(1.6) brightness(1.14) contrast(1.24);
   }
 
-  /* 3. 右側ズーム・現在地ボタン */
+  /* 3. 枠なし文字スタンプ専用オーバーレイレイヤー（UIボタンより下・地図の上に配置） */
+  #rmJutakuStampLayer {
+    position: fixed;
+    inset: 0;
+    z-index: 8100;
+    pointer-events: none;
+    overflow: hidden;
+    display: none;
+  }
+  body.jutaku-map-on #rmJutakuStampLayer {
+    display: block;
+  }
+  .rm-jutaku-stamp {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform: translate(-50%, -50%);
+    pointer-events: auto;
+    background: transparent;
+    border: none;
+    padding: 2px 4px;
+    text-align: center;
+    line-height: 1.15;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .rm-js-name {
+    display: block;
+    font-size: 12px;
+    font-weight: 900;
+    color: #0f172a;
+    text-shadow:
+      -1.5px -1.5px 0 #ffffff,
+       1.5px -1.5px 0 #ffffff,
+      -1.5px  1.5px 0 #ffffff,
+       1.5px  1.5px 0 #ffffff,
+       0      0     4px #ffffff;
+  }
+  .rm-js-banchi {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 900;
+    color: #c026d3;
+    text-shadow:
+      -1.5px -1.5px 0 #ffffff,
+       1.5px -1.5px 0 #ffffff,
+      -1.5px  1.5px 0 #ffffff,
+       1.5px  1.5px 0 #ffffff,
+       0      0     4px #ffffff;
+  }
+  body.map-theme-night .rm-js-name {
+    color: #f8fafc;
+    text-shadow: -1.5px -1.5px 0 #0f172a, 1.5px -1.5px 0 #0f172a, -1.5px 1.5px 0 #0f172a, 1.5px 1.5px 0 #0f172a;
+  }
+  body.map-theme-night .rm-js-banchi {
+    color: #f0abfc;
+    text-shadow: -1.5px -1.5px 0 #0f172a, 1.5px -1.5px 0 #0f172a, -1.5px 1.5px 0 #0f172a, 1.5px 1.5px 0 #0f172a;
+  }
+
+  /* 4. 右側ズーム・現在地ボタン */
   #rightMapStack {
     position: fixed !important;
     top: auto !important;
@@ -747,7 +808,7 @@ body.nav-active #speedWidget {
     bottom: 95px !important;
   }
 
-  /* 4. 左上コンパス */
+  /* 5. 左上コンパス */
   #rmTopLeftCompass {
     position: fixed;
     top: calc(env(safe-area-inset-top, 10px) + 10px);
@@ -770,7 +831,7 @@ body.nav-active #speedWidget {
   #rmTopLeftCompass .n-arr { font-size: 12px; color: #ef4444; transition: transform 0.2s; }
   body.route-preview-active #rmTopLeftCompass { display: none !important; }
 
-  /* 5. 右上：レイヤー ＋ 住宅地図ボタン ＋ 住宅登録ミニボタン */
+  /* 6. 右上：レイヤー ＋ 住宅地図ボタン ＋ 番地登録ボタン */
   #rmTopRightGroup {
     position: fixed;
     top: calc(env(safe-area-inset-top, 10px) + 10px);
@@ -821,7 +882,7 @@ body.nav-active #speedWidget {
     gap: 3px;
   }
 
-  /* 6. 住宅建物・番地登録モード操作バー */
+  /* 7. 番地スタンプ配置モード案内バナー */
   #rmJutakuDrawBanner {
     position: fixed;
     top: calc(env(safe-area-inset-top, 10px) + 12px);
@@ -831,10 +892,11 @@ body.nav-active #speedWidget {
     background: rgba(15, 23, 42, 0.94);
     color: #ffffff;
     border-radius: 16px;
-    padding: 10px 12px;
+    padding: 10px 14px;
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
     display: none;
-    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
     gap: 8px;
   }
   .rm-jdb-msg {
@@ -843,24 +905,19 @@ body.nav-active #speedWidget {
     line-height: 1.35;
     color: #f8fafc;
   }
-  .rm-jdb-btns {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-  .rm-jdb-btn {
+  .rm-jdb-btn.cancel {
     border: none;
     border-radius: 10px;
     padding: 6px 11px;
     font-size: 12px;
     font-weight: 900;
     cursor: pointer;
+    background: #ef4444;
+    color: #ffffff;
+    white-space: nowrap;
   }
-  .rm-jdb-btn.primary { background: #14b8a6; color: #ffffff; }
-  .rm-jdb-btn.sub { background: #334155; color: #ffffff; }
-  .rm-jdb-btn.cancel { background: #ef4444; color: #ffffff; }
 
-  /* 7. 左下：速度計 ＋ 縮尺 ＋ 交通情報OFF */
+  /* 8. 左下：速度計 ＋ 縮尺 ＋ 交通情報OFF */
   #rmBottomLeftHud {
     position: fixed;
     left: 12px;
@@ -923,7 +980,7 @@ body.nav-active #speedWidget {
   }
   .rm-traffic-pill.active { background: #0d9488; color: #ffffff; }
 
-  /* 8. ルート確定前の複数パターン選択ヘッダー */
+  /* 9. ルート確定前の複数パターン選択ヘッダー */
   #rmRoutePatternBar {
     position: fixed;
     top: 0;
@@ -984,7 +1041,7 @@ body.nav-active #speedWidget {
   .rm-rp-tab:not(.active) .rm-rp-tab-time { color: #334155; font-size: 14px; }
   .rm-rp-tab-dist { font-size: 11px; font-weight: 700; color: #64748b; }
 
-  /* 9. 下部白いドックシート（常に白・下に収納可能） */
+  /* 10. 下部白いドックシート（常に白・下に収納可能） */
   #mainBottomDock {
     position: fixed !important;
     left: 0 !important;
@@ -1020,7 +1077,7 @@ body.nav-active #speedWidget {
     box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.2) !important;
   }
 
-  /* 10. 縦画面ナビ案内中HUD（車線案内なし・濃い青ステータスに矢印と距離） */
+  /* 11. 縦画面ナビ案内中HUD（車線案内なし・濃い青ステータスに矢印と距離） */
   #navHudTop { z-index: 8750 !important; }
   body.nav-active #navHudTop .nav-sub-strip,
   body.nav-active #navHudTop .nav-lane-bar,
@@ -1143,7 +1200,7 @@ body.nav-active #speedWidget {
   .rm-stats-card .cnt-group { display: flex; gap: 10px; font-size: 12px; }
   .rm-stats-card .cnt-group b { font-size: 14px; color: #0f172a; }
 
-  /* 11. 最下部4タブバー（常に白維持） */
+  /* 12. 最下部4タブバー（常に白維持） */
   #rmBottomTabBar {
     position: fixed;
     left: 0;
@@ -1173,7 +1230,7 @@ body.nav-active #speedWidget {
   }
   .rm-tab-item.active { color: #0d9488; }
 
-  /* 12. レイヤー設定・マイ宅配実績・建物登録モーダル */
+  /* 13. レイヤー設定・マイ宅配実績・文字スタンプ登録モーダル */
   #rmLayerModal, #rmMyTakuhaiModal {
     position: fixed;
     inset: 0;
@@ -1222,7 +1279,6 @@ body.nav-active #speedWidget {
   .rm-opt-label { font-size: 11px; font-weight: 800; color: #1e293b; text-align: center; line-height: 1.2; }
   .modal-sheet { z-index: 9200 !important; pointer-events: auto !important; }
 
-  /* 建物・番地入力ダイアログ */
   #rmJutakuInputOverlay {
     position: fixed;
     inset: 0;
@@ -1264,7 +1320,7 @@ body.nav-active #speedWidget {
   body.satellite-mode .rm-scale-line { border-color: #f8fafc !important; }
 
   /* =========================================================
-     13. 横画面（CarPlayレイアウト：右紺色パネル＋下部全幅白バー）
+     14. 横画面（CarPlayレイアウト：右紺色パネル＋下部全幅白バー）
      ========================================================= */
   @media (orientation: landscape) {
     #mainBottomDock {
@@ -1408,7 +1464,7 @@ body.nav-active #speedWidget {
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.0.0</div>
+     <div>Ver 3.0.1</div>
    </div>
  </div>
 
@@ -6022,7 +6078,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
      navigator.serviceWorker.register("./sw.js").catch(() => {});
    }
 /* =========================================================
-   Route Memo 統合UIスクリプト（住宅地図建物表記・検索ヒット・マイ宅配実績版）
+   Route Memo 統合UIスクリプト（枠なし文字スタンプ住宅地図・検索ヒット・マイ宅配版）
    ========================================================= */
 (function initRouteMemoCleanUI() {
   [
@@ -6030,7 +6086,8 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     "rmCleanPanel", "rmBottomTabBar", "rmLayerModal",
     "rmSearchOverlayScreen", "rmSearchScreenCustomStyle",
     "rmNavCompleteBtn", "rmRoutePatternBar",
-    "rmJutakuDrawBanner", "rmJutakuInputOverlay", "rmMyTakuhaiModal"
+    "rmJutakuDrawBanner", "rmJutakuInputOverlay", "rmMyTakuhaiModal",
+    "rmJutakuStampLayer"
   ].forEach(id => {
     const old = document.getElementById(id);
     if (old) old.remove();
@@ -6042,15 +6099,31 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   let routeCandidates = [];
   let selectedCandidateIdx = 0;
 
-  // 住宅地図（建物ポリゴン＋アパート名・番地）データ
-  let jutakuBuildings = JSON.parse(localStorage.getItem("rm_jutaku_buildings_v1") || "[]");
-  let isJutakuDrawing = false;
-  let drawingCoords = [];
+  // 住宅地図文字スタンプデータ（既存保存データも座標自動変換して表示）
+  let rawBuildings = JSON.parse(localStorage.getItem("rm_jutaku_buildings_v1") || "[]");
+  let jutakuBuildings = rawBuildings.map(b => {
+    const lng = typeof b.lng === "number" ? b.lng : (b.center ? b.center[0] : (b.coords && b.coords[0] ? b.coords[0][0] : 0));
+    const lat = typeof b.lat === "number" ? b.lat : (b.center ? b.center[1] : (b.coords && b.coords[0] ? b.coords[0][1] : 0));
+    return {
+      id: b.id || Date.now() + Math.random(),
+      name: b.name || "",
+      banchi: b.banchi || "",
+      lng,
+      lat
+    };
+  }).filter(b => b.lng !== 0 && b.lat !== 0);
+
+  let isJutakuPlacing = false;
   let editingBuildingId = null;
+  let pendingCoord = null;
 
   // マイ宅配（社員ナンバー別・1日の完了件数ログ）データ
   let currentEmpId = localStorage.getItem("rm_employee_id") || "001";
   let deliveryLogs = JSON.parse(localStorage.getItem("rm_daily_delivery_logs_v1") || "[]");
+
+  function saveJutakuStamps() {
+    localStorage.setItem("rm_jutaku_buildings_v1", JSON.stringify(jutakuBuildings));
+  }
 
   function getTodayStr() {
     const d = new Date();
@@ -6154,7 +6227,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   `;
   document.head.appendChild(extraStyle);
 
-  // 航空写真切替（レイヤーメニュー専用。住宅地図ボタンとは完全分離）
+  // 航空写真切替（レイヤーメニュー専用）
   function setSatelliteOnlyMode(enable) {
     document.body.classList.toggle("satellite-mode", enable);
     if (typeof map === "undefined" || !map || !map.isStyleLoaded()) return;
@@ -6179,178 +6252,67 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   }
 
   // =========================================================
-  // 住宅地図レイヤー（建物の形＋枠内にアパート名・表札＋番地を描画）
+  // 枠なし文字スタンプ専用レイヤー（DOMオーバーレイで100%確実に文字表示）
   // =========================================================
-  function getPolygonCentroid(coords) {
-    if (!coords || !coords.length) return [0, 0];
-    let sx = 0, sy = 0;
-    coords.forEach(c => { sx += c[0]; sy += c[1]; });
-    return [sx / coords.length, sy / coords.length];
+  const stampLayer = document.createElement("div");
+  stampLayer.id = "rmJutakuStampLayer";
+  document.body.appendChild(stampLayer);
+
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
   }
 
-  function buildJutakuGeoJSON() {
-    const polyFeatures = [];
-    const labelFeatures = [];
-
+  function renderJutakuStampElements() {
+    stampLayer.innerHTML = "";
     jutakuBuildings.forEach(b => {
-      if (!b || !Array.isArray(b.coords) || b.coords.length < 3) return;
-      const ring = [...b.coords, b.coords[0]];
-      polyFeatures.push({
-        type: "Feature",
-        properties: { id: b.id, name: b.name || "", banchi: b.banchi || "" },
-        geometry: { type: "Polygon", coordinates: [ring] }
+      const el = document.createElement("div");
+      el.className = "rm-jutaku-stamp";
+      el.dataset.sid = String(b.id);
+      el.innerHTML = `
+        ${b.name ? `<span class="rm-js-name">${escapeHtml(b.name)}</span>` : ""}
+        ${b.banchi ? `<span class="rm-js-banchi">${escapeHtml(b.banchi)}</span>` : ""}
+      `;
+      el.addEventListener("click", (e) => {
+        if (isJutakuPlacing) return;
+        e.stopPropagation();
+        openJutakuInputModal([b.lng, b.lat], b);
       });
-
-      const center = b.center || getPolygonCentroid(b.coords);
-      labelFeatures.push({
-        type: "Feature",
-        properties: { id: b.id, name: b.name || "", banchi: b.banchi || "" },
-        geometry: { type: "Point", coordinates: center }
-      });
+      stampLayer.appendChild(el);
     });
-
-    return {
-      polys: { type: "FeatureCollection", features: polyFeatures },
-      labels: { type: "FeatureCollection", features: labelFeatures }
-    };
+    updateJutakuStampPositions();
   }
 
-  function buildDrawingPreviewGeoJSON() {
-    const features = [];
-    if (drawingCoords.length >= 3) {
-      features.push({
-        type: "Feature",
-        geometry: { type: "Polygon", coordinates: [[...drawingCoords, drawingCoords[0]]] }
-      });
-    } else if (drawingCoords.length === 2) {
-      features.push({
-        type: "Feature",
-        geometry: { type: "LineString", coordinates: drawingCoords }
-      });
+  function updateJutakuStampPositions() {
+    if (!isJutakuOn || typeof map === "undefined" || !map) return;
+    const z = map.getZoom();
+    // 広域ズームアウト時は文字の重なりを防ぐため自動非表示（ズーム15.2以上で表示）
+    if (z < 15.2) {
+      stampLayer.style.visibility = "hidden";
+      return;
     }
-    drawingCoords.forEach(pt => {
-      features.push({
-        type: "Feature",
-        geometry: { type: "Point", coordinates: pt }
-      });
-    });
-    return { type: "FeatureCollection", features };
-  }
+    stampLayer.style.visibility = "visible";
 
-  function syncJutakuMapLayers() {
-    if (typeof map === "undefined" || !map || !map.isStyleLoaded()) return;
+    // ズームレベルに応じた自然な文字スケール
+    const scale = z < 16.5 ? 0.85 : (z > 18.2 ? 1.15 : 1.0);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
 
-    const data = buildJutakuGeoJSON();
-    const vis = isJutakuOn ? "visible" : "none";
-
-    if (!map.getSource("rm-jutaku-polys")) {
-      map.addSource("rm-jutaku-polys", { type: "geojson", data: data.polys });
-      map.addSource("rm-jutaku-labels", { type: "geojson", data: data.labels });
-
-      // 建物塗りつぶし（マップルの白住宅地図風）
-      map.addLayer({
-        id: "rm-jutaku-fill",
-        type: "fill",
-        source: "rm-jutaku-polys",
-        layout: { visibility: vis },
-        paint: {
-          "fill-color": "#ffffff",
-          "fill-opacity": 0.94
-        }
-      });
-
-      // 建物の輪郭線（きっちりした細線枠）
-      map.addLayer({
-        id: "rm-jutaku-line",
-        type: "line",
-        source: "rm-jutaku-polys",
-        layout: { visibility: vis },
-        paint: {
-          "line-color": "#475569",
-          "line-width": 1.3
-        }
-      });
-
-      // 建物枠内のテキスト（1行目: アパート名・表札＝黒、2行目: 番地＝赤紫）
-      map.addLayer({
-        id: "rm-jutaku-text",
-        type: "symbol",
-        source: "rm-jutaku-labels",
-        layout: {
-          visibility: vis,
-          "text-field": [
-            "case",
-            ["!=", ["get", "banchi"], ""],
-            [
-              "format",
-              ["get", "name"], { "font-scale": 1.0, "text-color": "#0f172a" },
-              "\n", {},
-              ["get", "banchi"], { "font-scale": 0.88, "text-color": "#c026d3" }
-            ],
-            [
-              "format",
-              ["get", "name"], { "font-scale": 1.0, "text-color": "#0f172a" }
-            ]
-          ],
-          "text-size": [
-            "interpolate", ["linear"], ["zoom"],
-            15, 9,
-            17, 12,
-            19, 14
-          ],
-          "text-anchor": "center",
-          "text-justify": "center",
-          "text-max-width": 10,
-          "text-allow-overlap": true,
-          "text-ignore-placement": true
-        },
-        paint: {
-          "text-halo-color": "#ffffff",
-          "text-halo-width": 1.5
-        }
-      });
-
-      // 登録中の枠線プレビューレイヤー
-      map.addSource("rm-jutaku-preview", { type: "geojson", data: buildDrawingPreviewGeoJSON() });
-      map.addLayer({
-        id: "rm-jutaku-preview-fill",
-        type: "fill",
-        source: "rm-jutaku-preview",
-        paint: { "fill-color": "#14b8a6", "fill-opacity": 0.25 }
-      });
-      map.addLayer({
-        id: "rm-jutaku-preview-line",
-        type: "line",
-        source: "rm-jutaku-preview",
-        paint: { "line-color": "#0d9488", "line-width": 2.5 }
-      });
-      map.addLayer({
-        id: "rm-jutaku-preview-pts",
-        type: "circle",
-        source: "rm-jutaku-preview",
-        filter: ["==", "$type", "Point"],
-        paint: { "circle-radius": 5, "circle-color": "#0d9488", "circle-stroke-width": 2, "circle-stroke-color": "#ffffff" }
-      });
-
-      // 建物タップで編集・削除ダイアログを開く
-      map.on("click", "rm-jutaku-fill", (e) => {
-        if (isJutakuDrawing || !isJutakuOn) return;
-        const feat = e.features && e.features[0];
-        if (!feat) return;
-        const bId = feat.properties.id;
-        const target = jutakuBuildings.find(x => String(x.id) === String(bId));
-        if (target) {
-          e.originalEvent.stopPropagation();
-          openJutakuInputModal(target.coords, target);
-        }
-      });
-    } else {
-      map.getSource("rm-jutaku-polys").setData(data.polys);
-      map.getSource("rm-jutaku-labels").setData(data.labels);
-      map.getSource("rm-jutaku-preview").setData(buildDrawingPreviewGeoJSON());
-      map.setLayoutProperty("rm-jutaku-fill", "visibility", vis);
-      map.setLayoutProperty("rm-jutaku-line", "visibility", vis);
-      map.setLayoutProperty("rm-jutaku-text", "visibility", vis);
+    const nodes = stampLayer.children;
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i];
+      const b = jutakuBuildings[i];
+      if (!b) continue;
+      const pt = map.project([b.lng, b.lat]);
+      if (pt.x < -120 || pt.x > w + 120 || pt.y < -80 || pt.y > h + 80) {
+        el.style.display = "none";
+      } else {
+        el.style.display = "block";
+        el.style.transform = `translate(${pt.x}px, ${pt.y}px) translate(-50%, -50%) scale(${scale})`;
+      }
     }
   }
 
@@ -6385,7 +6347,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   });
   document.body.appendChild(compass);
 
-  // 右上：レイヤー ＋ 住宅地図OFF ＋ 建物登録ボタン
+  // 右上：レイヤー ＋ 住宅地図OFF ＋ 番地登録ボタン
   const topRight = document.createElement("div");
   topRight.id = "rmTopRightGroup";
   topRight.innerHTML = `
@@ -6404,16 +6366,12 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   `;
   document.body.appendChild(topRight);
 
-  // 住宅地図登録モード操作バナー
+  // 番地スタンプ配置モード操作バナー
   const drawBanner = document.createElement("div");
   drawBanner.id = "rmJutakuDrawBanner";
   drawBanner.innerHTML = `
-    <div class="rm-jdb-msg" id="rmJdbMsg">建物の位置をタップ（1点で標準枠 / 3点以上で自由な形）</div>
-    <div class="rm-jdb-btns">
-      <button type="button" class="rm-jdb-btn primary" id="rmJdbConfirmBtn">この形で入力へ</button>
-      <button type="button" class="rm-jdb-btn sub" id="rmJdbUndoBtn">1つ戻る</button>
-      <button type="button" class="rm-jdb-btn cancel" id="rmJdbCancelBtn">中止</button>
-    </div>
+    <div class="rm-jdb-msg">地図上の建物の位置を1回タップしてください</div>
+    <button type="button" class="rm-jdb-btn cancel" id="rmJdbCancelBtn">中止</button>
   `;
   document.body.appendChild(drawBanner);
 
@@ -6422,10 +6380,10 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   inputOverlay.id = "rmJutakuInputOverlay";
   inputOverlay.innerHTML = `
     <div class="rm-ji-card">
-      <div style="font-size:16px;font-weight:900;color:#0f172a;margin-bottom:12px;">建物・番地を登録</div>
-      <label style="font-size:12px;font-weight:800;color:#475569;">アパート名・建物名・表札</label>
+      <div style="font-size:16px;font-weight:900;color:#0f172a;margin-bottom:12px;">文字スタンプ登録（枠なし）</div>
+      <label style="font-size:12px;font-weight:800;color:#475569;">アパート名・建物名・表札（黒文字）</label>
       <input type="text" id="rmJiName" class="rm-ji-input" placeholder="例: Wood Maison I / 鈴木" />
-      <label style="font-size:12px;font-weight:800;color:#475569;">番地・号（赤紫文字で建物内に表示）</label>
+      <label style="font-size:12px;font-weight:800;color:#475569;">番地・号（赤紫文字）</label>
       <input type="text" id="rmJiBanchi" class="rm-ji-input" placeholder="例: 2-81 / 1-23" />
       <div style="display:flex;gap:8px;margin-top:4px;">
         <button type="button" id="rmJiDeleteBtn" style="display:none;border:none;background:#fee2e2;color:#dc2626;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:900;cursor:pointer;">削除</button>
@@ -6436,31 +6394,25 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   `;
   document.body.appendChild(inputOverlay);
 
-  let pendingBuildingCoords = [];
-
   function startJutakuRegisterMode() {
     if (!isJutakuOn) {
       isJutakuOn = true;
       document.getElementById("rmJutakuBtn").classList.add("active");
       document.getElementById("rmJutakuState").textContent = "ON";
       document.body.classList.add("jutaku-map-on");
+      updateJutakuStampPositions();
     }
-    isJutakuDrawing = true;
-    drawingCoords = [];
-    document.getElementById("rmJdbMsg").textContent = "建物の位置をタップ（1点で標準枠 / 3点以上で自由な形）";
+    isJutakuPlacing = true;
     drawBanner.style.display = "flex";
-    syncJutakuMapLayers();
   }
 
   function stopJutakuRegisterMode() {
-    isJutakuDrawing = false;
-    drawingCoords = [];
+    isJutakuPlacing = false;
     drawBanner.style.display = "none";
-    syncJutakuMapLayers();
   }
 
-  function openJutakuInputModal(coords, existingObj) {
-    pendingBuildingCoords = coords;
+  function openJutakuInputModal(coord, existingObj) {
+    pendingCoord = coord;
     editingBuildingId = existingObj ? existingObj.id : null;
     document.getElementById("rmJiName").value = existingObj ? (existingObj.name || "") : "";
     document.getElementById("rmJiBanchi").value = existingObj ? (existingObj.banchi || "") : "";
@@ -6469,48 +6421,24 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     setTimeout(() => document.getElementById("rmJiName").focus(), 50);
   }
 
-  // 地図クリックで建物頂点を追加（登録モード中）
-  function attachMapDrawListener() {
-    if (typeof map === "undefined" || !map || map._rmJutakuHooked) return;
-    map._rmJutakuHooked = true;
+  // 地図の移動・ズーム・1タップ登録リスナーを接続
+  function attachMapStampListeners() {
+    if (typeof map === "undefined" || !map || map._rmStampHooked) return;
+    map._rmStampHooked = true;
+
+    map.on("move", updateJutakuStampPositions);
+    map.on("zoom", updateJutakuStampPositions);
+    map.on("rotate", updateJutakuStampPositions);
+
     map.on("click", (e) => {
-      if (!isJutakuDrawing) return;
-      drawingCoords.push([e.lngLat.lng, e.lngLat.lat]);
-      const cnt = drawingCoords.length;
-      document.getElementById("rmJdbMsg").textContent =
-        cnt === 1 ? "1点選択中：「この形で入力へ」で標準の建物枠を作成できます（角を追加タップも可）"
-                  : `${cnt}点選択中：続けて角をタップするか「この形で入力へ」を押してください`;
-      syncJutakuMapLayers();
+      if (!isJutakuPlacing) return;
+      stopJutakuRegisterMode();
+      openJutakuInputModal([e.lngLat.lng, e.lngLat.lat], null);
     });
   }
 
   document.getElementById("rmJutakuQuickAddBtn").addEventListener("click", startJutakuRegisterMode);
-  document.getElementById("rmJdbUndoBtn").addEventListener("click", () => {
-    drawingCoords.pop();
-    syncJutakuMapLayers();
-  });
   document.getElementById("rmJdbCancelBtn").addEventListener("click", stopJutakuRegisterMode);
-  document.getElementById("rmJdbConfirmBtn").addEventListener("click", () => {
-    if (drawingCoords.length === 0) {
-      alert("地図上の建物の位置を1回以上タップしてください");
-      return;
-    }
-    let finalCoords = [...drawingCoords];
-    // 1点または2点の場合はタップ地点を中心に標準の建物四角形を自動生成
-    if (finalCoords.length < 3) {
-      const [lng, lat] = finalCoords[0];
-      const dx = 0.00009;
-      const dy = 0.000065;
-      finalCoords = [
-        [lng - dx, lat - dy],
-        [lng + dx, lat - dy],
-        [lng + dx, lat + dy],
-        [lng - dx, lat + dy]
-      ];
-    }
-    stopJutakuRegisterMode();
-    openJutakuInputModal(finalCoords, null);
-  });
 
   document.getElementById("rmJiCancelBtn").addEventListener("click", () => {
     inputOverlay.style.display = "none";
@@ -6519,8 +6447,8 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   document.getElementById("rmJiDeleteBtn").addEventListener("click", () => {
     if (editingBuildingId !== null) {
       jutakuBuildings = jutakuBuildings.filter(b => String(b.id) !== String(editingBuildingId));
-      localStorage.setItem("rm_jutaku_buildings_v1", JSON.stringify(jutakuBuildings));
-      syncJutakuMapLayers();
+      saveJutakuStamps();
+      renderJutakuStampElements();
     }
     inputOverlay.style.display = "none";
   });
@@ -6532,26 +6460,28 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       alert("アパート名・表札 または 番地 のどちらかを入力してください");
       return;
     }
-    const center = getPolygonCentroid(pendingBuildingCoords);
     if (editingBuildingId !== null) {
       const idx = jutakuBuildings.findIndex(b => String(b.id) === String(editingBuildingId));
       if (idx >= 0) {
         jutakuBuildings[idx].name = nameVal;
         jutakuBuildings[idx].banchi = banchiVal;
       }
-    } else {
+    } else if (pendingCoord) {
       jutakuBuildings.push({
         id: Date.now(),
         name: nameVal,
         banchi: banchiVal,
-        coords: pendingBuildingCoords,
-        center
+        lng: pendingCoord[0],
+        lat: pendingCoord[1]
       });
     }
-    localStorage.setItem("rm_jutaku_buildings_v1", JSON.stringify(jutakuBuildings));
+    saveJutakuStamps();
+    renderJutakuStampElements();
     inputOverlay.style.display = "none";
-    syncJutakuMapLayers();
   });
+
+  // 初期スタンプ要素を生成
+  renderJutakuStampElements();
 
   // 左下：縮尺 ＋ 交通情報OFF
   const bottomLeft = document.createElement("div");
@@ -6784,7 +6714,6 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
         }
       }
 
-      // 社員ナンバー別の1日完了件数に記録
       recordDeliveryCompletion(completedLabel);
 
       if (typeof showLiveToast === "function") {
@@ -6852,7 +6781,6 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       </div>
     `;
 
-    // 日付別集計
     const byDate = {};
     myLogs.forEach(item => {
       byDate[item.date] = (byDate[item.date] || 0) + 1;
@@ -6947,7 +6875,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       <div class="rm-sec-title">地図への書き込み・登録</div>
       <div class="rm-gray-box">
         <div class="rm-grid-4">
-          <button type="button" class="rm-opt-btn" id="rmLayerJutakuRegBtn"><div class="rm-thumb" style="background:#f0fdfa;">🏠</div><span class="rm-opt-label">建物・番地<br>登録</span></button>
+          <button type="button" class="rm-opt-btn" id="rmLayerJutakuRegBtn"><div class="rm-thumb" style="background:#f0fdfa;">🏠</div><span class="rm-opt-label">文字スタンプ<br>番地登録</span></button>
           <button type="button" class="rm-opt-btn" data-draw="stamp"><div class="rm-thumb">🛑</div><span class="rm-opt-label">スタンプ</span></button>
           <button type="button" class="rm-opt-btn" data-draw="sticky"><div class="rm-thumb" style="background:#fef9c3;font-size:12px;">テキスト</div><span class="rm-opt-label">付箋</span></button>
           <button type="button" class="rm-opt-btn" data-draw="marker"><div class="rm-thumb">🖍️</div><span class="rm-opt-label">マーカー</span></button>
@@ -7037,7 +6965,6 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     localStorage.setItem("rm_search_history_v2", JSON.stringify(historyList));
   }
 
-  // 登録済み住宅地図（アパート名・番地）から検索
   function searchJutakuBuildings(query) {
     const q = String(query || "").trim().toLowerCase();
     if (!q) return [];
@@ -7054,18 +6981,16 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     soInput.blur();
     searchScreen.style.display = "none";
 
-    // 住宅地図を自動でONにして枠内の建物名・番地を表示
     if (!isJutakuOn) {
       isJutakuOn = true;
       document.getElementById("rmJutakuBtn").classList.add("active");
       document.getElementById("rmJutakuState").textContent = "ON";
       document.body.classList.add("jutaku-map-on");
-      syncJutakuMapLayers();
+      updateJutakuStampPositions();
     }
 
-    const center = b.center || getPolygonCentroid(b.coords);
-    if (typeof map !== "undefined" && map && center) {
-      map.flyTo({ center, zoom: 18.2, duration: 500 });
+    if (typeof map !== "undefined" && map) {
+      map.flyTo({ center: [b.lng, b.lat], zoom: 18.2, duration: 500 });
     }
     if (typeof showLiveToast === "function") {
       showLiveToast(`🏠 ${b.name || ""} ${b.banchi || ""}`);
@@ -7085,8 +7010,8 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
         <div class="rm-so-hist-item" data-jhit="${idx}">
           <div>
             <span class="rm-so-hit-badge">住宅地図</span>
-            <span>${b.name || "名称なし"}</span>
-            ${b.banchi ? `<span style="color:#c026d3;margin-left:6px;font-size:13px;">${b.banchi}</span>` : ""}
+            <span>${escapeHtml(b.name || "名称なし")}</span>
+            ${b.banchi ? `<span style="color:#c026d3;margin-left:6px;font-size:13px;">${escapeHtml(b.banchi)}</span>` : ""}
           </div>
           <span style="color:#0d9488;font-size:13px;">移動 ›</span>
         </div>
@@ -7106,8 +7031,8 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       return;
     }
     box.innerHTML = historyList.map((txt, i) => `
-      <div class="rm-so-hist-item" data-val="${txt.replace(/"/g, "&quot;")}">
-        <span>🕒 ${txt}</span>
+      <div class="rm-so-hist-item" data-val="${escapeHtml(txt)}">
+        <span>🕒 ${escapeHtml(txt)}</span>
         <button type="button" data-del="${i}" style="border:none;background:none;color:#94a3b8;font-size:16px;padding:4px 8px;cursor:pointer;">✕</button>
       </div>
     `).join("");
@@ -7140,7 +7065,6 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     const q = String(keyword || "").trim();
     if (!q) return;
 
-    // まず登録済みのアパート名・番地に一致するかチェック
     const jMatches = searchJutakuBuildings(q);
     if (jMatches.length > 0) {
       jumpToJutakuBuilding(jMatches[0]);
@@ -7246,13 +7170,13 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     r.start();
   });
 
-  // 右上「住宅地図」ボタン：航空写真にはせず、建物の枠＋アパート名・番地を表示
+  // 右上「住宅地図」ボタン：枠なし文字スタンプを表示/非表示
   document.getElementById("rmJutakuBtn").addEventListener("click", () => {
     isJutakuOn = !isJutakuOn;
     document.getElementById("rmJutakuBtn").classList.toggle("active", isJutakuOn);
     document.getElementById("rmJutakuState").textContent = isJutakuOn ? "ON" : "OFF";
     document.body.classList.toggle("jutaku-map-on", isJutakuOn);
-    syncJutakuMapLayers();
+    updateJutakuStampPositions();
     if (typeof map !== "undefined" && map && isJutakuOn && map.getZoom() < 16.8) {
       map.easeTo({ zoom: 17.5, duration: 350 });
     }
@@ -7290,7 +7214,6 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     });
   });
 
-  // レイヤー内の地図種類（通常・住宅地図・航空写真）
   layerModal.querySelectorAll("#rmTypeGrp .rm-opt-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       layerModal.querySelectorAll("#rmTypeGrp .rm-opt-btn").forEach(b => b.classList.remove("selected"));
@@ -7303,7 +7226,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
         document.getElementById("rmJutakuBtn").classList.add("active");
         document.getElementById("rmJutakuState").textContent = "ON";
         document.body.classList.add("jutaku-map-on");
-        syncJutakuMapLayers();
+        updateJutakuStampPositions();
       }
     });
   });
@@ -7343,10 +7266,10 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
 
   let wasPreviewing = false;
 
-  // 定期監視：地図レイヤー維持・夜モード・ルート候補タブ・完了率・縮尺
+  // 定期監視：文字スタンプ位置同期・夜モード・ルート候補タブ・完了率・縮尺
   setInterval(() => {
-    attachMapDrawListener();
-    syncJutakuMapLayers();
+    attachMapStampListeners();
+    updateJutakuStampPositions();
     applyMapTheme();
 
     const previewBar = document.getElementById("routePreviewBar");
