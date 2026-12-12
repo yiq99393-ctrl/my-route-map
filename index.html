@@ -1540,7 +1540,7 @@ body.nav-active #speedWidget {
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.0.3</div>
+     <div>Ver 3.0.4</div>
    </div>
  </div>
 
@@ -6637,7 +6637,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   }
 
   /* =========================================================
-     ピン・配達リスト・建物・付箋・20 確実削除エンジン
+     ピン・配達リスト・建物・付箋・標識 確実削除エンジン
      ========================================================= */
   function ensurePinUids() {
     if (typeof savedPins === "undefined" || !Array.isArray(savedPins)) return;
@@ -6775,7 +6775,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
         return true;
       }
 
-      // 3. 建物・付箋・速度「20」・スタンプ・道路等の地図書き込みデータ（__*）
+      // 3. 建物・付箋・標識・スタンプ等の地図書き込みデータ（__*）
       for (const p of savedPins) {
         if (!p || !String(p.name || "").startsWith("__")) continue;
         try {
@@ -6803,7 +6803,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       }
     }
 
-    // 4. DOMマーカー（速度20・付箋・ピンマーカー等）
+    // 4. DOMマーカー（標識・付箋・ピンマーカー等）
     document.querySelectorAll(".maplibregl-marker").forEach(mk => {
       const rect = mk.getBoundingClientRect();
       const cx = rect.left + rect.width / 2;
@@ -6843,7 +6843,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     }
 
     if (removedSomething && typeof showLiveToast === "function") {
-      showLiveToast("🗑 タップしたピン・20・建物・付箋を削除しました");
+      showLiveToast("🗑 タップしたピン・建物・付箋・標識を削除しました");
     }
     return removedSomething;
   }
@@ -7079,7 +7079,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       document.body.classList.add("jutaku-map-on");
       updateJutakuStampPositions();
     }
-    document.getElementById("rmJdbMsg").textContent = "微調整中：ピン・20・建物・付箋をタップで削除／スタンプは調整・削除";
+    document.getElementById("rmJdbMsg").textContent = "微調整中：ピン・建物・付箋・標識をタップで削除／スタンプは調整・削除";
     document.getElementById("rmJdbOpenMgrBtn").style.display = "inline-block";
     drawBanner.style.display = "flex";
   }
@@ -7197,7 +7197,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   setTimeout(backfillMissingAreas, 1500);
 
   /* =========================================================
-     統合 微調整・登録リスト・ピン・建物・付箋・20 削除管理モーダル
+     統合 微調整・登録リスト・ピン・建物・付箋・標識 削除管理モーダル
      ========================================================= */
   const pinManagerModal = document.createElement("div");
   pinManagerModal.id = "rmPinManagerModal";
@@ -7209,7 +7209,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     <div class="rm-mgr-tabs" id="rmMgrTabs">
       <button type="button" class="rm-mgr-tab active" data-mtab="pins">配達リスト・ピン</button>
       <button type="button" class="rm-mgr-tab" data-mtab="stamps">文字スタンプ</button>
-      <button type="button" class="rm-mgr-tab" data-mtab="annos">建物・付箋・20</button>
+      <button type="button" class="rm-mgr-tab" data-mtab="annos">建物・付箋・標識</button>
     </div>
     <div class="rm-layer-body" id="rmPinMgrBody"></div>
   `;
@@ -7255,7 +7255,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       t.classList.toggle("active", k === mgrActiveTab);
       if (k === "pins") t.textContent = `リスト・ピン (${normalPins.length})`;
       if (k === "stamps") t.textContent = `文字スタンプ (${jutakuBuildings.length})`;
-      if (k === "annos") t.textContent = `建物・付箋・20 (${annoEntries.length})`;
+      if (k === "annos") t.textContent = `建物・付箋・標識 (${annoEntries.length})`;
     });
 
     const body = document.getElementById("rmPinMgrBody");
@@ -7305,16 +7305,16 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     } else if (mgrActiveTab === "annos") {
       html += `
         <div style="display:flex;gap:8px;margin-bottom:12px;">
-          <button type="button" id="rmMgrMapTapTuneBtn" style="flex:1;border:none;background:#0f172a;color:#ffffff;border-radius:12px;padding:11px 8px;font-size:12px;font-weight:900;cursor:pointer;">👆 地図タップで建物・付箋・20を削除</button>
+          <button type="button" id="rmMgrMapTapTuneBtn" style="flex:1;border:none;background:#0f172a;color:#ffffff;border-radius:12px;padding:11px 8px;font-size:12px;font-weight:900;cursor:pointer;">👆 地図タップで建物・付箋・標識を削除</button>
         </div>
-        <button type="button" id="rmClearAllAnnosBtn" style="width:100%;border:none;background:#dc2626;color:#ffffff;border-radius:12px;padding:12px;font-size:13px;font-weight:900;cursor:pointer;margin-bottom:12px;">🗑 地図上の「20」・建物・付箋・マーカーをすべて消去 (${annoEntries.length}件)</button>
+        <button type="button" id="rmClearAllAnnosBtn" style="width:100%;border:none;background:#dc2626;color:#ffffff;border-radius:12px;padding:12px;font-size:13px;font-weight:900;cursor:pointer;margin-bottom:12px;">🗑 地図上の建物・付箋・標識・マーカーをすべて消去 (${annoEntries.length}件)</button>
       `;
       if (!annoEntries.length) {
-        html += `<div style="color:#94a3b8;font-size:13px;text-align:center;padding:24px 0;">保存済みの建物・付箋・20データはありません</div>`;
+        html += `<div style="color:#94a3b8;font-size:13px;text-align:center;padding:24px 0;">保存済みの建物・付箋・標識データはありません</div>`;
       } else {
         html += annoEntries.map((ent, i) => {
           const it = ent.item || {};
-          const rawLabel = it.text || it.label || it.name || it.speed || it.type || ent.catName.replace(/__/g, "");
+          const rawLabel = it.text || it.label || it.name || it.type || ent.catName.replace(/__/g, "");
           return `
             <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#f8fafc;border-radius:12px;margin-bottom:8px;gap:8px;">
               <div style="min-width:0;flex:1;">
@@ -7408,7 +7408,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       });
     });
 
-    // イベントバインド（建物・付箋・20）
+    // イベントバインド（建物・付箋・標識）
     const mapTapTuneBtn = document.getElementById("rmMgrMapTapTuneBtn");
     if (mapTapTuneBtn) {
       mapTapTuneBtn.addEventListener("click", () => {
@@ -7437,7 +7437,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     const clearAnnoBtn = document.getElementById("rmClearAllAnnosBtn");
     if (clearAnnoBtn) {
       clearAnnoBtn.addEventListener("click", () => {
-        if (!confirm("地図上の「20」・建物・付箋・マーカーをすべて消去しますか？")) return;
+        if (!confirm("地図上の建物・付箋・標識・マーカーをすべて消去しますか？")) return;
         savedPins.forEach(p => {
           if (p && String(p.name || "").startsWith("__")) {
             p.memo = "[]";
@@ -7445,7 +7445,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
         });
         document.querySelectorAll(".maplibregl-marker").forEach(m => m.remove());
         syncAllPinViews();
-        if (typeof showLiveToast === "function") showLiveToast("🗑 地図上の「20」・建物・付箋を消去しました");
+        if (typeof showLiveToast === "function") showLiveToast("🗑 地図上の建物・付箋・標識を消去しました");
         renderPinManagerModal();
       });
     }
@@ -7897,7 +7897,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
         </div>
       </div>
 
-      <div class="rm-sec-title">微調整・削除（ピン・リスト・建物・付箋・20・文字スタンプ）</div>
+      <div class="rm-sec-title">微調整・削除（ピン・リスト・建物・付箋・標識・文字スタンプ）</div>
       <div class="rm-gray-box">
         <div class="rm-grid-2" style="margin-bottom:8px;">
           <button type="button" class="rm-finetune-hero-btn" id="rmLayerFineTuneBtn">
