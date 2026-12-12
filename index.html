@@ -695,14 +695,16 @@ body.nav-active #speedWidget {
     font-weight: 800;
     cursor: pointer;
   }
- /* =========================================================
-     Route Memo クリーンUI統合CSS（重なり・透明壁完全解消版）
+/* =========================================================
+     Route Memo クリーンUI統合CSS（夜地図修正・レイヤー統合・レイアウト調整版）
      ========================================================= */
 
-  /* 1. 旧UIの整理（透明壁化を防止） */
+  /* 1. 旧UI・地図上の個別ペン/衛星ボタンを非表示（レイヤーメニューへ統合） */
   #topLeftStack,
   #addressJumpBtn, #mySpotsBtn, #qrBtn,
-  .dock-action-grid, .dock-section-header, #featuredPinCard {
+  #drawModeBtn, #satelliteBtn, #satBtn, [data-action="satellite"],
+  .dock-action-grid, .dock-section-header, #featuredPinCard,
+  #dockCollapseBtn, #menuBtn {
     display: none !important;
   }
 
@@ -718,11 +720,16 @@ body.nav-active #speedWidget {
     pointer-events: auto;
   }
 
-  /* 2. 右側ボタン（＋・－・現在地・お絵描き）を右下へ移動し、右上ボタンと分離 */
+  /* 2. 夜モードの地図表示（APIキー不要・日本の詳細地図をそのままダーク化） */
+  body.map-theme-night:not(.satellite-mode) .maplibregl-canvas {
+    filter: invert(1) hue-rotate(180deg) brightness(0.86) contrast(1.12);
+  }
+
+  /* 3. 右側ボタン（＋・－・現在地・音声）を下部ドックの上にスッキリ配置 */
   #rightMapStack {
     position: fixed !important;
     top: auto !important;
-    bottom: 275px !important;
+    bottom: 295px !important;
     right: 12px !important;
     z-index: 8250 !important;
     display: flex !important;
@@ -735,7 +742,7 @@ body.nav-active #speedWidget {
     bottom: 120px !important;
   }
 
-  /* 3. 左上コンパス */
+  /* 4. 左上コンパス */
   #rmTopLeftCompass {
     position: fixed;
     top: calc(env(safe-area-inset-top, 10px) + 10px);
@@ -757,7 +764,7 @@ body.nav-active #speedWidget {
   #rmTopLeftCompass .n-txt { font-size: 9px; font-weight: 900; color: #ef4444; }
   #rmTopLeftCompass .n-arr { font-size: 12px; color: #ef4444; transition: transform 0.2s; }
 
-  /* 4. 右上：レイヤー ＋ 住宅地図ボタン */
+  /* 5. 右上：レイヤー ＋ 住宅地図ボタン */
   #rmTopRightGroup {
     position: fixed;
     top: calc(env(safe-area-inset-top, 10px) + 10px);
@@ -785,11 +792,11 @@ body.nav-active #speedWidget {
   .rm-jutaku-btn { font-size: 10px; font-weight: 900; line-height: 1.15; color: #0f172a; }
   .rm-jutaku-btn.active { background: #0d9488; color: #ffffff; }
 
-  /* 5. 左下：縮尺 ＋ 交通情報OFF（速度計はそのすぐ上に配置） */
+  /* 6. 左下：速度計 ＋ 縮尺 ＋ 交通情報OFF（重なり防止調整済） */
   #rmBottomLeftHud {
     position: fixed;
     left: 12px;
-    bottom: 275px;
+    bottom: 295px;
     z-index: 8300;
     display: flex;
     flex-direction: column;
@@ -798,9 +805,15 @@ body.nav-active #speedWidget {
     pointer-events: auto !important;
   }
   #speedWidget {
+    position: fixed !important;
     left: 12px !important;
-    bottom: 342px !important;
+    bottom: 368px !important;
     z-index: 8300 !important;
+    background: rgba(255, 255, 255, 0.92) !important;
+    color: #0f172a !important;
+    padding: 4px 8px !important;
+    border-radius: 12px !important;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.18) !important;
   }
   .rm-scale-wrap {
     font-size: 11px;
@@ -830,17 +843,17 @@ body.nav-active #speedWidget {
   }
   .rm-traffic-pill.active { background: #0d9488; color: #ffffff; }
 
-  /* 6. 下部白いシート（検索バー＋5アイコン＋配達地点） */
+  /* 7. 下部ドックシート（完了率バーが下のタブに隠れない高さに調整） */
   #mainBottomDock {
     position: fixed !important;
     left: 0 !important;
     right: 0 !important;
-    bottom: 58px !important;
+    bottom: calc(58px + env(safe-area-inset-bottom, 0px)) !important;
     z-index: 8400 !important;
     background: #ffffff !important;
     border-radius: 20px 20px 0 0 !important;
-    box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.1) !important;
-    padding: 10px 14px 12px !important;
+    box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.12) !important;
+    padding: 8px 14px 12px !important;
     transform: none !important;
     pointer-events: auto !important;
   }
@@ -851,15 +864,17 @@ body.nav-active #speedWidget {
   body.nav-active #rmBottomLeftHud {
     display: none !important;
   }
+  .dock-search-row {
+    margin-bottom: 8px !important;
+  }
   .dock-search-wrap {
     display: flex !important;
     align-items: center !important;
     background: #ffffff !important;
     border: 1.5px solid #cbd5e1 !important;
     border-radius: 999px !important;
-    height: 44px !important;
+    height: 42px !important;
     padding: 0 14px !important;
-    margin-bottom: 10px !important;
     cursor: pointer !important;
   }
   #searchInput {
@@ -871,11 +886,11 @@ body.nav-active #speedWidget {
     color: #0f172a !important;
     outline: none !important;
   }
-  .rm-5icon-grid {
+  .rm-4icon-grid {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 4px;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
   }
   .rm-5icon-btn {
     background: none;
@@ -892,14 +907,14 @@ body.nav-active #speedWidget {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
   }
-  .rm-deliv-title { font-size: 16px; font-weight: 900; color: #0f172a; }
+  .rm-deliv-title { font-size: 15px; font-weight: 900; color: #0f172a; }
   .rm-route-btn {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 6px 14px;
+    padding: 5px 13px;
     border-radius: 999px;
     border: none;
     background: #cbd5e1;
@@ -912,7 +927,7 @@ body.nav-active #speedWidget {
   .rm-stats-card {
     background: #f1f5f9;
     border-radius: 12px;
-    padding: 10px 14px;
+    padding: 9px 14px;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -925,7 +940,7 @@ body.nav-active #speedWidget {
   .rm-stats-card .cnt-group { display: flex; gap: 10px; font-size: 12px; }
   .rm-stats-card .cnt-group b { font-size: 14px; color: #0f172a; }
 
-  /* 7. 最下部4タブバー */
+  /* 8. 最下部4タブバー */
   #rmBottomTabBar {
     position: fixed;
     left: 0;
@@ -955,7 +970,7 @@ body.nav-active #speedWidget {
   }
   .rm-tab-item.active { color: #0d9488; }
 
-  /* 8. レイヤー設定モーダル＆各種モーダルシート */
+  /* 9. レイヤー設定モーダル＆各種モーダルシート */
   #rmLayerModal {
     position: fixed;
     inset: 0;
@@ -966,9 +981,15 @@ body.nav-active #speedWidget {
     padding-top: env(safe-area-inset-top, 10px);
     pointer-events: auto !important;
   }
-  .rm-layer-head { display: flex; justify-content: flex-end; padding: 6px 14px; border-bottom: 1px solid #f1f5f9; }
+  .rm-layer-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 16px;
+    border-bottom: 1px solid #f1f5f9;
+  }
   .rm-layer-body { flex: 1; overflow-y: auto; padding: 12px 16px 40px; }
-  .rm-sec-title { font-size: 14px; font-weight: 900; color: #0f172a; margin: 14px 0 8px; }
+  .rm-sec-title { font-size: 14px; font-weight: 900; color: #0f172a; margin: 16px 0 8px; }
   .rm-gray-box { background: #f8fafc; border-radius: 14px; padding: 10px; }
   .rm-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .rm-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
@@ -995,25 +1016,10 @@ body.nav-active #speedWidget {
     font-weight: 900;
     background: #f1f5f9;
   }
-  .rm-thumb.round { border-radius: 50%; }
   .rm-opt-label { font-size: 11px; font-weight: 800; color: #1e293b; text-align: center; line-height: 1.2; }
-  .rm-weather-btn {
-    width: 100%;
-    padding: 12px;
-    border-radius: 14px;
-    border: 2px solid #e2e8f0;
-    background: #ffffff;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    font-size: 14px;
-    font-weight: 800;
-    cursor: pointer;
-  }
-  .rm-weather-btn.selected { border-color: #14b8a6; background: #f0fdfa; }
   .modal-sheet { z-index: 9200 !important; pointer-events: auto !important; }
 
-  /* 9. 夜間モード時のUIダーク化 */
+  /* 10. 夜間モード時のUIダーク化 */
   body.map-theme-night #mainBottomDock,
   body.map-theme-night #rmBottomTabBar {
     background: #0f172a !important;
@@ -1023,8 +1029,13 @@ body.nav-active #speedWidget {
   body.map-theme-night .rm-5icon-btn span { color: #f8fafc !important; }
   body.map-theme-night .rm-stats-card { background: #1e293b !important; color: #cbd5e1 !important; }
   body.map-theme-night .rm-stats-card .cnt-group b { color: #ffffff !important; }
+  body.map-theme-night .rm-scale-wrap {
+    color: #f8fafc !important;
+    text-shadow: 0 0 4px #000, 0 0 4px #000 !important;
+  }
+  body.map-theme-night .rm-scale-line { border-color: #f8fafc !important; }
 
-  /* 10. 横画面（CarPlay・PC画面）対応 */
+  /* 11. 横画面（CarPlay・PC画面）対応 */
   @media (orientation: landscape) and (min-width: 700px) {
     #mainBottomDock {
       left: 12px !important;
@@ -1034,7 +1045,7 @@ body.nav-active #speedWidget {
       border-radius: 18px !important;
     }
     #rmBottomLeftHud { left: 366px !important; bottom: 68px !important; }
-    #speedWidget { left: 366px !important; bottom: 135px !important; }
+    #speedWidget { left: 366px !important; bottom: 138px !important; }
     #rightMapStack { bottom: 68px !important; }
   }
 </style>
@@ -1111,7 +1122,7 @@ body.nav-active #speedWidget {
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.7.5</div>
+     <div>Ver 3.7.6</div>
    </div>
  </div>
 
@@ -5726,7 +5737,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
    }
 
 /* =========================================================
-   Route Memo 統合UIスクリプト（全画面検索・ボタン完全連動版）
+   Route Memo 統合UIスクリプト（夜地図修正・レイヤー統合・管理モード限定版）
    ========================================================= */
 (function initRouteMemoCleanUI() {
   [
@@ -5740,8 +5751,17 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
 
   let isJutakuOn = false;
   let isTrafficOn = false;
-  let isRainOn = false;
   let mapThemeMode = "auto";
+
+  // 管理モード判定ヘルパー
+  function checkIsAdminMode() {
+    if (typeof isAdmin !== "undefined" && isAdmin) return true;
+    const trackerBtn = document.getElementById("adminStaffTrackerBtn");
+    if (trackerBtn && trackerBtn.style.display !== "none" && trackerBtn.style.display !== "") return true;
+    const adminBar = document.getElementById("adminDispatchControlBar");
+    if (adminBar && adminBar.style.display !== "none" && adminBar.style.display !== "") return true;
+    return false;
+  }
 
   // 全画面検索用スタイル
   const extraStyle = document.createElement("style");
@@ -5794,7 +5814,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   `;
   document.head.appendChild(extraStyle);
 
-  // 夜自動黒モード
+  // 夜自動ダークモード
   function isNightTimeNow() {
     const h = new Date().getHours();
     const m = new Date().getMinutes();
@@ -5804,19 +5824,12 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   function applyMapTheme() {
     const useNight = mapThemeMode === "night" || (mapThemeMode === "auto" && isNightTimeNow());
     document.body.classList.toggle("map-theme-night", useNight);
-    if (typeof map === "undefined" || !map || !map.isStyleLoaded()) return;
 
-    if (!map.getSource("rm-dark-osm")) {
-      map.addSource("rm-dark-osm", {
-        type: "raster",
-        tiles: ["https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png"],
-        tileSize: 256,
-        attribution: "© OpenStreetMap © CARTO"
-      });
-      const beforeLayer = map.getLayer("satellite") ? "satellite" : undefined;
-      map.addLayer({ id: "rm-dark-osm-layer", type: "raster", source: "rm-dark-osm", layout: { visibility: "none" } }, beforeLayer);
+    // 以前追加されたエラー原因のタイルレイヤーがあれば削除
+    if (typeof map !== "undefined" && map && map.isStyleLoaded()) {
+      if (map.getLayer("rm-dark-osm-layer")) map.removeLayer("rm-dark-osm-layer");
+      if (map.getSource("rm-dark-osm")) map.removeSource("rm-dark-osm");
     }
-    map.setLayoutProperty("rm-dark-osm-layer", "visibility", useNight ? "visible" : "none");
   }
 
   // 左上コンパス
@@ -5832,7 +5845,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   const topRight = document.createElement("div");
   topRight.id = "rmTopRightGroup";
   topRight.innerHTML = `
-    <button type="button" id="rmLayerOpenBtn" class="rm-circle-white" title="レイヤー設定">
+    <button type="button" id="rmLayerOpenBtn" class="rm-circle-white" title="レイヤー・地図編集">
       <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
         <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
         <polyline points="2 12 12 17 22 12"></polyline>
@@ -5859,7 +5872,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   `;
   document.body.appendChild(bottomLeft);
 
-  // 下部白いシート内の5ボタン ＋ 配達地点・完了率
+  // 下部白いシート内の4ボタン ＋ 配達地点・完了率
   const dock = document.getElementById("mainBottomDock");
   const origInput = document.getElementById("searchInput");
 
@@ -5867,7 +5880,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     const cleanPanel = document.createElement("div");
     cleanPanel.id = "rmCleanPanel";
     cleanPanel.innerHTML = `
-      <div class="rm-5icon-grid">
+      <div class="rm-4icon-grid">
         <button type="button" class="rm-5icon-btn" id="rmCleanAddrBtn">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="#14b8a6"><path d="M3 17h6v-4h6V9h6v10H3v-2zm2-8h4V5H5v4z"/></svg>
           <span>住所</span>
@@ -5883,10 +5896,6 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
         <button type="button" class="rm-5icon-btn" id="rmCleanMyDelivBtn">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="#14b8a6"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
           <span>My配達</span>
-        </button>
-        <button type="button" class="rm-5icon-btn" id="rmCleanMyPlanBtn">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="#14b8a6"><rect x="3" y="4" width="18" height="16" rx="3"/><line x1="8" y1="9" x2="16" y2="9" stroke="#fff" stroke-width="2"/><line x1="8" y1="13" x2="16" y2="13" stroke="#fff" stroke-width="2"/><line x1="8" y1="17" x2="13" y2="17" stroke="#fff" stroke-width="2"/></svg>
-          <span>Myプラン</span>
         </button>
       </div>
       <div class="rm-deliv-header">
@@ -5928,31 +5937,34 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   `;
   document.body.appendChild(tabBar);
 
-  // レイヤー設定シート
+  // レイヤー設定シート（衛星機能・ペン機能統合、雨雲・無料/プラン表現なし）
   const layerModal = document.createElement("div");
   layerModal.id = "rmLayerModal";
   layerModal.innerHTML = `
     <div class="rm-layer-head">
+      <span style="font-size:16px;font-weight:900;color:#0f172a;">レイヤー・地図編集</span>
       <button type="button" id="rmCloseLayerBtn" style="width:36px;height:36px;border:none;background:none;font-size:24px;cursor:pointer;">✕</button>
     </div>
     <div class="rm-layer-body">
-      <div class="rm-sec-title">地図の種類</div>
+      <div class="rm-sec-title">地図の種類（衛星切替）</div>
       <div class="rm-gray-box">
         <div class="rm-grid-3" id="rmTypeGrp">
-          <button type="button" class="rm-opt-btn selected" data-type="normal"><div class="rm-thumb" style="background:#e8f0e8;">🗺️</div><span class="rm-opt-label">通常</span></button>
-          <button type="button" class="rm-opt-btn" data-type="address"><div class="rm-thumb" style="background:#f3e8ff;">🏘️</div><span class="rm-opt-label">住所</span></button>
+          <button type="button" class="rm-opt-btn selected" data-type="normal"><div class="rm-thumb" style="background:#e8f0e8;">🗺️</div><span class="rm-opt-label">通常地図</span></button>
+          <button type="button" class="rm-opt-btn" data-type="address"><div class="rm-thumb" style="background:#f3e8ff;">🏘️</div><span class="rm-opt-label">住宅地図</span></button>
           <button type="button" class="rm-opt-btn" data-type="satellite"><div class="rm-thumb" style="background:#1e293b;">🛰️</div><span class="rm-opt-label">航空衛星</span></button>
-          <button type="button" class="rm-opt-btn" data-type="paper"><div class="rm-thumb" style="background:#fefce8;">📄</div><span class="rm-opt-label">紙地図 (β)</span></button>
         </div>
       </div>
 
-      <div class="rm-sec-title">My宅配マップ</div>
+      <div class="rm-sec-title">地図への書き込み（ペン機能）</div>
       <div class="rm-gray-box">
         <div class="rm-grid-4">
           <button type="button" class="rm-opt-btn" data-draw="stamp"><div class="rm-thumb">🛑</div><span class="rm-opt-label">スタンプ</span></button>
           <button type="button" class="rm-opt-btn" data-draw="sticky"><div class="rm-thumb" style="background:#fef9c3;font-size:12px;">テキスト</div><span class="rm-opt-label">付箋</span></button>
-          <button type="button" class="rm-opt-btn" data-draw="building"><div class="rm-thumb">🏢</div><span class="rm-opt-label">建物・道路</span></button>
+          <button type="button" class="rm-opt-btn" data-draw="building"><div class="rm-thumb">🏢</div><span class="rm-opt-label">建物作成</span></button>
           <button type="button" class="rm-opt-btn" data-draw="marker"><div class="rm-thumb">🖍️</div><span class="rm-opt-label">マーカー</span></button>
+          <button type="button" class="rm-opt-btn rm-admin-only" data-draw="road"><div class="rm-thumb" style="background:#e0f2fe;">🛣️</div><span class="rm-opt-label">道路作成</span></button>
+          <button type="button" class="rm-opt-btn rm-admin-only" data-draw="speed"><div class="rm-thumb" style="background:#fee2e2;color:#dc2626;font-size:14px;">30</div><span class="rm-opt-label">速度設定</span></button>
+          <button type="button" class="rm-opt-btn rm-admin-only" data-draw="sign"><div class="rm-thumb" style="background:#fef3c7;">🚸</div><span class="rm-opt-label">標識設定</span></button>
         </div>
       </div>
 
@@ -5964,15 +5976,18 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
           <button type="button" class="rm-opt-btn" data-theme="night"><div class="rm-thumb" style="background:#0f172a;">🌙</div><span class="rm-opt-label">夜</span></button>
         </div>
       </div>
-
-      <div class="rm-sec-title">便利な地図</div>
-      <button type="button" id="rmRainToggleBtn" class="rm-weather-btn">
-        <span style="font-size:26px;">🌧️</span>
-        <span>降雨・降雪レーダー</span>
-      </button>
     </div>
   `;
   document.body.appendChild(layerModal);
+
+  // レイヤー画面を開く際に管理モード限定ボタンの表示/非表示を更新
+  function openLayerModalWithRoleCheck() {
+    const admin = checkIsAdminMode();
+    layerModal.querySelectorAll(".rm-admin-only").forEach(el => {
+      el.style.display = admin ? "flex" : "none";
+    });
+    layerModal.style.display = "flex";
+  }
 
   // 全画面検索オーバーレイ
   const searchScreen = document.createElement("div");
@@ -6178,14 +6193,13 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     e.currentTarget.classList.toggle("active", isTrafficOn);
   });
 
-  document.getElementById("rmLayerOpenBtn").addEventListener("click", () => { layerModal.style.display = "flex"; });
+  document.getElementById("rmLayerOpenBtn").addEventListener("click", openLayerModalWithRoleCheck);
   document.getElementById("rmCloseLayerBtn").addEventListener("click", () => { layerModal.style.display = "none"; });
 
   document.getElementById("rmCleanAddrBtn").addEventListener("click", (e) => openSearchScreen(e, "住所・建物名・メモで検索"));
   document.getElementById("rmCleanZipBtn").addEventListener("click", (e) => openSearchScreen(e, "郵便番号を入力（例: 049-5721）"));
   document.getElementById("rmCleanQrBtn").addEventListener("click", () => triggerQrAction());
   document.getElementById("rmCleanMyDelivBtn").addEventListener("click", () => triggerListAction("My配達地点"));
-  document.getElementById("rmCleanMyPlanBtn").addEventListener("click", () => triggerListAction("Myプラン・配達一覧"));
   document.getElementById("rmCleanStatsCard").addEventListener("click", () => triggerListAction("配達状況一覧"));
   document.getElementById("rmCleanRouteBtn").addEventListener("click", () => {
     const rb = document.getElementById("startNavBtn") || document.getElementById("calcRouteBtn") || document.getElementById("optimalRouteBtn");
@@ -6201,32 +6215,50 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       if (typeof closeSheets === "function") closeSheets();
       if (t === "list") triggerListAction("配達リスト");
       if (t === "record") triggerListAction("配達記録");
-      if (t === "settings") layerModal.style.display = "flex";
+      if (t === "settings") openLayerModalWithRoleCheck();
     });
   });
 
+  // 衛星・通常・住宅地図切替（レイヤー内）
   layerModal.querySelectorAll("#rmTypeGrp .rm-opt-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       layerModal.querySelectorAll("#rmTypeGrp .rm-opt-btn").forEach(b => b.classList.remove("selected"));
       btn.classList.add("selected");
       const tp = btn.dataset.type;
-      if (typeof setSatelliteMode === "function") setSatelliteMode(tp === "satellite");
+      const isSat = tp === "satellite";
+      document.body.classList.toggle("satellite-mode", isSat);
+      if (typeof setSatelliteMode === "function") setSatelliteMode(isSat);
       document.body.classList.toggle("jutaku-map-on", tp === "address" || isJutakuOn);
     });
   });
 
+  // ペン機能（レイヤー内から起動＆管理モード制限）
   layerModal.querySelectorAll("[data-draw]").forEach(btn => {
     btn.addEventListener("click", () => {
+      const toolName = btn.dataset.draw;
+      const admin = checkIsAdminMode();
+      if (!admin && (toolName === "road" || toolName === "speed" || toolName === "sign")) {
+        alert("この機能は管理モード専用です");
+        return;
+      }
       layerModal.style.display = "none";
       const db = document.getElementById("drawModeBtn");
       if (db) db.click();
       setTimeout(() => {
-        const dt = document.querySelector(`.draw-tab[data-tool="${btn.dataset.draw}"]`);
+        // 一般モード時はパレット内の道路・速度・標識タブも隠す
+        document.querySelectorAll(".draw-tab").forEach(tab => {
+          const t = tab.dataset.tool || "";
+          const txt = tab.textContent || "";
+          const isRestricted = t === "road" || t === "speed" || t === "sign" || /道路|速度|標識/.test(txt);
+          if (isRestricted) tab.style.display = admin ? "" : "none";
+        });
+        const dt = document.querySelector(`.draw-tab[data-tool="${toolName}"]`);
         if (dt) dt.click();
       }, 60);
     });
   });
 
+  // 地図の色（自動・昼・夜）
   layerModal.querySelectorAll("#rmThemeGrp .rm-opt-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       layerModal.querySelectorAll("#rmThemeGrp .rm-opt-btn").forEach(b => b.classList.remove("selected"));
@@ -6234,18 +6266,6 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       mapThemeMode = btn.dataset.theme;
       applyMapTheme();
     });
-  });
-
-  document.getElementById("rmRainToggleBtn").addEventListener("click", (e) => {
-    isRainOn = !isRainOn;
-    e.currentTarget.classList.toggle("selected", isRainOn);
-    if (typeof map !== "undefined" && map) {
-      if (!map.getSource("rm-rain")) {
-        map.addSource("rm-rain", { type: "raster", tiles: ["https://www.jma.go.jp/bosai/jmatile/data/nowc/none/none/surf/hrpns/{z}/{x}/{y}.png"], tileSize: 256 });
-        map.addLayer({ id: "rm-rain-lyr", type: "raster", source: "rm-rain", paint: { "raster-opacity": 0.65 } });
-      }
-      map.setLayoutProperty("rm-rain-lyr", "visibility", isRainOn ? "visible" : "none");
-    }
   });
 
   setInterval(() => {
