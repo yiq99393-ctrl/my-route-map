@@ -1540,7 +1540,7 @@ body.nav-active #speedWidget {
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.0.4</div>
+     <div>Ver 3.0.5</div>
    </div>
  </div>
 
@@ -2950,7 +2950,7 @@ body.nav-active #speedWidget {
     if (activeTabEl) activeTabEl.classList.add("active");
 
     wasSatelliteBeforeRoadTool = isSatelliteMode;
-    if (isAdminMode && activeDrawTool === "road") {
+    if (activeDrawTool === "building" || (isAdminMode && activeDrawTool === "road")) {
       setSatelliteMode(true);
     }
 
@@ -3067,12 +3067,11 @@ body.nav-active #speedWidget {
         });
       }
 
-      if (activeDrawTool === "road") {
+      if (activeDrawTool === "road" || activeDrawTool === "building") {
         setSatelliteMode(true);
-      } else if (prevTool === "road") {
+      } else if (prevTool === "road" || prevTool === "building") {
         setSatelliteMode(wasSatelliteBeforeRoadTool);
       }
-
       updateDrawToolUI();
       renderAnnotations();
     });
@@ -3313,12 +3312,26 @@ body.nav-active #speedWidget {
      });
    }
 
+   function syncAnnotationsToSavedPins(pushGas = false) {
+     saveAnnotationsLocal();
+     if (typeof savedPins !== "undefined" && Array.isArray(savedPins)) {
+       const annoPin = savedPins.find(p => p && p.name === ANNOTATION_PIN_NAME);
+       if (annoPin) {
+         annoPin.memo = JSON.stringify(mapAnnotations);
+       }
+     }
+     if (pushGas && typeof syncAnnotationsToGas === "function") {
+       syncAnnotationsToGas();
+     }
+   }
+
    function deleteAnnotationAtIndex(idx) {
      if (idx < 0 || idx >= mapAnnotations.length) return;
      mapAnnotations.splice(idx, 1);
      if (activeRoadEditIndex === idx) activeRoadEditIndex = -1;
+     if (activeSpeedZoneEditIndex === idx) activeSpeedZoneEditIndex = -1;
      selectedAnnotationIndex = mapAnnotations.length - 1;
-     saveAnnotationsLocal();
+     syncAnnotationsToSavedPins(true);
      renderAnnotations();
    }
 
@@ -3457,6 +3470,14 @@ body.nav-active #speedWidget {
           buildingFeatures.push(polyFeature);
         }
 
+        if ((!item.centerLat || !item.centerLng) && Array.isArray(item.coords) && item.coords.length > 0) {
+          const validPts = item.coords.slice(0, Math.max(1, item.coords.length - 1));
+          let sLng = 0, sLat = 0;
+          validPts.forEach(([cLng, cLat]) => { sLng += Number(cLng); sLat += Number(cLat); });
+          item.centerLng = sLng / validPts.length;
+          item.centerLat = sLat / validPts.length;
+        }
+
         const canEditBuilding = item.type === "building" ? (isDrawMode && isFineAdjustMode) : (isAdminMode && isDrawMode && isFineAdjustMode);
         if (canEditBuilding && item.centerLat && item.centerLng) {
           const handleWrap = document.createElement("div");
@@ -3473,7 +3494,7 @@ body.nav-active #speedWidget {
               const editedAddr = prompt("この建物の登録住所・建物名を編集：", item.address || "");
               if (editedAddr !== null) {
                 item.address = editedAddr.trim();
-                saveAnnotationsLocal();
+                syncAnnotationsToSavedPins(false);
               }
             }
             renderAnnotations();
@@ -3500,7 +3521,7 @@ body.nav-active #speedWidget {
             item.centerLng = pos.lng;
             item.coords = buildRotatedRectangleCoords(pos.lat, pos.lng, item.wMeters || 18, item.hMeters || 14, item.angle || 0);
             selectedAnnotationIndex = idx;
-            saveAnnotationsLocal();
+            syncAnnotationsToSavedPins(false);
             renderAnnotations();
           });
           annotationMarkers.push(hm);
@@ -3549,7 +3570,7 @@ body.nav-active #speedWidget {
               const edited = prompt("付箋の文字を編集:", item.text);
               if (edited !== null && edited.trim() !== "") {
                 item.text = edited.trim();
-                saveAnnotationsLocal();
+                syncAnnotationsToSavedPins(false);
                 renderAnnotations();
               }
             }
@@ -3559,20 +3580,43 @@ body.nav-active #speedWidget {
             const p = m.getLngLat();
             item.lat = p.lat;
             item.lng = p.lng;
-            saveAnnotationsLocal();
+            syncAnnotationsToSavedPins(false);
             renderAnnotations();
           });
 
           annotationMarkers.push(m);
         }
 
-      // 4. 全スタッフ共有表示：お絵描きフリーハンドペン
-      } else if (item.type === "marker" && item.coords) {
+      // 4. 全スタッフ共有表示：お絵描きフリーハンドペン（微調整: ON時は始点に✕ボタンを表示）
+      } else if (item.type === "marker" && Array.isArray(item.coords) && item.coords.length > 0) {
         markerFeatures.push({
           type: "Feature",
           properties: { color: item.color || "#ef4444", width: item.width || 6 },
           geometry: { type: "LineString", coordinates: item.coords }
         });
+
+        if (isDrawMode && isFineAdjustMode) {
+          const startPt = item.coords[0];
+          if (Array.isArray(startPt) && startPt.length >= 2) {
+            const handleWrap = document.createElement("div");
+            handleWrap.className = "building-handle-wrap";
+
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "item-inline-del-btn";
+            delBtn.textContent = "✕";
+            delBtn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              deleteAnnotationAtIndex(idx);
+            });
+            handleWrap.appendChild(delBtn);
+
+            const pm = new maplibregl.Marker({ element: handleWrap, anchor: "center", draggable: false })
+              .setLngLat([startPt[0], startPt[1]])
+              .addTo(map);
+            annotationMarkers.push(pm);
+          }
+        }
 
       // 5. 管理者のみ地図表示：速度設定の線
       } else if (isAdminMode && item.type === "speedzone" && Array.isArray(item.coords) && item.coords.length >= 1) {
@@ -6659,10 +6703,11 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   function syncAllPinViews() {
     if (typeof savePinsToStorage === "function") savePinsToStorage();
     if (typeof renderSavedPins === "function") renderSavedPins();
-    if (typeof renderMapAnnotations === "function") renderMapAnnotations();
+    if (typeof renderPinsOnMap === "function") renderPinsOnMap();
+    if (typeof renderAnnotations === "function") renderAnnotations();
   }
 
-  function deletePinByRef(uidOrId, fallbackName) {
+  async function deletePinByRef(uidOrId, fallbackName) {
     if (typeof savedPins === "undefined" || !Array.isArray(savedPins)) return false;
     ensurePinUids();
     let idx = savedPins.findIndex(p => p && (
@@ -6672,30 +6717,26 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       idx = savedPins.findIndex(p => p && !String(p.name || "").startsWith("__") && String(p.name).trim() === String(fallbackName).trim());
     }
     if (idx >= 0) {
+      const targetPin = savedPins[idx];
+      const gasId = targetPin && targetPin.id ? String(targetPin.id) : "";
       savedPins.splice(idx, 1);
+      const countEl = document.getElementById("pinCount");
+      if (countEl) {
+        countEl.textContent = savedPins.filter(p => p && !String(p.name || "").startsWith("__")).length;
+      }
       syncAllPinViews();
+      if (gasId && typeof GAS_URL !== "undefined") {
+        try {
+          await fetch(GAS_URL, {
+            method: "POST",
+            body: JSON.stringify({ action: "delete", id: gasId })
+          });
+          if (typeof fetchPins === "function") await fetchPins(true);
+        } catch (e) {}
+      }
       return true;
     }
     return false;
-  }
-
-  function deleteAllDeliveryPins(onlyCompleted) {
-    if (typeof savedPins === "undefined" || !Array.isArray(savedPins)) return 0;
-    const before = savedPins.length;
-    for (let i = savedPins.length - 1; i >= 0; i--) {
-      const p = savedPins[i];
-      if (!p || String(p.name || "").startsWith("__")) continue;
-      if (onlyCompleted) {
-        const m = typeof parsePinExtra === "function" ? parsePinExtra(p.memo) : {};
-        if (!m.completed && !String(p.memo || "").includes("[DONE]")) continue;
-      }
-      savedPins.splice(i, 1);
-    }
-    const removedCount = before - savedPins.length;
-    if (removedCount > 0) {
-      syncAllPinViews();
-    }
-    return removedCount;
   }
 
   function getItemSampleCoords(item) {
@@ -6891,28 +6932,9 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       return t === "配達リスト" || t.startsWith("配達リスト（") || t === "配達状況一覧";
     });
 
-    if (listTitleEl) {
+ 　　if (listTitleEl) {
       const sheetContainer = listTitleEl.closest(".modal-sheet, [id*='Sheet'], [id*='Modal'], div[style*='fixed']") || listTitleEl.parentElement.parentElement;
       if (sheetContainer) {
-        const headerRow = listTitleEl.parentElement;
-        if (headerRow && !headerRow.querySelector(".rm-list-clear-all-btn")) {
-          const clearAllBtn = document.createElement("button");
-          clearAllBtn.type = "button";
-          clearAllBtn.className = "rm-list-clear-all-btn";
-          clearAllBtn.textContent = "🗑 リスト全消去";
-          clearAllBtn.style.cssText = "margin-left:auto;margin-right:8px;border:none;background:#fee2e2;color:#dc2626;border-radius:999px;padding:5px 11px;font-size:11px;font-weight:900;cursor:pointer;white-space:nowrap;";
-          clearAllBtn.addEventListener("click", (e) => {
-            e.stopPropagation();
-            const normalCount = savedPins.filter(p => p && !String(p.name || "").startsWith("__")).length;
-            if (normalCount === 0) return;
-            if (!confirm(`配達リストの登録データ（${normalCount}件）をすべて消去しますか？`)) return;
-            const deleted = deleteAllDeliveryPins(false);
-            if (typeof closeSheets === "function") closeSheets();
-            if (typeof showLiveToast === "function") showLiveToast(`🗑 配達リスト（${deleted}件）をすべて消去しました`);
-          });
-          headerRow.insertBefore(clearAllBtn, headerRow.lastElementChild);
-        }
-
         const naviBtns = Array.from(sheetContainer.querySelectorAll("button")).filter(b => b.textContent.includes("ナビ"));
         const normalPins = savedPins.filter(p => p && !String(p.name || "").startsWith("__"));
 
@@ -7897,28 +7919,23 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
         </div>
       </div>
 
-      <div class="rm-sec-title">微調整・削除（ピン・リスト・建物・付箋・標識・文字スタンプ）</div>
+      <div class="rm-sec-title">微調整・削除（図形・建物・付箋・マーカー・標識・文字スタンプ）</div>
       <div class="rm-gray-box">
-        <div class="rm-grid-2" style="margin-bottom:8px;">
-          <button type="button" class="rm-finetune-hero-btn" id="rmLayerFineTuneBtn">
+        <div style="margin-bottom:8px;">
+          <button type="button" class="rm-finetune-hero-btn" id="rmLayerFineTuneBtn" style="width:100%;">
             <span style="font-size:22px;">🛠️</span>
-            <span style="font-size:12px;font-weight:900;color:#0d9488;">微調整モード開始</span>
-            <span style="font-size:10px;font-weight:700;color:#475569;">地図タップで削除・位置調整</span>
-          </button>
-          <button type="button" class="rm-finetune-hero-btn danger" id="rmLayerPinMgrBtn">
-            <span style="font-size:22px;">🗑️</span>
-            <span style="font-size:12px;font-weight:900;color:#dc2626;">一覧から削除・調整</span>
-            <span style="font-size:10px;font-weight:700;color:#475569;">リスト全消去・ピン・建物・付箋</span>
+            <span style="font-size:13px;font-weight:900;color:#0d9488;">微調整モード開始（✕ボタンで削除・移動）</span>
+            <span style="font-size:10.5px;font-weight:700;color:#475569;">図形・付箋・ペン線・建物の移動と✕個別削除</span>
           </button>
         </div>
         <div class="rm-grid-4">
           <button type="button" class="rm-opt-btn" id="rmLayerJutakuRegBtn"><div class="rm-thumb" style="background:#f0fdfa;">🏠</div><span class="rm-opt-label">文字スタンプ<br>番地登録</span></button>
-          <button type="button" class="rm-opt-btn" data-draw="stamp"><div class="rm-thumb">🛑</div><span class="rm-opt-label">スタンプ<br>追加・削除</span></button>
+          <button type="button" class="rm-opt-btn" data-draw="building"><div class="rm-thumb" style="background:#dbeafe;">🏢</div><span class="rm-opt-label">建物図形<br>(航空写真)</span></button>
           <button type="button" class="rm-opt-btn" data-draw="sticky"><div class="rm-thumb" style="background:#fef9c3;font-size:12px;">テキスト</div><span class="rm-opt-label">付箋<br>追加・削除</span></button>
           <button type="button" class="rm-opt-btn" data-draw="marker"><div class="rm-thumb">🖍️</div><span class="rm-opt-label">マーカー<br>追加・削除</span></button>
           <button type="button" class="rm-opt-btn rm-admin-only" data-draw="road"><div class="rm-thumb" style="background:#e0f2fe;">🛣️</div><span class="rm-opt-label">道路作成</span></button>
-          <button type="button" class="rm-opt-btn rm-admin-only" data-draw="speed"><div class="rm-thumb" style="background:#fee2e2;color:#dc2626;font-size:14px;">30</div><span class="rm-opt-label">速度設定</span></button>
-          <button type="button" class="rm-opt-btn rm-admin-only" data-draw="sign"><div class="rm-thumb" style="background:#fef3c7;">🚸</div><span class="rm-opt-label">標識設定</span></button>
+          <button type="button" class="rm-opt-btn rm-admin-only" data-draw="speedzone"><div class="rm-thumb" style="background:#fee2e2;color:#dc2626;font-size:14px;">30</div><span class="rm-opt-label">速度設定</span></button>
+          <button type="button" class="rm-opt-btn rm-admin-only" data-draw="stamp"><div class="rm-thumb" style="background:#fef3c7;">🚸</div><span class="rm-opt-label">標識・スタンプ</span></button>
         </div>
       </div>
 
@@ -7944,17 +7961,19 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
 
   document.getElementById("rmLayerFineTuneBtn").addEventListener("click", () => {
     layerModal.style.display = "none";
-    startFineTuneMode();
+    const db = document.getElementById("drawModeBtn");
+    if (db) db.click();
+    setTimeout(() => {
+      const fineBtn = document.getElementById("toggleFineAdjustBtn");
+      if (fineBtn && fineBtn.textContent.includes("OFF")) {
+        fineBtn.click();
+      }
+    }, 60);
   });
 
   document.getElementById("rmLayerJutakuRegBtn").addEventListener("click", () => {
     layerModal.style.display = "none";
     startJutakuRegisterMode();
-  });
-
-  document.getElementById("rmLayerPinMgrBtn").addEventListener("click", () => {
-    layerModal.style.display = "none";
-    openPinManagerModal("pins");
   });
 
   /* =========================================================
