@@ -1557,7 +1557,7 @@ body.nav-active #speedWidget {
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.0.7</div>
+     <div>Ver 3.0.8</div>
    </div>
  </div>
 
@@ -6477,12 +6477,30 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     } catch (e) {}
   }
 
+ async function syncJutakuStampsToGas() {
+    if (typeof GAS_URL === "undefined") return;
+    try {
+      await fetch(GAS_URL, {
+        method: "POST",
+        body: JSON.stringify({
+          action: "save",
+          id: "shared_jutaku_stamps_v1",
+          lat: "0",
+          lng: "0",
+          name: JUTAKU_STAMP_PIN_NAME,
+          memo: JSON.stringify(jutakuBuildings),
+          staff: (typeof currentUser !== "undefined" && currentUser) ? currentUser : "staff",
+          updated: new Date().toLocaleString("ja-JP")
+        })
+      });
+    } catch (e) {}
+  }
+ 
   function saveJutakuStamps() {
     window._lastJutakuSaveTs = Date.now();
     localStorage.setItem("rm_jutaku_buildings_v1", JSON.stringify(jutakuBuildings));
     syncJutakuStampsToGas();
   }
-
   async function resolveAreaName(lng, lat) {
     if (typeof savedPins !== "undefined" && Array.isArray(savedPins)) {
       let nearest = null;
