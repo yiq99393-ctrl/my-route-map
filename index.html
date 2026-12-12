@@ -696,10 +696,10 @@ body.nav-active #speedWidget {
     cursor: pointer;
   }
 /* =========================================================
-     Route Memo クリーンUI統合CSS（ルート案内連動・下収納・宅配完了ボタン版）
+     Route Memo クリーンUI統合CSS（横画面CarPlayナビ・Googleマップ風夜モード版）
      ========================================================= */
 
-  /* 1. 旧UI・地図上の個別ペン/衛星ボタンを非表示（レイヤーメニューへ統合） */
+  /* 1. 旧UI・個別ボタンの非表示（レイヤーメニューへ統合） */
   #topLeftStack,
   #addressJumpBtn, #mySpotsBtn, #qrBtn,
   #drawModeBtn, #satelliteBtn, #satBtn, #satToggleBtn, #satelliteToggleBtn, #mapStyleBtn,
@@ -720,12 +720,12 @@ body.nav-active #speedWidget {
     pointer-events: auto !important;
   }
 
-  /* 2. 夜モードの地図表示（検索バー・タブは白のまま維持） */
+  /* 2. Googleマップ風 夜モード（背景は濃紺スレート、道路輪郭・幹線道路・文字をくっきり強調） */
   body.map-theme-night:not(.satellite-mode) .maplibregl-canvas {
-    filter: invert(1) hue-rotate(180deg) brightness(0.86) contrast(1.12);
+    filter: invert(0.86) hue-rotate(195deg) saturate(1.6) brightness(1.14) contrast(1.24);
   }
 
-  /* 3. 右側ボタン（＋・－・現在地・音声）※収納時やルート時は自動で下に移動 */
+  /* 3. 右側ズーム・現在地ボタン（縦画面） */
   #rightMapStack {
     position: fixed !important;
     top: auto !important;
@@ -737,7 +737,7 @@ body.nav-active #speedWidget {
     align-items: center !important;
     gap: 8px !important;
     pointer-events: auto !important;
-    transition: bottom 0.25s ease;
+    transition: bottom 0.25s ease, right 0.25s ease;
   }
   body.dock-collapsed #rightMapStack,
   body.route-preview-active #rightMapStack {
@@ -753,11 +753,11 @@ body.nav-active #speedWidget {
     top: calc(env(safe-area-inset-top, 10px) + 10px);
     left: 12px;
     z-index: 8300;
-    width: 38px;
-    height: 38px;
+    width: 40px;
+    height: 40px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.95);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -779,6 +779,7 @@ body.nav-active #speedWidget {
     flex-direction: column;
     gap: 10px;
     pointer-events: auto !important;
+    transition: right 0.25s ease;
   }
   .rm-circle-white {
     width: 48px;
@@ -786,7 +787,7 @@ body.nav-active #speedWidget {
     border-radius: 50%;
     border: none;
     background: #ffffff;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -797,7 +798,7 @@ body.nav-active #speedWidget {
   .rm-jutaku-btn { font-size: 10px; font-weight: 900; line-height: 1.15; color: #0f172a; }
   .rm-jutaku-btn.active { background: #0d9488; color: #ffffff; }
 
-  /* 6. 左下：速度計 ＋ 縮尺 ＋ 交通情報OFF（収納・ルート連動） */
+  /* 6. 左下：速度計 ＋ 縮尺 ＋ 交通情報OFF */
   #rmBottomLeftHud {
     position: fixed;
     left: 12px;
@@ -808,19 +809,19 @@ body.nav-active #speedWidget {
     align-items: flex-start;
     gap: 6px;
     pointer-events: auto !important;
-    transition: bottom 0.25s ease;
+    transition: bottom 0.25s ease, left 0.25s ease;
   }
   #speedWidget {
     position: fixed !important;
     left: 12px !important;
     bottom: 368px !important;
     z-index: 8300 !important;
-    background: rgba(255, 255, 255, 0.94) !important;
+    background: rgba(255, 255, 255, 0.95) !important;
     color: #0f172a !important;
     padding: 4px 8px !important;
     border-radius: 12px !important;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.18) !important;
-    transition: bottom 0.25s ease;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2) !important;
+    transition: bottom 0.25s ease, left 0.25s ease;
   }
   body.dock-collapsed #rmBottomLeftHud,
   body.route-preview-active #rmBottomLeftHud {
@@ -830,8 +831,11 @@ body.nav-active #speedWidget {
   body.route-preview-active #speedWidget {
     bottom: 208px !important;
   }
+  body.nav-active #rmBottomLeftHud {
+    bottom: 84px !important;
+  }
   body.nav-active #speedWidget {
-    bottom: 95px !important;
+    bottom: 156px !important;
   }
   .rm-scale-wrap {
     font-size: 11px;
@@ -856,7 +860,7 @@ body.nav-active #speedWidget {
     color: #334155;
     font-size: 12px;
     font-weight: 800;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
     cursor: pointer;
   }
   .rm-traffic-pill.active { background: #0d9488; color: #ffffff; }
@@ -877,23 +881,19 @@ body.nav-active #speedWidget {
     transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1) !important;
     pointer-events: auto !important;
   }
-  /* 下に収納した状態（検索バーだけ残す） */
   #mainBottomDock.collapsed {
     transform: translateY(calc(100% - 68px)) !important;
   }
 
-  /* ルート開始確認画面・ナビ案内中は下のドック＆4タブを自動で消す */
+  /* ルート開始確認・ナビ案内中は下の検索ドック＆4タブを自動で隠す */
   body.route-preview-active #mainBottomDock,
   body.route-preview-active #rmBottomTabBar,
   body.nav-active #mainBottomDock,
-  body.nav-active #rmBottomTabBar,
-  body.nav-active #rmTopLeftCompass,
-  body.nav-active #rmTopRightGroup,
-  body.nav-active #rmBottomLeftHud {
+  body.nav-active #rmBottomTabBar {
     display: none !important;
   }
 
-  /* ルート開始確認バー（#routePreviewBar）を最前面に出して押せるようにする */
+  /* ルート開始確認バー */
   #routePreviewBar {
     position: fixed !important;
     left: 0 !important;
@@ -905,20 +905,19 @@ body.nav-active #speedWidget {
     box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.22) !important;
   }
 
-  /* ナビ案内中HUDと「宅配完了」ボタン */
-  #navHudTop {
-    z-index: 8750 !important;
-  }
+  /* ナビ案内中HUD（縦画面デフォルト）と「宅配完了」ボタン */
+  #navHudTop { z-index: 8750 !important; }
   #navHudBottom {
-    z-index: 8750 !important;
-    gap: 6px !important;
-    padding: 10px 12px calc(env(safe-area-inset-bottom, 12px) + 10px) !important;
+    z-index: 8850 !important;
+    background: #ffffff !important;
+    gap: 8px !important;
+    padding: 10px 14px calc(env(safe-area-inset-bottom, 10px) + 10px) !important;
   }
   .rm-nav-done-btn {
     background: #10b981;
     color: #ffffff;
     border: none;
-    padding: 8px 13px;
+    padding: 9px 15px;
     border-radius: 20px;
     font-size: 13px;
     font-weight: 900;
@@ -926,9 +925,7 @@ body.nav-active #speedWidget {
     white-space: nowrap;
     box-shadow: 0 2px 6px rgba(16, 185, 129, 0.35);
   }
-  .rm-nav-done-btn:active {
-    background: #059669;
-  }
+  .rm-nav-done-btn:active { background: #059669; }
 
   .dock-search-row { margin-bottom: 8px !important; }
   .dock-search-wrap {
@@ -1090,18 +1087,138 @@ body.nav-active #speedWidget {
   }
   body.map-theme-night .rm-scale-line { border-color: #f8fafc !important; }
 
-  /* 11. 横画面（CarPlay・PC画面）対応 */
-  @media (orientation: landscape) and (min-width: 700px) {
+  /* =========================================================
+     11. 横画面（CarPlayレイアウト：通常画面＋ナビ案内中右紺色パネル）
+     ========================================================= */
+  @media (orientation: landscape) {
+    /* 通常時の横画面：左側に白い検索ドック */
     #mainBottomDock {
       left: 12px !important;
       right: auto !important;
       width: 340px !important;
-      bottom: 66px !important;
+      bottom: 64px !important;
       border-radius: 18px !important;
     }
-    #rmBottomLeftHud { left: 366px !important; bottom: 68px !important; }
-    #speedWidget { left: 366px !important; bottom: 138px !important; }
-    #rightMapStack { bottom: 68px !important; }
+    #mainBottomDock.collapsed {
+      transform: translateY(calc(100% - 58px)) !important;
+    }
+    #rmBottomLeftHud {
+      left: 366px !important;
+      bottom: 68px !important;
+    }
+    #speedWidget {
+      left: 366px !important;
+      bottom: 138px !important;
+    }
+    body.dock-collapsed #rmBottomLeftHud {
+      left: 366px !important;
+      bottom: 68px !important;
+    }
+    body.dock-collapsed #speedWidget {
+      left: 366px !important;
+      bottom: 138px !important;
+    }
+    #rightMapStack {
+      bottom: 68px !important;
+      right: 14px !important;
+    }
+
+    /* ナビ案内中の横画面：右側に紺色パネル＋下部全幅白バー（CarPlayスタイル） */
+    body.nav-active #navHudTop {
+      position: fixed !important;
+      top: 0 !important;
+      right: 0 !important;
+      left: auto !important;
+      bottom: 68px !important;
+      width: 248px !important;
+      background: #063970 !important;
+      box-shadow: -4px 0 18px rgba(0, 0, 0, 0.32) !important;
+      z-index: 8750 !important;
+    }
+    body.nav-active #navHudTop .nav-main-card {
+      flex: 1 !important;
+      width: 100% !important;
+      background: #063970 !important;
+      flex-direction: column !important;
+      align-items: flex-start !important;
+      justify-content: flex-start !important;
+      padding: 22px 20px 12px !important;
+      gap: 12px !important;
+      box-shadow: none !important;
+    }
+    body.nav-active #navHudTop .nav-arrow-icon {
+      font-size: 62px !important;
+      min-width: auto !important;
+      text-align: left !important;
+      color: #ffffff !important;
+    }
+    body.nav-active #navHudTop .nav-center-info {
+      width: 100% !important;
+      text-align: left !important;
+      padding-right: 0 !important;
+    }
+    body.nav-active #navHudTop .nav-dist-row {
+      justify-content: flex-start !important;
+    }
+    body.nav-active #navHudTop .nav-dist-num {
+      font-size: 44px !important;
+      color: #ffffff !important;
+    }
+    body.nav-active #navHudTop .nav-dist-unit {
+      font-size: 22px !important;
+      color: #ffffff !important;
+    }
+    body.nav-active #navHudTop .nav-street-name {
+      font-size: 19px !important;
+      color: #e0f2fe !important;
+      margin-top: 8px !important;
+      white-space: normal !important;
+      line-height: 1.3 !important;
+    }
+    body.nav-active #navHudTop .nav-sub-strip {
+      background: #042952 !important;
+      flex-direction: column !important;
+      align-items: flex-start !important;
+      padding: 10px 18px 16px !important;
+      gap: 8px !important;
+      border-top: 1px solid rgba(255, 255, 255, 0.14) !important;
+      border-bottom: none !important;
+    }
+
+    /* ナビ案内中の横画面：下部全幅の白い到着・完了バー */
+    body.nav-active #navHudBottom {
+      position: fixed !important;
+      left: 0 !important;
+      right: 0 !important;
+      bottom: 0 !important;
+      height: 68px !important;
+      background: #ffffff !important;
+      border-top: 1px solid #cbd5e1 !important;
+      padding: 0 20px !important;
+      z-index: 8850 !important;
+    }
+
+    /* ナビ案内中の横画面：地図上のコンパス・レイヤー・縮尺・ズームボタンを紺色パネル左側に整列 */
+    body.nav-active #rmTopLeftCompass {
+      top: 12px !important;
+      left: 14px !important;
+    }
+    body.nav-active #rmTopRightGroup {
+      top: 12px !important;
+      right: 262px !important;
+    }
+    body.nav-active #rightMapStack {
+      bottom: 82px !important;
+      right: 262px !important;
+    }
+    body.nav-active #rmBottomLeftHud {
+      left: 14px !important;
+      bottom: 80px !important;
+    }
+    body.nav-active #speedWidget {
+      left: 14px !important;
+      bottom: 152px !important;
+    }
   }
 </style>
 </head>
@@ -1177,7 +1294,7 @@ body.nav-active #speedWidget {
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.7.7</div>
+     <div>Ver 3.7.8</div>
    </div>
  </div>
 
@@ -5791,7 +5908,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
      navigator.serviceWorker.register("./sw.js").catch(() => {});
    }
 /* =========================================================
-   Route Memo 統合UIスクリプト（ルート開始連動・下収納・宅配完了ボタン版）
+   Route Memo 統合UIスクリプト（横画面CarPlayナビ・ルート開始時夜モード切替版）
    ========================================================= */
 (function initRouteMemoCleanUI() {
   [
@@ -5805,7 +5922,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
 
   let isJutakuOn = false;
   let isTrafficOn = false;
-  let mapThemeMode = "auto";
+  let mapThemeMode = "auto"; // "auto"（ルート案内開始で夜モード） | "day" | "night"
 
   // 管理モード判定
   function checkIsAdminMode() {
@@ -5817,7 +5934,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     return false;
   }
 
-  // 右側スタックに残っている衛星ボタンを確実に隠す
+  // 右側スタックの重複衛星ボタンを非表示
   document.querySelectorAll("#rightMapStack button").forEach(btn => {
     const id = (btn.id || "").toLowerCase();
     const title = (btn.title || btn.getAttribute("aria-label") || "");
@@ -5877,19 +5994,26 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   `;
   document.head.appendChild(extraStyle);
 
-  // 夜自動ダークモード
-  function isNightTimeNow() {
-    const h = new Date().getHours();
-    const m = new Date().getMinutes();
-    return (h > 16 || (h === 16 && m >= 30)) || h < 6;
-  }
-
+  // Googleマップ風 夜モード適用（自動＝ルート案内開始で夜モード）
   function applyMapTheme() {
-    const useNight = mapThemeMode === "night" || (mapThemeMode === "auto" && isNightTimeNow());
+    const isNavigating = document.body.classList.contains("nav-active");
+    const useNight = mapThemeMode === "night" || (mapThemeMode === "auto" && isNavigating);
     document.body.classList.toggle("map-theme-night", useNight);
+
     if (typeof map !== "undefined" && map && map.isStyleLoaded()) {
       if (map.getLayer("rm-dark-osm-layer")) map.removeLayer("rm-dark-osm-layer");
       if (map.getSource("rm-dark-osm")) map.removeSource("rm-dark-osm");
+
+      // カスタム道路・建物レイヤーもGoogleマップダーク風に明るく見やすく調整
+      if (map.getLayer("custom-roads-fill")) {
+        map.setPaintProperty("custom-roads-fill", "line-color", useNight ? "#64748b" : "#ffffff");
+      }
+      if (map.getLayer("custom-roads-casing")) {
+        map.setPaintProperty("custom-roads-casing", "line-color", useNight ? "#94a3b8" : "#c8c4bc");
+      }
+      if (map.getLayer("custom-buildings-fill")) {
+        map.setPaintProperty("custom-buildings-fill", "fill-color", useNight ? "#334155" : ["coalesce", ["get", "color"], "#e2e8f0"]);
+      }
     }
   }
 
@@ -6014,7 +6138,6 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
 
     doneBtn.addEventListener("click", () => {
       if (typeof savedPins !== "undefined" && Array.isArray(savedPins)) {
-        // 案内中の目的地に最も近い未完了ピンを完了状態にする
         let targetPin = null;
         const dest = (typeof currentRouteDest !== "undefined" && currentRouteDest) ? currentRouteDest : null;
 
@@ -6049,7 +6172,6 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
         }
       }
 
-      // 案内を終了する（次の案内は終了ボタン側・元ロジックに準拠）
       const endNavBtn = document.getElementById("endNavBtn");
       if (endNavBtn) endNavBtn.click();
     });
@@ -6112,7 +6234,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       <div class="rm-sec-title">地図の色</div>
       <div class="rm-gray-box">
         <div class="rm-grid-3" id="rmThemeGrp">
-          <button type="button" class="rm-opt-btn selected" data-theme="auto"><div class="rm-thumb" style="background:linear-gradient(135deg,#f8fafc 50%,#0f172a 50%);"></div><span class="rm-opt-label">自動</span></button>
+          <button type="button" class="rm-opt-btn selected" data-theme="auto"><div class="rm-thumb" style="background:linear-gradient(135deg,#f8fafc 50%,#0f172a 50%);"></div><span class="rm-opt-label">自動（案内時夜）</span></button>
           <button type="button" class="rm-opt-btn" data-theme="day"><div class="rm-thumb" style="background:#f8fafc;">☀️</div><span class="rm-opt-label">昼</span></button>
           <button type="button" class="rm-opt-btn" data-theme="night"><div class="rm-thumb" style="background:#0f172a;">🌙</div><span class="rm-opt-label">夜</span></button>
         </div>
@@ -6404,16 +6526,14 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     });
   });
 
-  // 定期監視：夜モード・ルート開始バー表示判定・収納状態同期・完了率・縮尺
+  // 定期監視：ルート案内開始時の夜モード切替・ルート確認バー同期・完了率・縮尺
   setInterval(() => {
     applyMapTheme();
 
-    // ルート開始画面（#routePreviewBar）が出ている間は下のバー・タブを自動非表示
     const previewBar = document.getElementById("routePreviewBar");
     const isPreviewing = previewBar && window.getComputedStyle(previewBar).display !== "none";
     document.body.classList.toggle("route-preview-active", Boolean(isPreviewing));
 
-    // ドックの折りたたみ状態同期
     if (dock) {
       document.body.classList.toggle("dock-collapsed", dock.classList.contains("collapsed"));
     }
