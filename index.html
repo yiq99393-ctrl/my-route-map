@@ -863,23 +863,38 @@ body.nav-active #speedWidget {
   }
   .rm-jutaku-btn { font-size: 10px; font-weight: 900; line-height: 1.15; color: #0f172a; }
   .rm-jutaku-btn.active { background: #0d9488; color: #ffffff; }
-  .rm-jutaku-add-pill {
-    display: none;
-    padding: 6px 10px;
-    border-radius: 999px;
-    border: none;
-    background: #0f172a;
-    color: #ffffff;
-    font-size: 10px;
-    font-weight: 900;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
-    cursor: pointer;
-    white-space: nowrap;
-  }
+  .rm-jutaku-add-pill,
   body.jutaku-map-on .rm-jutaku-add-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
+    display: none !important;
+  }
+
+  /* 編集モード・番地登録中は不要なUI・下部タブをすべて格納 */
+  body.draw-active #rmTopLeftCompass,
+  body.draw-active #rmTopRightGroup,
+  body.draw-active #rmBottomLeftHud,
+  body.draw-active #speedWidget,
+  body.draw-active #rightMapStack,
+  body.draw-active #mainBottomDock,
+  body.draw-active #rmBottomTabBar,
+  body.rm-jutaku-placing #rmTopLeftCompass,
+  body.rm-jutaku-placing #rmTopRightGroup,
+  body.rm-jutaku-placing #rmBottomLeftHud,
+  body.rm-jutaku-placing #speedWidget,
+  body.rm-jutaku-placing #rightMapStack,
+  body.rm-jutaku-placing #mainBottomDock,
+  body.rm-jutaku-placing #rmBottomTabBar {
+    display: none !important;
+  }
+  body.draw-active #drawTopBar {
+    z-index: 9000 !important;
+  }
+  body.draw-active #drawPaletteSheet {
+    z-index: 9000 !important;
+    bottom: 0 !important;
+  }
+  body.draw-active .draw-floating-actions {
+    z-index: 9000 !important;
+    bottom: 245px !important;
   }
 
   #rmJutakuDrawBanner {
@@ -1540,7 +1555,7 @@ body.nav-active #speedWidget {
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.0.5</div>
+     <div>Ver 3.0.6</div>
    </div>
  </div>
 
@@ -2957,13 +2972,21 @@ body.nav-active #speedWidget {
     document.body.classList.add("draw-active");
     document.getElementById("mainBottomDock").style.display = "none";
     document.getElementById("speedWidget").style.display = "none";
+    const hudEl = document.getElementById("rmBottomLeftHud");
+    const tabBarEl = document.getElementById("rmBottomTabBar");
+    const topRightEl = document.getElementById("rmTopRightGroup");
+    const compassEl = document.getElementById("rmTopLeftCompass");
+    if (hudEl) hudEl.style.display = "none";
+    if (tabBarEl) tabBarEl.style.display = "none";
+    if (topRightEl) topRightEl.style.display = "none";
+    if (compassEl) compassEl.style.display = "none";
     document.getElementById("drawTopBar").style.display = "flex";
     document.getElementById("drawPaletteSheet").style.display = "block";
     document.getElementById("drawFloatingActions").style.display = "flex";
     updateDrawToolUI();
     renderAnnotations();
   });
-
+  
   function updateFineAdjustButtonUI() {
     const btn = document.getElementById("toggleFineAdjustBtn");
     if (isFineAdjustMode) {
@@ -3014,8 +3037,17 @@ body.nav-active #speedWidget {
       document.getElementById("mainBottomDock").style.display = "block";
     }
     document.getElementById("speedWidget").style.display = "flex";
+    const hudEl = document.getElementById("rmBottomLeftHud");
+    const tabBarEl = document.getElementById("rmBottomTabBar");
+    const topRightEl = document.getElementById("rmTopRightGroup");
+    const compassEl = document.getElementById("rmTopLeftCompass");
+    if (hudEl) hudEl.style.display = "";
+    if (tabBarEl) tabBarEl.style.display = "";
+    if (topRightEl) topRightEl.style.display = "";
+    if (compassEl) compassEl.style.display = "";
     renderAnnotations();
   }
+  
 
   document.getElementById("exitDrawBtn").addEventListener("click", exitDrawMode);
 
@@ -3169,7 +3201,15 @@ body.nav-active #speedWidget {
 
   ["shapeWidthSlider", "shapeHeightSlider", "shapeAngleSlider"].forEach(id => {
     document.getElementById(id).addEventListener("input", () => {
-      if (!isFineAdjustMode || selectedAnnotationIndex === -1) return;
+      if (selectedAnnotationIndex === -1) {
+        for (let i = mapAnnotations.length - 1; i >= 0; i--) {
+          if (mapAnnotations[i] && (mapAnnotations[i].type === "building" || mapAnnotations[i].type === "eraser")) {
+            selectedAnnotationIndex = i;
+            break;
+          }
+        }
+      }
+      if (selectedAnnotationIndex === -1) return;
       const target = mapAnnotations[selectedAnnotationIndex];
       if (!target || (target.type !== "building" && target.type !== "eraser")) return;
 
@@ -3284,7 +3324,7 @@ body.nav-active #speedWidget {
         angle,
         coords
       });
-      selectedAnnotationIndex = -1;
+      selectedAnnotationIndex = mapAnnotations.length - 1;
       saveAnnotationsLocal();
       renderAnnotations();
     }
@@ -7080,6 +7120,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       updateJutakuStampPositions();
     }
     isJutakuPlacing = true;
+    document.body.classList.add("rm-jutaku-placing");
     document.getElementById("rmJdbMsg").textContent = "地図上の建物の位置を1回タップしてください";
     document.getElementById("rmJdbOpenMgrBtn").style.display = "none";
     drawBanner.style.display = "flex";
@@ -7087,6 +7128,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
 
   function stopJutakuRegisterMode() {
     isJutakuPlacing = false;
+    document.body.classList.remove("rm-jutaku-placing");
     if (!isFineTuneMode) drawBanner.style.display = "none";
   }
 
