@@ -1176,7 +1176,7 @@ body.nav-active #rmNavGoalPin { display: flex; }
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.7.1</div>
+     <div>Ver 3.7.2</div>
    </div>
  </div>
 
@@ -5839,11 +5839,10 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       map.setPaintProperty("custom-roads-fill", "line-color", useNight ? "#475569" : "#ffffff");
       map.setPaintProperty("custom-roads-casing", "line-color", useNight ? "#1e293b" : "#c8c4bc");
     }
-    if (map.getLayer("custom-erasers-fill")) {
-      map.setPaintProperty("custom-erasers-fill", "fill-color", useNight ? "#0b0f19" : "#f2efe9");
+   if (map.getLayer("custom-buildings-fill")) {
+      map.setPaintProperty("custom-buildings-fill", "fill-color", useNight ? "#1e293b" : ["coalesce", ["get", "color"], MAP_BUILDING_FILL_COLOR]);
+      map.setPaintProperty("custom-buildings-line", "line-color", useNight ? "#334155" : ["coalesce", ["get", "lineColor"], MAP_BUILDING_LINE_COLOR]);
     }
-  }
-
   // --- B. 左上コンパス ---
   const compass = document.createElement("div");
   compass.id = "rmTopLeftCompass";
