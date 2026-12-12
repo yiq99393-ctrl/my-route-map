@@ -696,66 +696,98 @@ body.nav-active #speedWidget {
     cursor: pointer;
   }
   /* =========================================================
-   Route Memo 統合UIスタイル（縦画面・夜ダーク・横画面ナビ対応）
+   Route Memo クリーンUI統合CSS（透明壁解除・iPhone縦＆横CarPlay両対応）
    ========================================================= */
-:root {
-  --rm-teal: #14b8a6;
-  --rm-teal-dark: #0d9488;
-  --rm-navy: #0b3a75;
-  --rm-card: #f3f5f7;
+
+/* 1. 透明な壁になってタップを奪う旧レイヤーを完全に無害化 */
+.top-bar, .top-overlay, .search-row {
+  pointer-events: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+#navHudTop, #navHudBottom, #routePreviewBar {
+  pointer-events: none;
+}
+#navHudTop *, #navHudBottom *, #routePreviewBar * {
+  pointer-events: auto;
 }
 
-/* 1. 左上：方位コンパス ＋ 時刻・名前バッジ（重なり解消） */
+/* 不要になった旧ボタン類は display:none で壁ごと消去（JSの.click()は有効） */
+#addressJumpBtn, #mySpotsBtn, #menuBtn, #qrBtn,
+.dock-quick-actions, .old-search-btns {
+  display: none !important;
+}
+
+/* 2. 操作ボタン群を確実に最前面へ配置＆タップ有効化 */
+.right-controls,
+#rmTopLeftCompass,
+#rmTopRightGroup,
+#rmBottomLeftHud,
+#mainBottomDock,
+#rmBottomTabBar,
+.modal-sheet,
+#rmLayerModal,
+#rmSearchOverlayScreen {
+  pointer-events: auto !important;
+}
+
+/* 右側ズーム・現在地ボタン */
+.right-controls {
+  position: fixed !important;
+  right: 12px !important;
+  bottom: 275px !important;
+  z-index: 8200 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+}
+
+/* 3. 左上コンパス */
 #rmTopLeftCompass {
   position: fixed;
-  top: calc(env(safe-area-inset-top, 10px) + 8px);
+  top: calc(env(safe-area-inset-top, 10px) + 10px);
   left: 12px;
-  width: 46px;
-  height: 46px;
+  z-index: 8300;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.16);
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  z-index: 165;
   cursor: pointer;
-  user-select: none;
+  line-height: 1;
 }
-#rmTopLeftCompass .n-txt { font-size: 13px; font-weight: 900; color: #1e293b; line-height: 1; }
-#rmTopLeftCompass .n-arr { font-size: 11px; color: #ef4444; line-height: 1; margin-top: 1px; }
-
-#topLeftStack {
-  top: calc(env(safe-area-inset-top, 10px) + 12px) !important;
-  left: 66px !important;
-  z-index: 160 !important;
+#rmTopLeftCompass .n-txt {
+  font-size: 9px;
+  font-weight: 900;
+  color: #ef4444;
 }
-body.nav-active #rmTopLeftCompass {
-  top: 12px;
-  left: 12px;
+#rmTopLeftCompass .n-arr {
+  font-size: 12px;
+  color: #ef4444;
+  transition: transform 0.2s;
 }
 
-/* 2. 右上：レイヤーボタン ＋ 住宅地図OFFボタン */
+/* 4. 右上：レイヤー ＋ 住宅地図ボタン */
 #rmTopRightGroup {
   position: fixed;
-  top: calc(env(safe-area-inset-top, 10px) + 8px);
+  top: calc(env(safe-area-inset-top, 10px) + 10px);
   right: 12px;
-  z-index: 165;
+  z-index: 8300;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 .rm-circle-white {
-  width: 50px;
-  height: 50px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
+  border: none;
   background: #ffffff;
-  color: #0f172a;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -764,342 +796,334 @@ body.nav-active #rmTopLeftCompass {
   padding: 0;
 }
 .rm-jutaku-btn {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 900;
-  line-height: 1.12;
-  text-align: center;
+  line-height: 1.15;
+  color: #0f172a;
 }
 .rm-jutaku-btn.active {
-  background: var(--rm-teal-dark);
+  background: #0d9488;
   color: #ffffff;
-  border-color: var(--rm-teal-dark);
 }
 
-/* ズーム・現在地ボタン（右下・ドックのすぐ上） */
-#rightMapStack {
-  top: auto !important;
-  right: 12px !important;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 334px) !important;
-  gap: 8px !important;
-  z-index: 160 !important;
-}
-body.dock-collapsed #rightMapStack {
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 132px) !important;
-}
-#rightMapStack > *:not(#zoomInBtn):not(#zoomOutBtn):not(#locateBtn):not(.zoom-pill) {
-  display: none !important;
-}
-#locateBtn {
-  background: var(--rm-teal-dark) !important;
-  color: #ffffff !important;
-  border: none !important;
-}
-
-/* 3. 左下：速度計（上）＋ 縮尺・交通情報OFF（下）を重ならず縦配置 */
-#speedWidget {
-  position: fixed !important;
-  left: 12px !important;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 398px) !important;
-  z-index: 165 !important;
-  display: flex !important;
-  align-items: center !important;
-  gap: 8px !important;
-  background: rgba(255, 255, 255, 0.96) !important;
-  border: 1.5px solid #cbd5e1 !important;
-  border-radius: 14px !important;
-  padding: 6px 11px !important;
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.22) !important;
-  color: #0f172a !important;
-  transition: bottom 0.25s;
-}
-#speedWidget.overspeed {
-  background: #dc2626 !important;
-  border-color: #fecaca !important;
-  color: #ffffff !important;
-}
-body.dock-collapsed #speedWidget {
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 196px) !important;
-}
-body.nav-active #speedWidget {
-  bottom: calc(env(safe-area-inset-bottom, 10px) + 140px) !important;
-}
-
+/* 5. 左下（下部ドックの上）：縮尺 ＋ 交通情報OFF */
 #rmBottomLeftHud {
   position: fixed;
   left: 12px;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 332px);
-  z-index: 160;
+  bottom: 275px;
+  z-index: 8300;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 5px;
-  transition: bottom 0.25s;
-}
-body.dock-collapsed #rmBottomLeftHud {
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 130px);
-}
-body.nav-active #rmBottomLeftHud {
-  bottom: calc(env(safe-area-inset-bottom, 10px) + 74px);
+  gap: 6px;
 }
 .rm-scale-wrap {
   font-size: 11px;
   font-weight: 800;
   color: #1e293b;
-  text-shadow: 0 0 4px #ffffff, 0 0 4px #ffffff;
-}
-body.map-theme-night .rm-scale-wrap {
-  color: #f8fafc;
-  text-shadow: 0 1px 4px #000000;
+  text-shadow: 0 0 3px #fff, 0 0 3px #fff;
+  line-height: 1.25;
 }
 .rm-scale-line {
   width: 78px;
-  height: 6px;
-  border-left: 2px solid currentColor;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  margin-top: 1px;
+  height: 5px;
+  border-left: 2px solid #0f172a;
+  border-right: 2px solid #0f172a;
+  border-bottom: 2px solid #0f172a;
+  margin-top: 2px;
 }
 .rm-traffic-pill {
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid #cbd5e1;
-  border-radius: 16px;
-  padding: 4px 12px;
-  font-size: 11px;
-  font-weight: 800;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: none;
+  background: #ffffff;
   color: #334155;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
   cursor: pointer;
 }
 .rm-traffic-pill.active {
-  background: var(--rm-teal-dark);
+  background: #0d9488;
   color: #ffffff;
-  border-color: var(--rm-teal-dark);
 }
 
-/* 4. 下部白いシート：検索バー横の古いボタンを消し、5列アイコン＋完了率へ整理 */
+/* 6. 下部白いシート（検索バー＋5アイコン＋配達地点） */
 #mainBottomDock {
-  bottom: calc(56px + env(safe-area-inset-bottom, 0px)) !important;
+  position: fixed !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 58px !important;
+  z-index: 8400 !important;
   background: #ffffff !important;
-  border-radius: 22px 22px 0 0 !important;
-  padding: 8px 16px 14px !important;
-  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.14) !important;
-}
-#mainBottomDock.collapsed {
-  transform: translateY(calc(100% - 76px)) !important;
-}
-#mainBottomDock > *:not(.dock-drag-area):not(.dock-search-row):not(#rmCleanPanel) {
-  display: none !important;
-}
-/* 検索バー横の ∨ と ≡ ボタンを非表示にしてスッキリさせる */
-.dock-search-row > button,
-.dock-search-row .dock-circle-btn {
-  display: none !important;
-}
-.dock-search-row {
-  margin-bottom: 12px !important;
+  border-radius: 20px 20px 0 0 !important;
+  box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.1) !important;
+  padding: 10px 14px 12px !important;
+  max-height: none !important;
 }
 .dock-search-wrap {
-  height: 46px !important;
+  display: flex !important;
+  align-items: center !important;
   background: #ffffff !important;
   border: 1.5px solid #cbd5e1 !important;
-  border-radius: 24px !important;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04) !important;
+  border-radius: 999px !important;
+  height: 44px !important;
+  padding: 0 14px !important;
+  margin-bottom: 10px !important;
+}
+#searchInput {
+  flex: 1 !important;
+  border: none !important;
+  background: transparent !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  color: #0f172a !important;
+  outline: none !important;
 }
 
 .rm-5icon-grid {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 4px;
-  margin-bottom: 14px;
-  text-align: center;
+  margin-bottom: 10px;
 }
 .rm-5icon-btn {
   background: none;
   border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
   padding: 4px 2px;
+  cursor: pointer;
+}
+.rm-5icon-btn span {
+  font-size: 11px;
+  font-weight: 800;
+  color: #1e293b;
+}
+
+.rm-deliv-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.rm-deliv-title {
+  font-size: 16px;
+  font-weight: 900;
+  color: #0f172a;
+}
+.rm-route-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: none;
+  background: #cbd5e1;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.rm-route-btn.ready {
+  background: #14b8a6;
+}
+
+.rm-stats-card {
+  background: #f1f5f9;
+  border-radius: 12px;
+  padding: 10px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: #334155;
+  cursor: pointer;
+}
+.rm-stats-card .rate-val {
+  color: #0d9488;
+  font-size: 16px;
+  font-weight: 900;
+  margin-left: 4px;
+}
+.rm-stats-card .cnt-group {
+  display: flex;
+  gap: 10px;
+  font-size: 12px;
+}
+.rm-stats-card .cnt-group b {
+  font-size: 14px;
+  color: #0f172a;
+}
+
+/* 7. 最下部4タブバー */
+#rmBottomTabBar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(58px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  z-index: 8500;
+  background: #ffffff;
+  border-top: 1px solid #e2e8f0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.rm-tab-item {
+  border: none;
+  background: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.rm-tab-item.active {
+  color: #0d9488;
+}
+
+/* 8. レイヤー設定モーダル */
+#rmLayerModal {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  background: #ffffff;
+  display: none;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top, 10px);
+}
+.rm-layer-head {
+  display: flex;
+  justify-content: flex-end;
+  padding: 6px 14px;
+  border-bottom: 1px solid #f1f5f9;
+}
+.rm-layer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 16px 40px;
+}
+.rm-sec-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: #0f172a;
+  margin: 14px 0 8px;
+}
+.rm-gray-box {
+  background: #f8fafc;
+  border-radius: 14px;
+  padding: 10px;
+}
+.rm-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.rm-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.rm-opt-btn {
+  border: 2px solid transparent;
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 8px 4px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 5px;
   cursor: pointer;
 }
-.rm-5icon-btn span { font-size: 11px; font-weight: 800; color: #1e293b; white-space: nowrap; }
-.rm-deliv-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.rm-deliv-title { font-size: 16px; font-weight: 900; color: #0f172a; }
-.rm-route-btn {
-  display: flex; align-items: center; gap: 5px;
-  background: #cbd5e1; color: #ffffff; border: none; border-radius: 20px;
-  padding: 6px 14px; font-size: 12px; font-weight: 900; cursor: pointer;
+.rm-opt-btn.selected {
+  border-color: #14b8a6;
+  background: #f0fdfa;
 }
-.rm-route-btn.ready { background: var(--rm-teal-dark); }
-.rm-stats-card {
-  background: var(--rm-card); border-radius: 12px; padding: 11px 14px;
-  display: flex; align-items: center; justify-content: space-between;
-  font-size: 13px; font-weight: 800; color: #334155; cursor: pointer;
-}
-.rm-stats-card .rate-val { color: var(--rm-teal-dark); font-size: 16px; font-weight: 900; margin-left: 4px; }
-.rm-stats-card .cnt-group { display: flex; gap: 10px; }
-.rm-stats-card .cnt-group b { font-size: 15px; color: #0f172a; margin-left: 2px; }
-
-/* 5. 最下部4タブ（地図・配達リスト・記録・設定） */
-#rmBottomTabBar {
-  position: fixed; left: 0; right: 0; bottom: 0;
-  height: calc(56px + env(safe-area-inset-bottom, 0px));
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  background: #ffffff; border-top: 1px solid #e2e8f0;
-  z-index: 235; display: grid; grid-template-columns: repeat(4, 1fr);
-}
-body.nav-active #rmBottomTabBar,
-body.draw-active #rmBottomTabBar { display: none !important; }
-.rm-tab-item {
-  background: none; border: none;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  color: #64748b; font-size: 10.5px; font-weight: 800; cursor: pointer;
-}
-.rm-tab-item.active { color: var(--rm-teal-dark); }
-
-/* 住宅地図ON色調 */
-body.jutaku-map-on #map canvas { filter: grayscale(0.75) contrast(1.16) brightness(1.04); }
-
-/* 6. レイヤー設定シート（全機能無料開放） */
-#rmLayerModal {
-  position: fixed; inset: 0; z-index: 750; background: #ffffff;
-  display: none; flex-direction: column;
-}
-.rm-layer-head {
-  padding: calc(env(safe-area-inset-top, 12px) + 8px) 16px 8px;
-  display: flex; justify-content: flex-end; border-bottom: 1px solid #f1f5f9;
-}
-.rm-layer-body {
-  flex: 1; overflow-y: auto; padding: 6px 16px calc(env(safe-area-inset-bottom, 16px) + 28px);
-}
-.rm-sec-title { font-size: 15px; font-weight: 900; color: #0f172a; margin: 16px 0 8px; }
-.rm-gray-box { background: var(--rm-card); border-radius: 16px; padding: 14px 10px; }
-.rm-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.rm-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 6px; }
-.rm-opt-btn { display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: none; cursor: pointer; padding: 2px; }
 .rm-thumb {
-  width: 64px; height: 64px; border-radius: 14px; background: #ffffff; border: 2px solid transparent;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06); display: flex; align-items: center; justify-content: center;
-  font-size: 20px; font-weight: 900;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 900;
+  background: #f1f5f9;
 }
-.rm-thumb.round { border-radius: 50%; width: 60px; height: 60px; }
-.rm-opt-btn.selected .rm-thumb { border: 3px solid var(--rm-teal); }
-.rm-opt-label { font-size: 11.5px; font-weight: 800; color: #1e293b; text-align: center; line-height: 1.25; }
+.rm-thumb.round {
+  border-radius: 50%;
+}
+.rm-opt-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: #1e293b;
+  text-align: center;
+  line-height: 1.2;
+}
 .rm-weather-btn {
-  width: 100%; background: var(--rm-card); border: 2px solid transparent; border-radius: 14px;
-  padding: 12px 16px; display: flex; align-items: center; gap: 14px;
-  font-size: 14px; font-weight: 900; color: #0f172a; cursor: pointer;
+  width: 100%;
+  padding: 12px;
+  border-radius: 14px;
+  border: 2px solid #e2e8f0;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
 }
-.rm-weather-btn.selected { border-color: var(--rm-teal); background: #e6f7f5; }
-
-/* 7. 全画面検索オーバーレイ */
-#rmSearchOverlayScreen {
-  position: fixed; inset: 0; z-index: 820; background: #ffffff;
-  display: none; flex-direction: column;
-  padding-top: calc(env(safe-area-inset-top, 12px) + 8px);
-}
-.rm-so-top { display: flex; align-items: center; gap: 6px; padding: 0 10px 10px; }
-.rm-so-iconbtn {
-  width: 38px; height: 38px; border: none; background: none;
-  font-size: 24px; font-weight: 700; color: #1e293b;
-  display: flex; align-items: center; justify-content: center; cursor: pointer;
-}
-.rm-so-pill {
-  flex: 1; display: flex; align-items: center; gap: 8px;
-  border: 1.5px solid #cbd5e1; border-radius: 24px;
-  height: 44px; padding: 0 14px; background: #ffffff;
-}
-.rm-so-pill input {
-  flex: 1; border: none; background: transparent;
-  font-size: 16px; font-weight: 600; color: #0f172a; outline: none; min-width: 0;
-}
-.rm-so-4grid {
-  display: grid; grid-template-columns: repeat(4, 1fr);
-  padding: 6px 18px 12px; border-bottom: 1px solid #f1f5f9; text-align: center;
-}
-.rm-so-qbtn {
-  background: none; border: none; display: flex; flex-direction: column;
-  align-items: center; gap: 5px; cursor: pointer; padding: 4px;
-}
-.rm-so-qbtn span { font-size: 11px; font-weight: 800; color: #1e293b; }
-.rm-so-body { flex: 1; overflow-y: auto; padding: 14px 18px; }
-.rm-so-hist-head {
-  display: flex; justify-content: space-between; align-items: center;
-  font-size: 14px; font-weight: 900; color: #0f172a; margin-bottom: 8px;
-}
-.rm-so-hist-item {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 13px 2px; border-bottom: 1px solid #f1f5f9;
-  font-size: 15px; font-weight: 700; color: #1e293b; cursor: pointer;
+.rm-weather-btn.selected {
+  border-color: #14b8a6;
+  background: #f0fdfa;
 }
 
-/* 8. 横画面カーナビ完全レイアウト */
-#rmNavGoalPin {
-  width: 30px; height: 30px; border-radius: 50%;
-  background: #ef4444; color: #ffffff; font-size: 14px; font-weight: 900;
-  display: none; align-items: center; justify-content: center;
-  margin-right: 10px; flex-shrink: 0; box-shadow: 0 2px 6px rgba(239, 68, 68, 0.4);
-}
-body.nav-active #rmNavGoalPin { display: flex; }
-#rmNavMidBar {
-  display: none; align-items: center; gap: 10px;
-  flex: 1; max-width: 380px; margin: 0 16px;
-}
-.rm-nav-round-ctrl {
-  width: 36px; height: 36px; border-radius: 50%;
-  border: 1.5px solid #cbd5e1; background: #ffffff; color: #0d9488;
-  font-size: 12px; font-weight: 900;
-  display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
+/* 9. モーダルシート（リスト・QR・詳細カード）を確実に最前面へ */
+.modal-sheet {
+  z-index: 9200 !important;
 }
 
-@media (orientation: landscape) {
+/* 10. 夜間モード時のUIダーク化 */
+body.map-theme-night #mainBottomDock,
+body.map-theme-night #rmBottomTabBar {
+  background: #0f172a !important;
+  border-color: #1e293b !important;
+}
+body.map-theme-night .rm-deliv-title,
+body.map-theme-night .rm-5icon-btn span {
+  color: #f8fafc !important;
+}
+body.map-theme-night .rm-stats-card {
+  background: #1e293b !important;
+  color: #cbd5e1 !important;
+}
+body.map-theme-night .rm-stats-card .cnt-group b {
+  color: #ffffff !important;
+}
+
+/* 11. 横画面（CarPlay・PC画面）レイアウト自動調整 */
+@media (orientation: landscape) and (min-width: 700px) {
   #mainBottomDock {
-    max-width: 385px !important; left: 12px !important; right: auto !important;
-    bottom: 62px !important; border-radius: 20px !important;
+    left: 12px !important;
+    right: auto !important;
+    width: 340px !important;
+    bottom: 66px !important;
+    border-radius: 18px !important;
   }
-  #rmBottomLeftHud, body.dock-collapsed #rmBottomLeftHud {
-    left: 410px !important; bottom: 64px !important;
+  #rmBottomLeftHud {
+    left: 366px !important;
+    bottom: 68px !important;
   }
-  #speedWidget, body.dock-collapsed #speedWidget {
-    left: 410px !important; bottom: 130px !important;
-  }
-
-  /* 横画面ナビ中 */
-  body.nav-active #navHudTop {
-    top: 0 !important; right: 0 !important; left: auto !important; bottom: 64px !important;
-    width: 230px !important; background: var(--rm-navy) !important;
-    padding: 0 !important; box-shadow: -4px 0 16px rgba(0, 0, 0, 0.28) !important;
-    display: flex !important; flex-direction: column !important; justify-content: flex-start !important;
-  }
-  body.nav-active .nav-main-card {
-    background: transparent !important; box-shadow: none !important; border-radius: 0 !important;
-    flex-direction: column !important; align-items: flex-start !important;
-    padding: 20px 18px !important; gap: 14px !important;
-  }
-  body.nav-active .nav-arrow-icon { font-size: 56px !important; text-align: left !important; }
-  body.nav-active .nav-center-info { text-align: left !important; padding-right: 0 !important; width: 100% !important; }
-  body.nav-active .nav-dist-row { justify-content: flex-start !important; }
-  body.nav-active .nav-dist-num { font-size: 40px !important; }
-  body.nav-active .nav-street-name { font-size: 18px !important; margin-top: 6px !important; white-space: normal !important; }
-
-  body.nav-active #rmTopRightGroup { top: 12px !important; right: 242px !important; gap: 8px !important; }
-  body.nav-active #rightMapStack { top: 132px !important; bottom: auto !important; right: 242px !important; gap: 8px !important; }
-  body.nav-active #locateBtn {
-    background: #ffffff !important; color: var(--rm-teal-dark) !important;
-    border: 1px solid #e2e8f0 !important; box-shadow: 0 3px 12px rgba(0, 0, 0, 0.18) !important;
-  }
-  body.nav-active #rmBottomLeftHud { left: 14px !important; bottom: 72px !important; }
-  body.nav-active #speedWidget { left: 14px !important; bottom: 138px !important; }
-  body.nav-active #rmNavMidBar { display: flex; }
-  body.nav-active #navHudBottom {
-    left: 0 !important; right: 0 !important; bottom: 0 !important; height: 64px !important;
-    background: #ffffff !important; border-top: 1px solid #cbd5e1 !important;
-    padding: 6px 20px !important; display: flex !important; align-items: center !important; justify-content: space-between !important;
-  }
-  body.nav-active .end-nav-btn {
-    background: var(--rm-teal-dark) !important; color: #ffffff !important; border: none !important;
-    border-radius: 22px !important; padding: 9px 22px !important; font-size: 14px !important;
+  .right-controls {
+    bottom: 68px !important;
   }
 }
  </style>
@@ -1176,7 +1200,7 @@ body.nav-active #rmNavGoalPin { display: flex; }
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.7.3</div>
+     <div>Ver 3.7.4</div>
    </div>
  </div>
 
@@ -5789,77 +5813,179 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
    if ("serviceWorker" in navigator) {
      navigator.serviceWorker.register("./sw.js").catch(() => {});
    }
+
 /* =========================================================
-   Route Memo 統合UIスクリプト（全画面検索＋履歴・QR・夜自動ダーク地図 完全連動版）
+   Route Memo 統合UIスクリプト（タッチ貫通修正・全画面検索・完全連動版）
    ========================================================= */
+window.addEventListener("error", function (e) {
+  console.error("JS Error:", e.message, "line:", e.lineno);
+});
+
 (function initRouteMemoCleanUI() {
   // 重複生成防止
-  ["rmTopLeftCompass", "rmTopRightGroup", "rmBottomLeftHud", "rmCleanPanel", "rmBottomTabBar", "rmLayerModal", "rmSearchOverlayScreen", "rmNavGoalPin", "rmNavMidBar", "rmSearchScreenCustomStyle"]
-    .forEach(id => { const old = document.getElementById(id); if (old) old.remove(); });
+  [
+    "rmTopLeftCompass", "rmTopRightGroup", "rmBottomLeftHud",
+    "rmCleanPanel", "rmBottomTabBar", "rmLayerModal",
+    "rmSearchOverlayScreen", "rmNavGoalPin", "rmNavMidBar",
+    "rmForceFixStyle"
+  ].forEach(id => {
+    const old = document.getElementById(id);
+    if (old) old.remove();
+  });
 
   let isJutakuOn = false;
   let isTrafficOn = false;
   let isRainOn = false;
   let mapThemeMode = "auto"; // "auto" | "day" | "night"
 
-  // 全画面検索UIを画像デザインに合わせる追加CSS
-  const extraStyle = document.createElement("style");
-  extraStyle.id = "rmSearchScreenCustomStyle";
-  extraStyle.textContent = `
+  // --- タッチブロック強制解除＆全画面検索・HUD配置CSS ---
+  const fixStyle = document.createElement("style");
+  fixStyle.id = "rmForceFixStyle";
+  fixStyle.textContent = `
+    /* 透明レイヤーがタップを奪う現象を完全に防止 */
+    #navHudTop, #navHudBottom, #routePreviewBar, .top-bar, .search-row, .top-overlay {
+      pointer-events: none;
+    }
+    #navHudTop *, #navHudBottom *, #routePreviewBar *,
+    .right-controls, .right-controls *,
+    #zoomInBtn, #zoomOutBtn, #locateBtn, #voiceToggleBtn, #rerouteBtn, #syncBtn, #endNavBtn,
+    #mainBottomDock, #mainBottomDock *,
+    #rmTopLeftCompass, #rmTopLeftCompass *,
+    #rmTopRightGroup, #rmTopRightGroup *,
+    #rmBottomLeftHud, #rmBottomLeftHud *,
+    #rmBottomTabBar, #rmBottomTabBar *,
+    #rmLayerModal, #rmLayerModal *,
+    #rmSearchOverlayScreen, #rmSearchOverlayScreen *,
+    .modal-sheet, .modal-sheet * {
+      pointer-events: auto !important;
+    }
+
+    /* 操作ボタンを確実に最前面へ */
+    .right-controls {
+      z-index: 8200 !important;
+    }
+    #rmTopLeftCompass, #rmTopRightGroup, #rmBottomLeftHud {
+      z-index: 8300 !important;
+    }
+    #mainBottomDock {
+      z-index: 8400 !important;
+    }
+    #rmBottomTabBar {
+      z-index: 8500 !important;
+    }
+    .modal-sheet {
+      z-index: 9200 !important;
+    }
+    #rmLayerModal {
+      z-index: 9500 !important;
+    }
+
+    /* 全画面検索オーバーレイ */
     #rmSearchOverlayScreen {
-      position: fixed; inset: 0; z-index: 820; background: #ffffff;
-      display: none; flex-direction: column;
-      padding-top: calc(env(safe-area-inset-top, 10px) + 10px);
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      z-index: 9900 !important;
+      background: #ffffff !important;
+      display: none;
+      flex-direction: column;
+      padding-top: calc(env(safe-area-inset-top, 12px) + 10px);
     }
     .rm-so-top {
-      display: flex; align-items: center; gap: 10px;
-      padding: 0 14px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 12px 12px;
+    }
+    .rm-so-side-btn {
+      width: 38px;
+      height: 38px;
+      border: none;
+      background: none;
+      font-size: 26px;
+      font-weight: 600;
+      color: #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
     }
     .rm-so-pill {
-      flex: 1; display: flex; align-items: center; gap: 8px;
-      border: 1.5px solid #cbd5e1; border-radius: 24px;
-      height: 44px; padding: 0 12px 0 8px; background: #ffffff;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 24px;
+      height: 44px;
+      padding: 0 14px;
+      background: #ffffff;
       box-shadow: 0 1px 4px rgba(0,0,0,0.04);
     }
-    .rm-so-back-in {
-      width: 32px; height: 32px; border: none; background: none;
-      font-size: 24px; font-weight: 600; color: #334155;
-      display: flex; align-items: center; justify-content: center;
-      cursor: pointer; padding: 0; flex-shrink: 0;
-    }
     .rm-so-pill input {
-      flex: 1; border: none; background: transparent;
-      font-size: 15px; font-weight: 600; color: #0f172a; outline: none; min-width: 0;
-    }
-    .rm-so-close-out {
-      width: 34px; height: 34px; border: none; background: none;
-      font-size: 20px; font-weight: 500; color: #334155;
-      display: flex; align-items: center; justify-content: center;
-      cursor: pointer; flex-shrink: 0;
+      flex: 1;
+      border: none;
+      background: transparent;
+      font-size: 16px;
+      font-weight: 600;
+      color: #0f172a;
+      outline: none;
+      min-width: 0;
     }
     .rm-so-4grid {
-      display: grid; grid-template-columns: repeat(4, 1fr);
-      padding: 8px 16px 14px; border-bottom: 1px solid #f1f5f9; text-align: center;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 8px 16px 14px;
+      border-bottom: 1px solid #f1f5f9;
+      text-align: center;
     }
     .rm-so-qbtn {
-      background: none; border: none; display: flex; flex-direction: column;
-      align-items: center; gap: 6px; cursor: pointer; padding: 4px;
+      background: none;
+      border: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      padding: 6px 4px;
     }
-    .rm-so-qbtn span { font-size: 11px; font-weight: 800; color: #1e293b; }
-    .rm-so-body { flex: 1; overflow-y: auto; padding: 14px 20px; }
+    .rm-so-qbtn span {
+      font-size: 11px;
+      font-weight: 800;
+      color: #1e293b;
+    }
+    .rm-so-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 20px;
+    }
     .rm-so-hist-head {
-      display: flex; justify-content: space-between; align-items: center;
-      font-size: 13px; font-weight: 900; color: #0f172a; margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+      font-weight: 900;
+      color: #0f172a;
+      margin-bottom: 10px;
     }
     .rm-so-hist-item {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 13px 2px; border-bottom: 1px solid #f1f5f9;
-      font-size: 15px; font-weight: 700; color: #1e293b; cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 2px;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 15px;
+      font-weight: 700;
+      color: #1e293b;
+      cursor: pointer;
     }
   `;
-  document.head.appendChild(extraStyle);
+  document.head.appendChild(fixStyle);
 
-  // --- A. 夜自動黒モード（本格ナイト地図タイル切替） ---
+  // --- A. 夜自動黒モード ---
   function isNightTimeNow() {
     const h = new Date().getHours();
     const m = new Date().getMinutes();
@@ -5898,8 +6024,8 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       map.setPaintProperty("custom-erasers-fill", "fill-color", useNight ? "#0b0f19" : "#f2efe9");
     }
     if (map.getLayer("custom-buildings-fill")) {
-      map.setPaintProperty("custom-buildings-fill", "fill-color", useNight ? "#1e293b" : ["coalesce", ["get", "color"], MAP_BUILDING_FILL_COLOR]);
-      map.setPaintProperty("custom-buildings-line", "line-color", useNight ? "#334155" : ["coalesce", ["get", "lineColor"], MAP_BUILDING_LINE_COLOR]);
+      map.setPaintProperty("custom-buildings-fill", "fill-color", useNight ? "#1e293b" : ["coalesce", ["get", "color"], "#e2e8f0"]);
+      map.setPaintProperty("custom-buildings-line", "line-color", useNight ? "#334155" : ["coalesce", ["get", "lineColor"], "#94a3b8"]);
     }
   }
 
@@ -6107,13 +6233,13 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   `;
   document.body.appendChild(layerModal);
 
-  // --- H. 全画面検索オーバーレイ（画像通りのレイアウト＆元のexecuteSearch完全直結） ---
+  // --- H. 全画面検索オーバーレイ ---
   const searchScreen = document.createElement("div");
   searchScreen.id = "rmSearchOverlayScreen";
   searchScreen.innerHTML = `
     <div class="rm-so-top">
+      <button type="button" id="rmSoBackBtn" class="rm-so-side-btn" title="戻る">‹</button>
       <form id="rmSoForm" class="rm-so-pill" action="javascript:void(0);">
-        <button type="button" id="rmSoBackBtn" class="rm-so-back-in" title="戻る">‹</button>
         <input type="search" id="rmSoInput" placeholder="検索" enterkeyhint="search" autocomplete="off" />
         <button type="button" id="rmSoMicBtn" style="border:none;background:none;padding:2px;cursor:pointer;display:flex;align-items:center;" title="音声入力">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="#0f172a">
@@ -6121,7 +6247,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
           </svg>
         </button>
       </form>
-      <button type="button" id="rmSoClearBtn" class="rm-so-close-out" title="閉じる/クリア">✕</button>
+      <button type="button" id="rmSoClearBtn" class="rm-so-side-btn" style="font-size:20px;" title="閉じる/クリア">✕</button>
     </div>
     <div class="rm-so-4grid">
       <button type="button" class="rm-so-qbtn" data-hint="住所・建物名・メモで検索">
@@ -6151,57 +6277,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   `;
   document.body.appendChild(searchScreen);
 
-  // --- I. 横画面ナビ用Gピン・操作バー ---
-  const hudBottom = document.getElementById("navHudBottom");
-  if (hudBottom) {
-    const endBtn = hudBottom.querySelector(".end-nav-btn");
-    const gPin = document.createElement("div");
-    gPin.id = "rmNavGoalPin";
-    gPin.textContent = "G";
-    hudBottom.insertBefore(gPin, hudBottom.firstChild);
-
-    const midBar = document.createElement("div");
-    midBar.id = "rmNavMidBar";
-    midBar.innerHTML = `
-      <button type="button" id="rmNavVoiceMuteBtn" class="rm-nav-round-ctrl" title="音声切替">❚❚</button>
-      <button type="button" id="rmNavScaleStepBtn" class="rm-nav-round-ctrl" title="視点切替">1.0x</button>
-      <input type="range" id="rmNavProgSlider" min="0" max="100" value="15" style="flex:1;accent-color:#14b8a6;" />
-    `;
-    if (endBtn) hudBottom.insertBefore(midBar, endBtn);
-    else hudBottom.appendChild(midBar);
-
-    document.getElementById("rmNavVoiceMuteBtn").addEventListener("click", (e) => {
-      const vBtn = document.getElementById("voiceToggleBtn");
-      if (vBtn) vBtn.click();
-      e.target.textContent = e.target.textContent === "❚❚" ? "▶" : "❚❚";
-    });
-    let zoomToggle = false;
-    document.getElementById("rmNavScaleStepBtn").addEventListener("click", (e) => {
-      zoomToggle = !zoomToggle;
-      e.target.textContent = zoomToggle ? "広域" : "1.0x";
-      if (typeof map !== "undefined" && map) map.easeTo({ zoom: zoomToggle ? 15.2 : 16.6, duration: 300 });
-    });
-  }
-
-  if (typeof getMapCameraForOrientation === "function") {
-    window.getMapCameraForOrientation = function (navActive) {
-      const isLandscape = window.innerWidth > window.innerHeight;
-      if (navActive) {
-        return {
-          zoom: isLandscape ? 16.5 : 17.5,
-          pitch: isLandscape ? 35 : 48,
-          padding: isLandscape ? { top: 0, bottom: 64, left: 0, right: 230 } : { top: 0, bottom: 0, left: 0, right: 0 }
-        };
-      }
-      return {
-        zoom: isLandscape ? 16.0 : 17.5,
-        pitch: 0,
-        padding: isLandscape ? { top: 0, bottom: 0, left: 200, right: 0 } : { top: 0, bottom: 0, left: 0, right: 0 }
-      };
-    };
-  }
-
-  // --- J. 全画面検索と履歴の動作（元のexecuteSearchへ直結） ---
+  // --- I. 全画面検索と履歴の動作 ---
   const soInput = document.getElementById("rmSoInput");
   let historyList = JSON.parse(localStorage.getItem("rm_search_history_v2") || "[]");
 
@@ -6239,18 +6315,23 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   }
 
   function openSearchScreen(e, hintText) {
-    if (e) e.preventDefault();
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    if (origInput) origInput.blur();
     soInput.placeholder = hintText || "検索";
     soInput.value = origInput ? origInput.value : "";
     renderHistory();
     searchScreen.style.display = "flex";
-    setTimeout(() => soInput.focus(), 40);
+    soInput.focus();
   }
 
   function submitToOriginalSearch(keyword) {
     const q = String(keyword || "").trim();
     if (!q) return;
     addSearchHistory(q);
+    soInput.blur();
     searchScreen.style.display = "none";
 
     if (origInput) origInput.value = q;
@@ -6259,7 +6340,6 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     }
   }
 
-  // QR読み取り後も検索履歴に残しつつ元の検索を実行
   if (typeof handleQrData === "function") {
     const origHandleQr = handleQrData;
     window.handleQrData = function (text) {
@@ -6268,22 +6348,28 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     };
   }
 
+  const dockSearchWrap = document.querySelector(".dock-search-wrap");
   if (origInput) {
     origInput.readOnly = true;
+    origInput.addEventListener("focus", (e) => openSearchScreen(e));
     origInput.addEventListener("click", (e) => openSearchScreen(e));
+  }
+  if (dockSearchWrap) {
+    dockSearchWrap.addEventListener("click", (e) => openSearchScreen(e));
   }
 
   document.getElementById("rmSoBackBtn").addEventListener("click", () => {
+    soInput.blur();
     searchScreen.style.display = "none";
   });
 
-  // 右端✕ボタン：文字が入っていればクリア、空なら検索画面を閉じる
   document.getElementById("rmSoClearBtn").addEventListener("click", () => {
     if (soInput.value.trim() !== "") {
       soInput.value = "";
       if (origInput) origInput.value = "";
       soInput.focus();
     } else {
+      soInput.blur();
       searchScreen.style.display = "none";
     }
   });
@@ -6306,16 +6392,31 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     });
   });
 
+  // --- J. 元機能への確実な呼び出しヘルパー ---
+  function triggerQrAction() {
+    const btn = document.getElementById("qrBtn");
+    if (btn) btn.click();
+  }
+
+  function triggerListAction(titleText) {
+    if (typeof showPinList === "function" && typeof savedPins !== "undefined") {
+      showPinList(savedPins, titleText || `配達リスト（${savedPins.length}件）`);
+      return;
+    }
+    const btn = document.getElementById("mySpotsBtn") || document.getElementById("openListBtn");
+    if (btn) btn.click();
+  }
+
   document.getElementById("rmSoQrBtn").addEventListener("click", () => {
+    soInput.blur();
     searchScreen.style.display = "none";
-    const qr = document.getElementById("qrBtn");
-    if (qr) qr.click();
+    triggerQrAction();
   });
 
   document.getElementById("rmSoMyDelivBtn").addEventListener("click", () => {
+    soInput.blur();
     searchScreen.style.display = "none";
-    const mb = document.getElementById("mySpotsBtn") || document.getElementById("openListBtn");
-    if (mb) mb.click();
+    triggerListAction("My配達地点");
   });
 
   document.getElementById("rmSoMicBtn").addEventListener("click", () => {
@@ -6331,13 +6432,6 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   });
 
   // --- K. 各ボタンの連動 ---
-  const clickExisting = (selectors) => {
-    for (const sel of selectors) {
-      const el = document.querySelector(sel);
-      if (el) { el.click(); return; }
-    }
-  };
-
   document.getElementById("rmJutakuBtn").addEventListener("click", () => {
     isJutakuOn = !isJutakuOn;
     document.getElementById("rmJutakuBtn").classList.toggle("active", isJutakuOn);
@@ -6350,21 +6444,28 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
 
   document.getElementById("rmTrafficBtn").addEventListener("click", (e) => {
     isTrafficOn = !isTrafficOn;
-    e.target.textContent = isTrafficOn ? "交通情報 ON" : "交通情報 OFF";
-    e.target.classList.toggle("active", isTrafficOn);
+    e.currentTarget.textContent = isTrafficOn ? "交通情報 ON" : "交通情報 OFF";
+    e.currentTarget.classList.toggle("active", isTrafficOn);
   });
 
-  document.getElementById("rmLayerOpenBtn").addEventListener("click", () => { layerModal.style.display = "flex"; });
-  document.getElementById("rmCloseLayerBtn").addEventListener("click", () => { layerModal.style.display = "none"; });
+  document.getElementById("rmLayerOpenBtn").addEventListener("click", () => {
+    layerModal.style.display = "flex";
+  });
+  document.getElementById("rmCloseLayerBtn").addEventListener("click", () => {
+    layerModal.style.display = "none";
+  });
 
-  // 下部ドックの住所・郵便番号ボタンからも全画面検索を開く
   document.getElementById("rmCleanAddrBtn").addEventListener("click", (e) => openSearchScreen(e, "住所・建物名・メモで検索"));
   document.getElementById("rmCleanZipBtn").addEventListener("click", (e) => openSearchScreen(e, "郵便番号を入力（例: 049-5721）"));
-  document.getElementById("rmCleanQrBtn").addEventListener("click", () => clickExisting(["#qrBtn"]));
-  document.getElementById("rmCleanMyDelivBtn").addEventListener("click", () => clickExisting(["#mySpotsBtn", "#openListBtn"]));
-  document.getElementById("rmCleanMyPlanBtn").addEventListener("click", () => clickExisting(["#openListBtn"]));
-  document.getElementById("rmCleanStatsCard").addEventListener("click", () => clickExisting(["#openListBtn"]));
-  document.getElementById("rmCleanRouteBtn").addEventListener("click", () => clickExisting(["#startNavBtn", "#calcRouteBtn", "#optimalRouteBtn", "#openListBtn"]));
+  document.getElementById("rmCleanQrBtn").addEventListener("click", () => triggerQrAction());
+  document.getElementById("rmCleanMyDelivBtn").addEventListener("click", () => triggerListAction("My配達地点"));
+  document.getElementById("rmCleanMyPlanBtn").addEventListener("click", () => triggerListAction("Myプラン・配達一覧"));
+  document.getElementById("rmCleanStatsCard").addEventListener("click", () => triggerListAction("配達状況一覧"));
+  document.getElementById("rmCleanRouteBtn").addEventListener("click", () => {
+    const rb = document.getElementById("startNavBtn") || document.getElementById("calcRouteBtn") || document.getElementById("optimalRouteBtn");
+    if (rb) { rb.click(); return; }
+    triggerListAction("ルート検索する配達先を選択");
+  });
 
   tabBar.querySelectorAll(".rm-tab-item").forEach(btn => {
     btn.addEventListener("click", () => {
@@ -6372,7 +6473,8 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       btn.classList.add("active");
       const t = btn.dataset.tab;
       if (typeof closeSheets === "function") closeSheets();
-      if (t === "list" || t === "record") clickExisting(["#openListBtn"]);
+      if (t === "list") triggerListAction("配達リスト");
+      if (t === "record") triggerListAction("配達記録");
       if (t === "settings") layerModal.style.display = "flex";
     });
   });
@@ -6399,8 +6501,12 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   layerModal.querySelectorAll("[data-draw]").forEach(btn => {
     btn.addEventListener("click", () => {
       layerModal.style.display = "none";
-      clickExisting(["#drawModeBtn"]);
-      setTimeout(() => clickExisting([`.draw-tab[data-tool="${btn.dataset.draw}"]`]), 60);
+      const db = document.getElementById("drawModeBtn");
+      if (db) db.click();
+      setTimeout(() => {
+        const dt = document.querySelector(`.draw-tab[data-tool="${btn.dataset.draw}"]`);
+        if (dt) dt.click();
+      }, 60);
     });
   });
 
@@ -6456,7 +6562,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     }
   });
 
-  // 定期更新：夜モード自動チェック・完了率・縮尺・コンパス角度
+  // 定期更新：夜モード・完了率・縮尺・コンパス
   setInterval(() => {
     applyMapTheme();
 
@@ -6486,6 +6592,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     }
   }, 1000);
 })();
+
  </script>
 </body>
 </html>
