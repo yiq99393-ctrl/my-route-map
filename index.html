@@ -1557,7 +1557,7 @@ body.nav-active #speedWidget {
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.0.8</div>
+     <div>Ver 3.0.9</div>
    </div>
  </div>
 
@@ -2169,9 +2169,11 @@ body.nav-active #speedWidget {
     const seen = new Map();
     for (const p of pinList) {
       if (!p) continue;
-      if (
+     if (
         p.name === ANNOTATION_PIN_NAME ||
         p.id === "shared_annotations_v1" ||
+        p.name === JUTAKU_STAMP_PIN_NAME ||
+        p.id === "shared_jutaku_stamps_v1" ||
         (p.name && (p.name.startsWith(LIVE_LOCATION_PREFIX) || p.name.startsWith(DISPATCH_CMD_PREFIX) || p.name.startsWith(ADHOC_COMPLETE_PREFIX)))
       ) {
         seen.set(String(p.id || p.name), p);
@@ -4797,37 +4799,17 @@ body.nav-active #speedWidget {
        }
 
        // 1.5) 共有住宅地図・番地スタンプの同期
-       const stampRows = rawList.filter(p => p.name === JUTAKU_STAMP_PIN_NAME);
+       const stampRows = rawList.filter(p => p.name === JUTAKU_STAMP_PIN_NAME || p.id === "shared_jutaku_stamps_v1");
        const sharedStampRow = stampRows.length > 0 ? stampRows[stampRows.length - 1] : null;
        if (sharedStampRow && sharedStampRow.memo) {
          try {
            const parsedStamps = JSON.parse(sharedStampRow.memo);
-           if (Array.isArray(parsedStamps)) {
-             const recentlySavedLocal = window._lastJutakuSaveTs && (Date.now() - window._lastJutakuSaveTs < 8000);
-             if (!recentlySavedLocal && typeof jutakuBuildings !== "undefined") {
-               if (!window._jutakuInitialMerged && jutakuBuildings.length > 0) {
-                 window._jutakuInitialMerged = true;
-                 const existingIds = new Set(parsedStamps.map(s => String(s.id)));
-                 const localOnly = jutakuBuildings.filter(b => !existingIds.has(String(b.id)));
-                 if (localOnly.length > 0) {
-                   jutakuBuildings = parsedStamps.concat(localOnly);
-                   saveJutakuStamps();
-                 } else {
-                   jutakuBuildings = parsedStamps;
-                   localStorage.setItem("rm_jutaku_buildings_v1", JSON.stringify(jutakuBuildings));
-                 }
-               } else {
-                 window._jutakuInitialMerged = true;
-                 jutakuBuildings = parsedStamps;
-                 localStorage.setItem("rm_jutaku_buildings_v1", JSON.stringify(jutakuBuildings));
-               }
-               if (typeof renderJutakuStampElements === "function") renderJutakuStampElements();
-             }
+           if (Array.isArray(parsedStamps) && typeof window.rmApplySharedJutakuStamps === "function") {
+             window.rmApplySharedJutakuStamps(parsedStamps);
            }
          } catch (e) {}
-       } else if (typeof jutakuBuildings !== "undefined" && jutakuBuildings.length > 0 && typeof syncJutakuStampsToGas === "function") {
-         window._jutakuInitialMerged = true;
-         syncJutakuStampsToGas();
+       } else if (typeof window.rmPushLocalJutakuStamps === "function") {
+         window.rmPushLocalJutakuStamps();
        }
 
        // 2) リスト外完了通知の受信チェック（管理者側）
@@ -6501,6 +6483,37 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     localStorage.setItem("rm_jutaku_buildings_v1", JSON.stringify(jutakuBuildings));
     syncJutakuStampsToGas();
   }
+
+  window.rmApplySharedJutakuStamps = function(parsedStamps) {
+    if (!Array.isArray(parsedStamps)) return;
+    const recentlySavedLocal = window._lastJutakuSaveTs && (Date.now() - window._lastJutakuSaveTs < 8000);
+    if (recentlySavedLocal) return;
+
+    if (!window._jutakuInitialMerged && jutakuBuildings.length > 0) {
+      window._jutakuInitialMerged = true;
+      const existingIds = new Set(parsedStamps.map(s => String(s.id)));
+      const localOnly = jutakuBuildings.filter(b => !existingIds.has(String(b.id)));
+      if (localOnly.length > 0) {
+        jutakuBuildings = parsedStamps.concat(localOnly);
+        saveJutakuStamps();
+      } else {
+        jutakuBuildings = parsedStamps;
+        localStorage.setItem("rm_jutaku_buildings_v1", JSON.stringify(jutakuBuildings));
+      }
+    } else {
+      window._jutakuInitialMerged = true;
+      jutakuBuildings = parsedStamps;
+      localStorage.setItem("rm_jutaku_buildings_v1", JSON.stringify(jutakuBuildings));
+    }
+    renderJutakuStampElements();
+  };
+
+  window.rmPushLocalJutakuStamps = function() {
+    if (jutakuBuildings.length > 0) {
+      window._jutakuInitialMerged = true;
+      syncJutakuStampsToGas();
+    }
+  };
   async function resolveAreaName(lng, lat) {
     if (typeof savedPins !== "undefined" && Array.isArray(savedPins)) {
       let nearest = null;
