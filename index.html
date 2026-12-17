@@ -1562,7 +1562,7 @@ body.nav-active #speedWidget {
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.1.6</div>
+     <div>Ver 3.1.7</div>
    </div>
  </div>
 
@@ -2179,7 +2179,7 @@ body.nav-active #speedWidget {
         p.id === "shared_annotations_v1" ||
         p.name === JUTAKU_STAMP_PIN_NAME ||
         p.id === "shared_jutaku_stamps_v1" ||
-        (p.name && (p.name.startsWith(LIVE_LOCATION_PREFIX) || p.name.startsWith(DISPATCH_CMD_PREFIX) || p.name.startsWith(ADHOC_COMPLETE_PREFIX)))
+       (p.name && (String(p.name || "").startsWith(LIVE_LOCATION_PREFIX) || String(p.name || "").startsWith(DISPATCH_CMD_PREFIX) || String(p.name || "").startsWith(ADHOC_COMPLETE_PREFIX)))
       ) {
         seen.set(String(p.id || p.name), p);
         continue;
@@ -7319,7 +7319,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       }
     });
 
-    // 5. MapLibreレイヤー上のカスタム建物・付箋・アイコン（queryRenderedFeatures）
+  // 5. MapLibreレイヤー上のカスタム建物・付箋・アイコン（queryRenderedFeatures）
     if (!removedSomething && typeof map.queryRenderedFeatures === "function") {
       const bbox = [[tapPt.x - 16, tapPt.y - 16], [tapPt.x + 16, tapPt.y + 16]];
       const feats = map.queryRenderedFeatures(bbox) || [];
@@ -7327,7 +7327,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       if (customFeat && typeof savedPins !== "undefined" && Array.isArray(savedPins)) {
         const fId = customFeat.properties && (customFeat.properties.id || customFeat.properties._id);
         for (const p of savedPins) {
-          if (!p || !p.name || String(p.name || "").startsWith("__")) 
+          if (!p || !p.name || !String(p.name || "").startsWith("__")) continue;
           try {
             const arr = JSON.parse(p.memo || "[]");
             if (Array.isArray(arr) && arr.length > 0) {
@@ -7352,7 +7352,6 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     }
     return removedSomething;
   }
-
   /* =========================================================
      既存シート（ピン詳細・配達リスト）への削除ボタン自動注入
      ========================================================= */
