@@ -1562,7 +1562,7 @@ body.nav-active #speedWidget {
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.1.1</div>
+     <div>Ver 3.1.2</div>
    </div>
  </div>
 
@@ -2052,7 +2052,7 @@ body.nav-active #speedWidget {
    // ==========================================
    // 1. 基本設定・スタッフリスト
    // ==========================================
-   const GAS_URL = "https://script.google.com/macros/s/AKfycbxJnOzcP3Hq_oljFrjz_7TmkK3D17l4cDLcUNAjfQmiZqfzEzv4c3InT16mPh2Vrc8j/exec";
+   const GAS_URL = "https://script.google.com/macros/s/AKfycbzIHtqDmLTyV2qJMpS8JJ8B7BuDF3VweWT8ukeHwySKx0qKKtX6AN3QffFpKxk-tr9s/exec";
    const ANNOTATION_PIN_NAME = "__MAP_ANNOTATIONS__";
    const JUTAKU_STAMP_PIN_NAME = "__JUTAKU_STAMPS__";
    const LIVE_LOCATION_PREFIX = "__LIVE_LOC__:";
@@ -5820,16 +5820,81 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
        }
      };
 
+     // 登録済みの住宅地図スタンプ・建物・付箋・ピン・検索辞書を周辺35mから検索
+     const regItems = [];
+     const tapLat = Number(lat), tapLng = Number(lng);
+     const distM = (la1, ln1, la2, ln2) => Math.hypot((la1 - la2) * 111320, (ln1 - ln2) * 111320 * Math.cos(la1 * Math.PI / 180));
+
+     if (typeof jutakuBuildings !== "undefined" && Array.isArray(jutakuBuildings)) {
+       jutakuBuildings.forEach(b => {
+         if (distM(tapLat, tapLng, b.lat, b.lng) <= 35) {
+           const label = [b.name, b.banchi].filter(Boolean).join(" ");
+           if (label) regItems.push({ kind: "住宅地図", text: label, area: b.area || "" });
+         }
+       });
+     }
+     if (typeof mapAnnotations !== "undefined" && Array.isArray(mapAnnotations)) {
+       mapAnnotations.forEach(a => {
+         if (!a) return;
+         if (a.type === "building" && a.address) {
+           const cLat = a.centerLat || (Array.isArray(a.coords) && a.coords[0] ? a.coords[0][1] : 0);
+           const cLng = a.centerLng || (Array.isArray(a.coords) && a.coords[0] ? a.coords[0][0] : 0);
+           if (cLat && distM(tapLat, tapLng, cLat, cLng) <= 45) {
+             regItems.push({ kind: "登録建物", text: a.address, area: "" });
+           }
+         } else if (a.type === "sticky" && a.text && typeof a.lat === "number") {
+           if (distM(tapLat, tapLng, a.lat, a.lng) <= 35) {
+             regItems.push({ kind: "付箋メモ", text: a.text, area: "" });
+           }
+         }
+       });
+     }
+     if (typeof savedPins !== "undefined" && Array.isArray(savedPins)) {
+       savedPins.forEach(p => {
+         if (!p || String(p.name || "").startsWith("__")) return;
+         if (typeof p.lat === "number" && distM(tapLat, tapLng, p.lat, p.lng) <= 35) {
+           const m = typeof parsePinExtra === "function" ? parsePinExtra(p.memo) : {};
+           const label = [p.name, m.room, m.address].filter(Boolean).join(" / ");
+           regItems.push({ kind: "登録ピン", text: label, area: "" });
+         }
+       });
+     }
+
+     let regBadgeBox = document.getElementById("rmPdRegisteredBox");
+     if (!regBadgeBox) {
+       regBadgeBox = document.createElement("div");
+       regBadgeBox.id = "rmPdRegisteredBox";
+       addrEl.parentElement.parentElement.insertBefore(regBadgeBox, addrEl.parentElement.nextSibling);
+     }
+     if (regItems.length > 0) {
+       regBadgeBox.style.cssText = "background:#f0fdfa;border:1.5px solid #5eead4;border-radius:12px;padding:8px 12px;margin-bottom:10px;display:flex;flex-direction:column;gap:4px;";
+       regBadgeBox.innerHTML = regItems.map(it =>
+         `<div style="font-size:13.5px;font-weight:900;color:#0f172a;"><span style="display:inline-block;background:#0d9488;color:#fff;font-size:10px;padding:2px 6px;border-radius:6px;margin-right:6px;">${it.kind}</span>${it.text}</div>`
+       ).join("");
+     } else {
+       regBadgeBox.style.display = "none";
+       regBadgeBox.innerHTML = "";
+     }
+
      document.body.classList.add("rm-place-detail-open");
      sheet.style.display = "block";
      svBtn.style.bottom = `${sheet.offsetHeight + 12}px`;
      svBtn.style.display = "flex";
 
+     const primaryRegText = regItems.length > 0 ? regItems[0].text : "";
+     if (primaryRegText && !presetAddr) {
+       addrEl.textContent = primaryRegText;
+     }
+
      if (!presetAddr) {
-       const resolved = await fetchFullReverseAddress(Number(lat), Number(lng));
+       const resolved = await fetchFullReverseAddress(tapLat, tapLng);
        if (resolved && sheet.style.display !== "none") {
-         addrEl.textContent = resolved;
-         lastSearchedAddress = resolved;
+         const combined = primaryRegText && !resolved.includes(primaryRegText)
+           ? `${resolved} ${primaryRegText}`
+           : (primaryRegText || resolved);
+         addrEl.textContent = combined;
+         lastSearchedAddress = combined;
+         svBtn.style.bottom = `${sheet.offsetHeight + 12}px`;
        }
      }
    }
@@ -7080,14 +7145,35 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     }
   }
 
-  function syncAllPinViews() {
-    if (typeof savePinsToStorage === "function") savePinsToStorage();
-    if (typeof renderSavedPins === "function") renderSavedPins();
-    if (typeof renderPinsOnMap === "function") renderPinsOnMap();
-    if (typeof renderAnnotations === "function") renderAnnotations();
+  const _deletedPinBlockMap = new Map();
+
+  function markPinDeletedLocally(id) {
+    if (id !== undefined && id !== null && String(id) !== "") {
+      _deletedPinBlockMap.set(String(id), Date.now());
+    }
   }
 
-  async function deletePinByRef(uidOrId, fallbackName) {
+  function sendPinDeleteToGas(id) {
+    if (!id || typeof GAS_URL === "undefined") return;
+    markPinDeletedLocally(id);
+    fetch(GAS_URL, {
+      method: "POST",
+      body: JSON.stringify({ action: "delete", id: String(id) })
+    }).catch(() => {});
+  }
+
+  function syncAllPinViews(syncAnnos = false) {
+    if (typeof renderPinsOnMap === "function") renderPinsOnMap();
+    const countEl = document.getElementById("pinCount");
+    if (countEl && typeof savedPins !== "undefined") countEl.textContent = savedPins.length;
+    if (typeof renderAnnotations === "function") renderAnnotations();
+    if (syncAnnos && typeof syncAnnotationsToGas === "function") {
+      window._lastAnnoSaveTs = Date.now();
+      syncAnnotationsToGas();
+    }
+  }
+
+  function deletePinByRef(uidOrId, fallbackName) {
     if (typeof savedPins === "undefined" || !Array.isArray(savedPins)) return false;
     ensurePinUids();
     let idx = savedPins.findIndex(p => p && (
@@ -7097,26 +7183,32 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       idx = savedPins.findIndex(p => p && !String(p.name || "").startsWith("__") && String(p.name).trim() === String(fallbackName).trim());
     }
     if (idx >= 0) {
-      const targetPin = savedPins[idx];
-      const gasId = targetPin && targetPin.id ? String(targetPin.id) : "";
-      savedPins.splice(idx, 1);
-      const countEl = document.getElementById("pinCount");
-      if (countEl) {
-        countEl.textContent = savedPins.filter(p => p && !String(p.name || "").startsWith("__")).length;
-      }
-      syncAllPinViews();
-      if (gasId && typeof GAS_URL !== "undefined") {
-        try {
-          await fetch(GAS_URL, {
-            method: "POST",
-            body: JSON.stringify({ action: "delete", id: gasId })
-          });
-          if (typeof fetchPins === "function") await fetchPins(true);
-        } catch (e) {}
-      }
+      const removed = savedPins.splice(idx, 1)[0];
+      if (removed && removed.id) sendPinDeleteToGas(removed.id);
+      syncAllPinViews(false);
       return true;
     }
     return false;
+  }
+
+  function deleteAllDeliveryPins(onlyCompleted) {
+    if (typeof savedPins === "undefined" || !Array.isArray(savedPins)) return 0;
+    const before = savedPins.length;
+    for (let i = savedPins.length - 1; i >= 0; i--) {
+      const p = savedPins[i];
+      if (!p || String(p.name || "").startsWith("__")) continue;
+      if (onlyCompleted) {
+        const m = typeof parsePinExtra === "function" ? parsePinExtra(p.memo) : {};
+        if (!m.completed && !String(p.memo || "").includes("[DONE]")) continue;
+      }
+      const removed = savedPins.splice(i, 1)[0];
+      if (removed && removed.id) sendPinDeleteToGas(removed.id);
+    }
+    const removedCount = before - savedPins.length;
+    if (removedCount > 0) {
+      syncAllPinViews(false);
+    }
+    return removedCount;
   }
 
   function getItemSampleCoords(item) {
@@ -7196,31 +7288,23 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
         return true;
       }
 
-      // 3. 建物・付箋・標識・スタンプ等の地図書き込みデータ（__*）
-      for (const p of savedPins) {
-        if (!p || !String(p.name || "").startsWith("__")) continue;
-        try {
-          const data = JSON.parse(p.memo || "null");
-          if (Array.isArray(data)) {
-            let hitIdx = -1;
-            let bestPx = 48;
-            data.forEach((item, idx) => {
-              const pts = getItemSampleCoords(item);
-              pts.forEach(c => {
-                const pt = map.project(c);
-                const d = Math.hypot(pt.x - tapPt.x, pt.y - tapPt.y);
-                if (d < bestPx) { bestPx = d; hitIdx = idx; }
-              });
-            });
-            if (hitIdx >= 0) {
-              data.splice(hitIdx, 1);
-              p.memo = JSON.stringify(data);
-              syncAllPinViews();
-              removedSomething = true;
-              break;
-            }
-          }
-        } catch (e) {}
+      // 3. 付箋・建物・標識・道路・速度ゾーン（mapAnnotations）
+      if (typeof mapAnnotations !== "undefined" && Array.isArray(mapAnnotations)) {
+        let hitIdx = -1;
+        let bestPx = 54;
+        mapAnnotations.forEach((item, idx) => {
+          const pts = getItemSampleCoords(item);
+          pts.forEach(c => {
+            const pt = map.project(c);
+            const d = Math.hypot(pt.x - tapPt.x, pt.y - tapPt.y);
+            if (d < bestPx) { bestPx = d; hitIdx = idx; }
+          });
+        });
+        if (hitIdx >= 0) {
+          mapAnnotations.splice(hitIdx, 1);
+          syncAllPinViews(true);
+          removedSomething = true;
+        }
       }
     }
 
@@ -7645,6 +7729,215 @@ let continuousRegCount = 0;
   renderJutakuStampElements();
   setTimeout(backfillMissingAreas, 1500);
 
+ /* =========================================================
+     走行ルート自動学習 ＆ 次回優先案内（UI非表示・完全自動）
+     ========================================================= */
+  (function initAutoRouteMemory() {
+    if (window._rmAutoRouteMemoryReady) return;
+    window._rmAutoRouteMemoryReady = true;
+
+    const STORAGE_KEY = "rm_learned_routes_v1";
+    let learnedRoutes = [];
+    try {
+      learnedRoutes = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      if (!Array.isArray(learnedRoutes)) learnedRoutes = [];
+    } catch (e) {
+      learnedRoutes = [];
+    }
+
+    let activeTrip = null; // { start: [lng, lat], dest: [lng, lat], coords: [[lng, lat], ...], saved: false }
+
+    function calcDistM(lng1, lat1, lng2, lat2) {
+      const rad = Math.PI / 180;
+      const dLat = (lat2 - lat1) * 111320;
+      const dLng = (lng2 - lng1) * 111320 * Math.cos(((lat1 + lat2) / 2) * rad);
+      return Math.hypot(dLat, dLng);
+    }
+
+    function calcPathDistM(coords) {
+      let total = 0;
+      for (let i = 1; i < coords.length; i++) {
+        total += calcDistM(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]);
+      }
+      return total;
+    }
+
+    function encodePolyline(coords, precision) {
+      let lastLat = 0, lastLng = 0, result = "";
+      const encodeVal = (v) => {
+        let val = v < 0 ? ~(v << 1) : (v << 1);
+        while (val >= 0x20) {
+          result += String.fromCharCode((0x20 | (val & 0x1f)) + 63);
+          val >>= 5;
+        }
+        result += String.fromCharCode(val + 63);
+      };
+      for (const [lng, lat] of coords) {
+        const iLat = Math.round(lat * precision);
+        const iLng = Math.round(lng * precision);
+        encodeVal(iLat - lastLat);
+        encodeVal(iLng - lastLng);
+        lastLat = iLat;
+        lastLng = iLng;
+      }
+      return result;
+    }
+
+    function persistLearnedRoutes() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(learnedRoutes.slice(0, 40)));
+      if (typeof GAS_URL !== "undefined") {
+        fetch(GAS_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "save",
+            id: "shared_learned_routes_v1",
+            lat: "0",
+            lng: "0",
+            name: "__VETERAN_ROUTES__",
+            memo: JSON.stringify(learnedRoutes.slice(0, 40)),
+            staff: (typeof currentUser !== "undefined" && currentUser) ? currentUser : "driver",
+            updated: new Date().toLocaleString("ja-JP")
+          })
+        }).catch(() => {});
+      }
+    }
+
+    function findMatchingRoute(startLng, startLat, destLng, destLat) {
+      let best = null;
+      let bestScore = Infinity;
+      for (const r of learnedRoutes) {
+        if (!r || !Array.isArray(r.coords) || r.coords.length < 3) continue;
+        const dStart = calcDistM(startLng, startLat, r.start[0], r.start[1]);
+        const dDest = calcDistM(destLng, destLat, r.dest[0], r.dest[1]);
+        if (dStart <= 250 && dDest <= 250) {
+          const score = dStart + dDest;
+          if (score < bestScore) {
+            bestScore = score;
+            best = r;
+          }
+        }
+      }
+      return best;
+    }
+
+    function saveCompletedTrip(trip) {
+      if (!trip || trip.saved || trip.coords.length < 4) return;
+      const totalDist = calcPathDistM(trip.coords);
+      if (totalDist < 300) return; // 300m未満の極短距離は除外
+      trip.saved = true;
+
+      const fullCoords = [trip.start].concat(trip.coords).concat([trip.dest]);
+      // 同じ出発地・目的地ペアの古い学習ルートを置き換え
+      learnedRoutes = learnedRoutes.filter(r => {
+        if (!r || !r.start || !r.dest) return false;
+        const sameStart = calcDistM(trip.start[0], trip.start[1], r.start[0], r.start[1]) <= 250;
+        const sameDest = calcDistM(trip.dest[0], trip.dest[1], r.dest[0], r.dest[1]) <= 250;
+        return !(sameStart && sameDest);
+      });
+
+      learnedRoutes.unshift({
+        start: trip.start,
+        dest: trip.dest,
+        coords: fullCoords,
+        distance: Math.round(totalDist),
+        updatedAt: Date.now()
+      });
+      persistLearnedRoutes();
+    }
+
+    // GPS移動の自動記録（ナビ中・案内プレビュー後の移動を裏側で記録）
+    if (navigator.geolocation && navigator.geolocation.watchPosition) {
+      const origWatch = navigator.geolocation.watchPosition.bind(navigator.geolocation);
+      navigator.geolocation.watchPosition = function(successCb, errorCb, options) {
+        const wrappedSuccess = (pos) => {
+          try {
+            if (activeTrip && !activeTrip.saved && pos && pos.coords) {
+              const lng = pos.coords.longitude;
+              const lat = pos.coords.latitude;
+              const lastPt = activeTrip.coords[activeTrip.coords.length - 1];
+              if (!lastPt || calcDistM(lastPt[0], lastPt[1], lng, lat) >= 25) {
+                activeTrip.coords.push([lng, lat]);
+              }
+              // 目的地から80m以内に到着したらそのルートを自動学習
+              if (calcDistM(lng, lat, activeTrip.dest[0], activeTrip.dest[1]) <= 80) {
+                saveCompletedTrip(activeTrip);
+              }
+            }
+          } catch (e) {}
+          if (typeof successCb === "function") successCb(pos);
+        };
+        return origWatch(wrappedSuccess, errorCb, options);
+      };
+    }
+
+    // ルート検索API（OSRM等）をフックして学習済みルートを優先適用
+    const origFetch = window.fetch.bind(window);
+    window.fetch = async function(input, init) {
+      const url = typeof input === "string" ? input : (input && input.url ? input.url : "");
+      const routeMatch = url.match(/\/route\/v1\/[^/]+\/([0-9.\-,;]+)/);
+      if (routeMatch) {
+        const pairs = routeMatch[1].split(";").map(p => p.split(",").map(Number));
+        if (pairs.length === 2 && pairs[0].length === 2 && pairs[1].length === 2) {
+          const [startLng, startLat] = pairs[0];
+          const [destLng, destLat] = pairs[1];
+
+          // 今回の移動を新規記録対象としてセット（リルート途中では出発地を上書きしない）
+          if (!activeTrip || activeTrip.saved || calcDistM(destLng, destLat, activeTrip.dest[0], activeTrip.dest[1]) > 250) {
+            activeTrip = {
+              start: [startLng, startLat],
+              dest: [destLng, destLat],
+              coords: [[startLng, startLat]],
+              saved: false
+            };
+          }
+
+          // 過去に同じ出発地→目的地を走った記録があればそのルートを即座に返す
+          const matched = findMatchingRoute(startLng, startLat, destLng, destLat);
+          if (matched) {
+            const coords = [[startLng, startLat]].concat(matched.coords.slice(1, -1)).concat([[destLng, destLat]]);
+            const dist = calcPathDistM(coords);
+            const duration = Math.round(dist / 9.7); // 約35km/h換算
+
+            let geomFormat = "polyline";
+            if (url.includes("geometries=geojson")) geomFormat = "geojson";
+            else if (url.includes("geometries=polyline6")) geomFormat = "polyline6";
+
+            const geometry = geomFormat === "geojson"
+              ? { type: "LineString", coordinates: coords }
+              : encodePolyline(coords, geomFormat === "polyline6" ? 1e6 : 1e5);
+
+            const body = {
+              code: "Ok",
+              routes: [{
+                geometry,
+                legs: [{
+                  steps: [],
+                  summary: "いつも通るルート",
+                  weight: duration,
+                  duration,
+                  distance: dist
+                }],
+                weight_name: "routability",
+                weight: duration,
+                duration,
+                distance: dist
+              }],
+              waypoints: [
+                { location: [startLng, startLat], name: "" },
+                { location: [destLng, destLat], name: "" }
+              ]
+            };
+
+            return new Response(JSON.stringify(body), {
+              status: 200,
+              headers: { "Content-Type": "application/json" }
+            });
+          }
+        }
+      }
+      return origFetch(input, init);
+    };
+  })();
   /* =========================================================
      統合 微調整・登録リスト・ピン・建物・付箋・標識 削除管理モーダル
      ========================================================= */
@@ -7678,22 +7971,15 @@ let continuousRegCount = 0;
       : [];
 
     let annoEntries = [];
-    if (typeof savedPins !== "undefined" && Array.isArray(savedPins)) {
-      savedPins.forEach((p, pIdx) => {
-        if (p && String(p.name || "").startsWith("__")) {
-          try {
-            const arr = JSON.parse(p.memo || "[]");
-            if (Array.isArray(arr)) {
-              arr.forEach((item, iIdx) => {
-                annoEntries.push({
-                  pinIdx: pIdx,
-                  itemIdx: iIdx,
-                  catName: p.name,
-                  item
-                });
-              });
-            }
-          } catch (e) {}
+    if (typeof mapAnnotations !== "undefined" && Array.isArray(mapAnnotations)) {
+      mapAnnotations.forEach((item, iIdx) => {
+        if (item) {
+          annoEntries.push({
+            pinIdx: 0,
+            itemIdx: iIdx,
+            catName: item.type || "annotation",
+            item
+          });
         }
       });
     }
@@ -7867,18 +8153,10 @@ let continuousRegCount = 0;
     }
     body.querySelectorAll("[data-del-anno-p]").forEach(btn => {
       btn.addEventListener("click", () => {
-        const pIdx = Number(btn.dataset.delAnnoP);
         const iIdx = Number(btn.dataset.delAnnoI);
-        const p = savedPins[pIdx];
-        if (p) {
-          try {
-            const arr = JSON.parse(p.memo || "[]");
-            if (Array.isArray(arr)) {
-              arr.splice(iIdx, 1);
-              p.memo = JSON.stringify(arr);
-              syncAllPinViews();
-            }
-          } catch (e) {}
+        if (typeof mapAnnotations !== "undefined" && Array.isArray(mapAnnotations) && iIdx >= 0 && iIdx < mapAnnotations.length) {
+          mapAnnotations.splice(iIdx, 1);
+          syncAllPinViews(true);
         }
         renderPinManagerModal();
       });
@@ -7886,20 +8164,15 @@ let continuousRegCount = 0;
     const clearAnnoBtn = document.getElementById("rmClearAllAnnosBtn");
     if (clearAnnoBtn) {
       clearAnnoBtn.addEventListener("click", () => {
-        if (!confirm("地図上の建物・付箋・標識・マーカーをすべて消去しますか？")) return;
-        savedPins.forEach(p => {
-          if (p && String(p.name || "").startsWith("__")) {
-            p.memo = "[]";
-          }
-        });
-        document.querySelectorAll(".maplibregl-marker").forEach(m => m.remove());
-        syncAllPinViews();
+        if (!confirm("地図上の建物・付箋・標識・道路をすべて消去しますか？")) return;
+        if (typeof mapAnnotations !== "undefined" && Array.isArray(mapAnnotations)) {
+          mapAnnotations.length = 0;
+        }
+        syncAllPinViews(true);
         if (typeof showLiveToast === "function") showLiveToast("🗑 地図上の建物・付箋・標識を消去しました");
         renderPinManagerModal();
       });
     }
-  }
-
   function openPinManagerModal(initialTab) {
     if (initialTab) mgrActiveTab = initialTab;
     renderPinManagerModal();
