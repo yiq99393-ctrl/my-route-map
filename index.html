@@ -1491,7 +1491,14 @@ body.nav-active #speedWidget {
 </style>
 </head>
 <body>
- 
+ <script>
+window.onerror = function(msg, url, line, col) {
+  const box = document.createElement("div");
+  box.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:999999;background:#dc2626;color:#fff;padding:16px;font-size:14px;font-weight:bold;white-space:pre-wrap;";
+  box.textContent = "⚠️ エラー場所: " + line + "行目（" + col + "文字目）\n内容: " + msg;
+  document.documentElement.appendChild(box);
+};
+</script>
 
  <!-- 初回起動時 同意画面オーバーレイ -->
  <div id="consentOverlay">
