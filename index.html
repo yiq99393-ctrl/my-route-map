@@ -1557,7 +1557,7 @@ body.nav-active #speedWidget {
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.0.9</div>
+     <div>Ver 3.1.0</div>
    </div>
  </div>
 
@@ -2734,6 +2734,10 @@ body.nav-active #speedWidget {
 
          if (isDrawMode) {
            handleDrawMapClick(lat, lng);
+           return;
+         }
+
+         if (isNavigating || document.body.classList.contains("nav-active") || window._rmBlockMapPin) {
            return;
          }
 
@@ -5644,30 +5648,218 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
      await fetchPins();
    });
 
+   function encodePlusCode(lat, lng) {
+     const ALPHABET = "23456789CFGHJMPQRVWX";
+     let clat = Math.min(Math.max(lat, -90), 90) + 90;
+     let clng = Math.min(Math.max(lng, -180), 180) + 180;
+     if (clat >= 180) clat = 179.999999;
+     let code = "";
+     let latRes = 400, lngRes = 400;
+     for (let i = 0; i < 5; i++) {
+       latRes /= 20; lngRes /= 20;
+       const latDigit = Math.floor(clat / latRes);
+       const lngDigit = Math.floor(clng / lngRes);
+       clat -= latDigit * latRes;
+       clng -= lngDigit * lngRes;
+       code += ALPHABET[latDigit] + ALPHABET[lngDigit];
+       if (i === 3) code += "+";
+     }
+     const latSub = Math.min(4, Math.floor(clat / (latRes / 5)));
+     const lngSub = Math.min(3, Math.floor(clng / (lngRes / 4)));
+     code += ALPHABET[latSub * 4 + lngSub];
+     return code;
+   }
+
+   async function fetchFullReverseAddress(lat, lng) {
+     let muni = "", town = "";
+     try {
+       const gsiRes = await fetch(`https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=${lat}&lon=${lng}`);
+       const gsiJson = await gsiRes.json();
+       if (gsiJson && gsiJson.results && gsiJson.results.lv01Nm) {
+         town = String(gsiJson.results.lv01Nm).trim();
+       }
+     } catch (e) {}
+
+     try {
+       const nomRes = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=ja`);
+       const nomJson = await nomRes.json();
+       if (nomJson && nomJson.address) {
+         const a = nomJson.address;
+         const pref = a.province || a.state || "";
+         const county = a.county || "";
+         const city = a.city || a.town || a.village || a.suburb || "";
+         const sub = a.quarter || a.neighbourhood || a.suburb || town || "";
+         const house = a.house_number ? ` ${a.house_number}` : "";
+         muni = `${pref}${county}${city}${sub}${house}`.trim();
+       }
+     } catch (e) {}
+
+     return muni || town || `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+   }
+
+   function closePlaceDetailSheet(removeMarker = false) {
+     const sheet = document.getElementById("rmPlaceDetailSheet");
+     if (sheet) sheet.style.display = "none";
+     const svBtn = document.getElementById("rmStreetViewFloatBtn");
+     if (svBtn) svBtn.style.display = "none";
+     if (removeMarker && selectedFlagMarker) {
+       selectedFlagMarker.remove();
+       selectedFlagMarker = null;
+     }
+   }
+
+   async function openPlaceDetailSheet(lat, lng, presetAddr = "") {
+     let sheet = document.getElementById("rmPlaceDetailSheet");
+     let svBtn = document.getElementById("rmStreetViewFloatBtn");
+     if (!sheet) {
+       svBtn = document.createElement("button");
+       svBtn.id = "rmStreetViewFloatBtn";
+       svBtn.type = "button";
+       svBtn.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:326px;z-index:2601;background:#ffffff;color:#0f172a;border:1px solid #e2e8f0;border-radius:999px;padding:9px 18px;font-size:13px;font-weight:900;box-shadow:0 4px 14px rgba(15,23,42,0.16);display:none;align-items:center;gap:6px;cursor:pointer;";
+       svBtn.innerHTML = `<span style="font-size:15px;">🔄</span><span>360°ビュー</span>`;
+       document.body.appendChild(svBtn);
+
+       sheet = document.createElement("div");
+       sheet.id = "rmPlaceDetailSheet";
+       sheet.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:2600;background:#ffffff;border-radius:20px 20px 0 0;box-shadow:0 -6px 26px rgba(15,23,42,0.18);padding:10px 18px calc(env(safe-area-inset-bottom, 12px) + 14px);display:none;max-width:640px;margin:0 auto;";
+       sheet.innerHTML = `
+         <div style="width:38px;height:4px;background:#cbd5e1;border-radius:999px;margin:0 auto 10px;"></div>
+         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px;">
+           <div id="rmPdAddress" style="font-size:19px;font-weight:900;color:#0f172a;line-height:1.35;flex:1;">住所を取得中...</div>
+           <button type="button" id="rmPdStarBtn" style="border:none;background:none;font-size:22px;color:#64748b;cursor:pointer;padding:2px 4px;line-height:1;">☆</button>
+           <button type="button" id="rmPdCloseBtn" style="width:30px;height:30px;border:none;background:#1e293b;color:#ffffff;border-radius:50%;font-size:15px;font-weight:900;cursor:pointer;flex-shrink:0;">✕</button>
+         </div>
+         <div style="font-size:13px;font-weight:900;color:#334155;margin-bottom:8px;">詳細情報</div>
+         <div style="display:flex;flex-direction:column;gap:10px;padding:8px 0 14px;border-top:1px solid #f1f5f9;border-bottom:1px solid #f1f5f9;">
+           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+             <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+               <span style="font-size:16px;color:#64748b;width:22px;text-align:center;">📍</span>
+               <span id="rmPdLatLng" style="font-size:14px;font-weight:700;color:#1e293b;overflow:hidden;text-overflow:ellipsis;"></span>
+             </div>
+             <button type="button" class="rm-pd-copy" data-copy-target="rmPdLatLng" style="border:none;background:#f1f5f9;color:#0d9488;border-radius:8px;padding:6px 9px;font-size:13px;font-weight:900;cursor:pointer;">📋</button>
+           </div>
+           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+             <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+               <span style="font-size:16px;color:#64748b;width:22px;text-align:center;">⁘</span>
+               <span id="rmPdPlusCode" style="font-size:14px;font-weight:700;color:#1e293b;"></span>
+             </div>
+             <button type="button" class="rm-pd-copy" data-copy-target="rmPdPlusCode" style="border:none;background:#f1f5f9;color:#0d9488;border-radius:8px;padding:6px 9px;font-size:13px;font-weight:900;cursor:pointer;">📋</button>
+           </div>
+           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+             <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+               <span style="font-size:15px;font-weight:900;color:#e11d48;width:22px;text-align:center;">///</span>
+               <a id="rmPdW3wLink" href="#" target="_blank" rel="noopener" style="font-size:13px;font-weight:800;color:#0369a1;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">what3words / 地図リンクを開く</a>
+             </div>
+             <button type="button" class="rm-pd-copy" data-copy-target="rmPdAddress" style="border:none;background:#f1f5f9;color:#0d9488;border-radius:8px;padding:6px 9px;font-size:13px;font-weight:900;cursor:pointer;">📋</button>
+           </div>
+         </div>
+         <div style="display:flex;gap:12px;margin-top:14px;">
+           <button type="button" id="rmPdNavBtn" style="flex:1;height:46px;border-radius:999px;border:2px solid #0d9488;background:#ffffff;color:#0d9488;font-size:15px;font-weight:900;cursor:pointer;">▲ ナビ</button>
+           <button type="button" id="rmPdRegBtn" style="flex:1;height:46px;border-radius:999px;border:none;background:#0d9488;color:#ffffff;font-size:15px;font-weight:900;cursor:pointer;">📦 荷物登録</button>
+         </div>
+       `;
+       document.body.appendChild(sheet);
+
+       sheet.querySelector("#rmPdCloseBtn").addEventListener("click", () => closePlaceDetailSheet(true));
+       sheet.querySelectorAll(".rm-pd-copy").forEach(btn => {
+         btn.addEventListener("click", async () => {
+           const target = document.getElementById(btn.dataset.copyTarget);
+           const txt = target ? target.textContent.trim() : "";
+           if (!txt) return;
+           try { await navigator.clipboard.writeText(txt); } catch (e) {}
+           if (typeof showLiveToast === "function") showLiveToast(`📋 コピーしました: ${txt}`);
+         });
+       });
+     }
+
+     const latStr = Number(lat).toFixed(7);
+     const lngStr = Number(lng).toFixed(7);
+     const plusCode = encodePlusCode(Number(lat), Number(lng));
+     const addrEl = document.getElementById("rmPdAddress");
+     addrEl.textContent = presetAddr || "住所を取得中...";
+     document.getElementById("rmPdLatLng").textContent = `${latStr},${lngStr}`;
+     document.getElementById("rmPdPlusCode").textContent = plusCode;
+
+     const w3wEl = document.getElementById("rmPdW3wLink");
+     w3wEl.href = `https://what3words.com/${latStr},${lngStr}`;
+     w3wEl.textContent = `what3words で位置を確認 (${plusCode})`;
+
+     svBtn.onclick = () => {
+       const svUrl = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${latStr},${lngStr}`;
+       window.open(svUrl, "_blank", "noopener");
+     };
+
+     document.getElementById("rmPdNavBtn").onclick = () => {
+       const destName = addrEl.textContent.trim() || `${latStr}, ${lngStr}`;
+       closePlaceDetailSheet(false);
+       openRoutePreview(Number(lat), Number(lng), destName);
+     };
+
+     document.getElementById("rmPdRegBtn").onclick = () => {
+       const destName = addrEl.textContent.trim();
+       const cleanAddr = destName === "住所を取得中..." ? "" : destName;
+       closePlaceDetailSheet(false);
+       openPinEditModal(null, Number(lat), Number(lng), { address: cleanAddr, name: cleanAddr });
+     };
+
+     const starBtn = document.getElementById("rmPdStarBtn");
+     starBtn.textContent = "☆";
+     starBtn.style.color = "#64748b";
+     starBtn.onclick = () => {
+       const isFav = starBtn.textContent === "★";
+       starBtn.textContent = isFav ? "☆" : "★";
+       starBtn.style.color = isFav ? "#64748b" : "#f59e0b";
+       if (!isFav && typeof showLiveToast === "function") {
+         showLiveToast("⭐ 地点をブックマークしました");
+       }
+     };
+
+     svBtn.style.display = "flex";
+     sheet.style.display = "block";
+
+     if (!presetAddr) {
+       const resolved = await fetchFullReverseAddress(Number(lat), Number(lng));
+       if (resolved && sheet.style.display !== "none") {
+         addrEl.textContent = resolved;
+         lastSearchedAddress = resolved;
+       }
+     }
+   }
+
    function setTargetFlag(lat, lng, presetAddr = "") {
      if (!map) return;
+     if (isNavigating || document.body.classList.contains("nav-active") || isDrawMode || window._rmBlockMapPin) return;
      if (presetAddr) lastSearchedAddress = presetAddr;
      if (selectedFlagMarker) { selectedFlagMarker.remove(); selectedFlagMarker = null; }
 
      const el = document.createElement("div");
      el.className = "target-flag-marker";
-     el.textContent = "🚩";
+     el.style.cssText = "width:36px;height:46px;cursor:pointer;filter:drop-shadow(0 3px 6px rgba(15,23,42,0.35));";
+     el.innerHTML = `
+       <svg viewBox="0 0 36 46" width="36" height="46" xmlns="http://www.w3.org/2000/svg">
+         <path d="M18 1C9.16 1 2 8.16 2 17c0 11.25 16 27 16 27s16-15.75 16-27C34 8.16 26.84 1 18 1z" fill="#ef4444" stroke="#ffffff" stroke-width="2.5"/>
+         <circle cx="18" cy="17" r="6" fill="#ffffff"/>
+       </svg>
+     `;
      el.addEventListener("click", (e) => {
        e.stopPropagation();
        const pos = selectedFlagMarker.getLngLat();
-       openPinEditModal(null, pos.lat, pos.lng, { address: lastSearchedAddress });
+       openPlaceDetailSheet(pos.lat, pos.lng, lastSearchedAddress);
      });
 
-     selectedFlagMarker = new maplibregl.Marker({ element: el, draggable: true }).setLngLat([lng, lat]).addTo(map);
+     selectedFlagMarker = new maplibregl.Marker({ element: el, draggable: true, anchor: "bottom" }).setLngLat([lng, lat]).addTo(map);
      selectedFlagMarker.on("dragend", () => {
        const pos = selectedFlagMarker.getLngLat();
        document.getElementById("editPinLat").value = pos.lat;
        document.getElementById("editPinLng").value = pos.lng;
+       openPlaceDetailSheet(pos.lat, pos.lng, "");
      });
+
+     openPlaceDetailSheet(lat, lng, presetAddr);
    }
 
    function clearTargetFlag() {
-     if (selectedFlagMarker) { selectedFlagMarker.remove(); selectedFlagMarker = null; }
+     closePlaceDetailSheet(true);
    }
 
    function openPinEditModal(pin, lat, lng, preset = {}) {
@@ -6459,8 +6651,17 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     } catch (e) {}
   }
 
- async function syncJutakuStampsToGas() {
+ let _jutakuSyncRunning = false;
+  let _jutakuSyncQueued = false;
+
+  async function syncJutakuStampsToGas() {
     if (typeof GAS_URL === "undefined") return;
+    if (_jutakuSyncRunning) {
+      _jutakuSyncQueued = true;
+      return;
+    }
+    _jutakuSyncRunning = true;
+    window._lastJutakuSaveTs = Date.now();
     try {
       await fetch(GAS_URL, {
         method: "POST",
@@ -6475,9 +6676,16 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
           updated: new Date().toLocaleString("ja-JP")
         })
       });
-    } catch (e) {}
+    } catch (e) {} finally {
+      window._lastJutakuSaveTs = Date.now();
+      _jutakuSyncRunning = false;
+      if (_jutakuSyncQueued) {
+        _jutakuSyncQueued = false;
+        syncJutakuStampsToGas();
+      }
+    }
   }
- 
+
   function saveJutakuStamps() {
     window._lastJutakuSaveTs = Date.now();
     localStorage.setItem("rm_jutaku_buildings_v1", JSON.stringify(jutakuBuildings));
@@ -6486,7 +6694,8 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
 
   window.rmApplySharedJutakuStamps = function(parsedStamps) {
     if (!Array.isArray(parsedStamps)) return;
-    const recentlySavedLocal = window._lastJutakuSaveTs && (Date.now() - window._lastJutakuSaveTs < 8000);
+    if (_jutakuSyncRunning || _jutakuSyncQueued || isJutakuPlacing) return;
+    const recentlySavedLocal = window._lastJutakuSaveTs && (Date.now() - window._lastJutakuSaveTs < 20000);
     if (recentlySavedLocal) return;
 
     if (!window._jutakuInitialMerged && jutakuBuildings.length > 0) {
@@ -6514,28 +6723,48 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       syncJutakuStampsToGas();
     }
   };
-  async function resolveAreaName(lng, lat) {
-    if (typeof savedPins !== "undefined" && Array.isArray(savedPins)) {
-      let nearest = null;
-      let minD = 0.005;
-      savedPins.forEach(p => {
-        if (!p || String(p.name || "").startsWith("__")) return;
-        const d = Math.hypot((p.lng - lng), (p.lat - lat));
-        if (d < minD) { minD = d; nearest = p; }
-      });
-      if (nearest && nearest.name) {
-        const townPart = String(nearest.name).replace(/[0-9０-９\-ー－―‐]+.*$/, "").trim();
-        if (townPart) return townPart;
-      }
-    }
 
+  async function resolveAreaName(lng, lat) {
+    let gsiTown = "";
     try {
       const res = await fetch(`https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=${lat}&lon=${lng}`);
       const json = await res.json();
       if (json && json.results && json.results.lv01Nm) {
-        return String(json.results.lv01Nm).trim();
+        gsiTown = String(json.results.lv01Nm).trim();
       }
     } catch (e) {}
+
+    try {
+      const nomRes = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=ja`);
+      const nomJson = await nomRes.json();
+      if (nomJson && nomJson.address) {
+        const a = nomJson.address;
+        const pref = a.province || a.state || "";
+        const county = a.county || "";
+        const city = a.city || a.town || a.village || "";
+        const sub = a.quarter || a.neighbourhood || a.suburb || gsiTown || "";
+        const full = `${pref}${county}${city}${sub}`.trim();
+        if (full) return full;
+      }
+    } catch (e) {}
+
+    if (gsiTown) return gsiTown;
+
+    if (typeof savedPins !== "undefined" && Array.isArray(savedPins)) {
+      let nearestAddr = "";
+      let minD = 0.005;
+      savedPins.forEach(p => {
+        if (!p || String(p.name || "").startsWith("__")) return;
+        const meta = typeof parsePinExtra === "function" ? parsePinExtra(p.memo) : {};
+        const addrCand = String(meta.address || "").trim();
+        if (!addrCand) return;
+        const d = Math.hypot((p.lng - lng), (p.lat - lat));
+        if (d < minD) { minD = d; nearestAddr = addrCand; }
+      });
+      if (nearestAddr) {
+        return nearestAddr.replace(/[0-9０-９\-ー－―‐]+.*$/, "").trim();
+      }
+    }
 
     return "";
   }
@@ -7144,13 +7373,15 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   `;
   document.body.appendChild(topRight);
 
+let continuousRegCount = 0;
+
   const drawBanner = document.createElement("div");
   drawBanner.id = "rmJutakuDrawBanner";
   drawBanner.innerHTML = `
-    <div class="rm-jdb-msg" id="rmJdbMsg">地図上の建物の位置を1回タップしてください</div>
+    <div class="rm-jdb-msg" id="rmJdbMsg">連続登録中：建物の位置をタップ</div>
     <div class="rm-jdb-actions">
       <button type="button" class="rm-jdb-btn list" id="rmJdbOpenMgrBtn" style="display:none;">一覧管理</button>
-      <button type="button" class="rm-jdb-btn cancel" id="rmJdbCancelBtn">終了</button>
+      <button type="button" class="rm-jdb-btn cancel" id="rmJdbCancelBtn" style="background:#0d9488;color:#ffffff;">保存して終了</button>
     </div>
   `;
   document.body.appendChild(drawBanner);
@@ -7159,11 +7390,12 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   inputOverlay.id = "rmJutakuInputOverlay";
   inputOverlay.innerHTML = `
     <div class="rm-ji-card">
-      <div style="font-size:16px;font-weight:900;color:#0f172a;margin-bottom:10px;">文字スタンプ登録・微調整</div>
-      <label style="font-size:12px;font-weight:800;color:#475569;">アパート名・建物名・表札（黒文字）</label>
-      <input type="text" id="rmJiName" class="rm-ji-input" placeholder="例: Wood Maison I / 鈴木" />
+      <div style="font-size:16px;font-weight:900;color:#0f172a;margin-bottom:6px;">番地・表札スタンプ登録</div>
+      <div id="rmJiAutoAddrBadge" style="font-size:12px;font-weight:800;color:#0d9488;background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;padding:6px 10px;margin-bottom:10px;">📍 住所を自動取得中...</div>
       <label style="font-size:12px;font-weight:800;color:#475569;">番地・号（赤紫文字）</label>
-      <input type="text" id="rmJiBanchi" class="rm-ji-input" placeholder="例: 51-1 / 2-81" />
+      <input type="text" id="rmJiBanchi" class="rm-ji-input" placeholder="例: 51-1 / 208-42" />
+      <label style="font-size:12px;font-weight:800;color:#475569;">アパート名・建物名・表札（黒文字・任意）</label>
+      <input type="text" id="rmJiName" class="rm-ji-input" placeholder="例: Wood Maison I / 鈴木" />
 
       <div id="rmJiNudgeSection" style="display:none;">
         <label style="font-size:11px;font-weight:800;color:#475569;">位置の微調整（地図上で指ドラッグ移動も可）</label>
@@ -7182,12 +7414,12 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
         <button type="button" class="rm-sz-btn" data-sz="lg">大</button>
       </div>
 
-      <label style="font-size:11px;font-weight:800;color:#64748b;">検索用 地域・町名（自動取得・地図には非表示）</label>
-      <input type="text" id="rmJiArea" class="rm-ji-input" style="height:34px;font-size:12px;background:#f8fafc;" placeholder="自動取得中..." />
+      <label style="font-size:11px;font-weight:800;color:#64748b;">検索用 住所・町名（自動入力・編集可）</label>
+      <input type="text" id="rmJiArea" class="rm-ji-input" style="height:36px;font-size:12px;background:#f8fafc;" placeholder="自動取得中..." />
       <div style="display:flex;gap:8px;margin-top:4px;">
         <button type="button" id="rmJiDeleteBtn" style="display:none;border:none;background:#fee2e2;color:#dc2626;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:900;cursor:pointer;">削除</button>
-        <button type="button" id="rmJiCancelBtn" style="flex:1;border:none;background:#f1f5f9;color:#475569;border-radius:12px;padding:10px;font-size:13px;font-weight:900;cursor:pointer;">閉じる</button>
-        <button type="button" id="rmJiSaveBtn" style="flex:1.4;border:none;background:#0d9488;color:#ffffff;border-radius:12px;padding:10px;font-size:13px;font-weight:900;cursor:pointer;">保存して表示</button>
+        <button type="button" id="rmJiCancelBtn" style="flex:1;border:none;background:#f1f5f9;color:#475569;border-radius:12px;padding:10px;font-size:13px;font-weight:900;cursor:pointer;">スキップ</button>
+        <button type="button" id="rmJiSaveBtn" style="flex:1.5;border:none;background:#0d9488;color:#ffffff;border-radius:12px;padding:10px;font-size:13px;font-weight:900;cursor:pointer;">追加して次へ</button>
       </div>
     </div>
   `;
@@ -7213,8 +7445,27 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     });
   });
 
+  function updateJutakuBannerState() {
+    const msgEl = document.getElementById("rmJdbMsg");
+    const closeBtn = document.getElementById("rmJdbCancelBtn");
+    if (isJutakuPlacing) {
+      msgEl.textContent = continuousRegCount > 0
+        ? `連続登録中（${continuousRegCount}件追加済）：次の建物をタップ`
+        : "連続登録中：地図上の建物をタップしてください";
+      closeBtn.textContent = "保存して終了";
+      closeBtn.style.background = "#0d9488";
+      closeBtn.style.color = "#ffffff";
+    } else if (isFineTuneMode) {
+      msgEl.textContent = "微調整中：ピン・建物・付箋・標識をタップで削除／スタンプは調整・削除";
+      closeBtn.textContent = "終了";
+      closeBtn.style.background = "#ef4444";
+      closeBtn.style.color = "#ffffff";
+    }
+  }
+
   function startJutakuRegisterMode() {
     stopFineTuneMode();
+    if (typeof closePlaceDetailSheet === "function") closePlaceDetailSheet(true);
     if (!isJutakuOn) {
       isJutakuOn = true;
       document.getElementById("rmJutakuBtn").classList.add("active");
@@ -7222,22 +7473,33 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       document.body.classList.add("jutaku-map-on");
       updateJutakuStampPositions();
     }
+    continuousRegCount = 0;
     isJutakuPlacing = true;
-    document.body.classList.add("rm-jutaku-placing");
-    document.getElementById("rmJdbMsg").textContent = "地図上の建物の位置を1回タップしてください";
+    window._rmBlockMapPin = true;
     document.getElementById("rmJdbOpenMgrBtn").style.display = "none";
+    updateJutakuBannerState();
     drawBanner.style.display = "flex";
   }
 
-  function stopJutakuRegisterMode() {
+  function stopJutakuRegisterMode(flushSave = false) {
+    const wasPlacing = isJutakuPlacing;
     isJutakuPlacing = false;
-    document.body.classList.remove("rm-jutaku-placing");
+    window._rmBlockMapPin = Boolean(isFineTuneMode);
     if (!isFineTuneMode) drawBanner.style.display = "none";
+    if (wasPlacing && flushSave) {
+      saveJutakuStamps();
+      if (typeof showLiveToast === "function") {
+        showLiveToast(`✅ 番地スタンプを保存しました（今回 ${continuousRegCount}件追加）`);
+      }
+    }
+    continuousRegCount = 0;
   }
 
   function startFineTuneMode() {
-    stopJutakuRegisterMode();
+    stopJutakuRegisterMode(false);
+    if (typeof closePlaceDetailSheet === "function") closePlaceDetailSheet(true);
     isFineTuneMode = true;
+    window._rmBlockMapPin = true;
     document.body.classList.add("rm-finetune-active");
     if (!isJutakuOn && jutakuBuildings.length > 0) {
       isJutakuOn = true;
@@ -7246,13 +7508,14 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       document.body.classList.add("jutaku-map-on");
       updateJutakuStampPositions();
     }
-    document.getElementById("rmJdbMsg").textContent = "微調整中：ピン・建物・付箋・標識をタップで削除／スタンプは調整・削除";
     document.getElementById("rmJdbOpenMgrBtn").style.display = "inline-block";
+    updateJutakuBannerState();
     drawBanner.style.display = "flex";
   }
 
   function stopFineTuneMode() {
     isFineTuneMode = false;
+    window._rmBlockMapPin = Boolean(isJutakuPlacing);
     document.body.classList.remove("rm-finetune-active");
     document.getElementById("rmJdbOpenMgrBtn").style.display = "none";
     if (!isJutakuPlacing) drawBanner.style.display = "none";
@@ -7264,9 +7527,12 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     document.getElementById("rmJiName").value = existingObj ? (existingObj.name || "") : "";
     document.getElementById("rmJiBanchi").value = existingObj ? (existingObj.banchi || "") : "";
     const areaInput = document.getElementById("rmJiArea");
+    const addrBadge = document.getElementById("rmJiAutoAddrBadge");
     areaInput.value = existingObj ? (existingObj.area || "") : "";
+    addrBadge.textContent = areaInput.value ? `📍 ${areaInput.value}` : "📍 住所を自動取得中...";
     document.getElementById("rmJiDeleteBtn").style.display = existingObj ? "block" : "none";
     document.getElementById("rmJiNudgeSection").style.display = existingObj ? "block" : "none";
+    document.getElementById("rmJiSaveBtn").textContent = existingObj ? "保存して閉じる" : (isJutakuPlacing ? "追加して次へ" : "保存して表示");
 
     selectedStampSize = (existingObj && existingObj.size) ? existingObj.size : "md";
     inputOverlay.querySelectorAll(".rm-sz-btn").forEach(b => {
@@ -7278,7 +7544,12 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
 
     if (!areaInput.value && coord) {
       const detected = await resolveAreaName(coord[0], coord[1]);
-      if (detected && !areaInput.value) areaInput.value = detected;
+      if (detected) {
+        if (!areaInput.value) areaInput.value = detected;
+        addrBadge.textContent = `📍 ${detected}`;
+      } else {
+        addrBadge.textContent = `📍 座標: ${coord[1].toFixed(5)}, ${coord[0].toFixed(5)}`;
+      }
     }
   }
 
@@ -7296,7 +7567,6 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
         return;
       }
       if (!isJutakuPlacing) return;
-      stopJutakuRegisterMode();
       openJutakuInputModal([e.lngLat.lng, e.lngLat.lat], null);
     });
   }
@@ -7306,7 +7576,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     openPinManagerModal("pins");
   });
   document.getElementById("rmJdbCancelBtn").addEventListener("click", () => {
-    stopJutakuRegisterMode();
+    stopJutakuRegisterMode(true);
     stopFineTuneMode();
   });
 
@@ -7329,7 +7599,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
     const banchiVal = document.getElementById("rmJiBanchi").value.trim();
     let areaVal = document.getElementById("rmJiArea").value.trim();
     if (!nameVal && !banchiVal) {
-      alert("アパート名・表札 または 番地 のどちらかを入力してください");
+      alert("番地・号 または アパート名・表札 のどちらかを入力してください");
       return;
     }
     if (!areaVal && pendingCoord) {
@@ -7345,7 +7615,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       }
     } else if (pendingCoord) {
       jutakuBuildings.push({
-        id: Date.now(),
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         name: nameVal,
         banchi: banchiVal,
         area: areaVal,
@@ -7353,6 +7623,10 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
         lng: pendingCoord[0],
         lat: pendingCoord[1]
       });
+      if (isJutakuPlacing) {
+        continuousRegCount += 1;
+        updateJutakuBannerState();
+      }
     }
     saveJutakuStamps();
     renderJutakuStampElements();
