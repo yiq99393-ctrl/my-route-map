@@ -961,25 +961,25 @@ body.nav-active #speedWidget {
   #speedWidget {
     position: fixed !important;
     left: 12px !important;
-    bottom: 368px !important;
+    bottom: 156px !important;
     z-index: 8300 !important;
     background: rgba(255, 255, 255, 0.95) !important;
     color: #0f172a !important;
     padding: 4px 8px !important;
     border-radius: 12px !important;
     box-shadow: 0 2px 8px rgba(0,0,0,0.2) !important;
+    display: none !important;
     transition: bottom 0.25s ease, left 0.25s ease;
   }
   body.dock-collapsed #rmBottomLeftHud,
   body.route-preview-active #rmBottomLeftHud {
     bottom: 108px !important;
   }
-  body.dock-collapsed #speedWidget,
-  body.route-preview-active #speedWidget {
-    bottom: 180px !important;
-  }
   body.nav-active #rmBottomLeftHud { bottom: 84px !important; }
-  body.nav-active #speedWidget { bottom: 156px !important; }
+  body.nav-active #speedWidget {
+    display: flex !important;
+    bottom: 156px !important;
+  }
   .rm-scale-wrap {
     font-size: 11px;
     font-weight: 800;
@@ -1088,7 +1088,12 @@ body.nav-active #speedWidget {
   body.route-preview-active #mainBottomDock,
   body.route-preview-active #rmBottomTabBar,
   body.nav-active #mainBottomDock,
-  body.nav-active #rmBottomTabBar {
+  body.nav-active #rmBottomTabBar,
+  body.rm-place-detail-open #mainBottomDock,
+  body.rm-place-detail-open #rmBottomTabBar,
+  body.rm-place-detail-open #rmBottomLeftHud,
+  body.rm-place-detail-open #speedWidget,
+  body.rm-place-detail-open #rightMapStack {
     display: none !important;
   }
 
@@ -1557,7 +1562,7 @@ body.nav-active #speedWidget {
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.1.0</div>
+     <div>Ver 3.1.1</div>
    </div>
  </div>
 
@@ -5697,7 +5702,8 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
      return muni || town || `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
    }
 
-   function closePlaceDetailSheet(removeMarker = false) {
+  function closePlaceDetailSheet(removeMarker = false) {
+     document.body.classList.remove("rm-place-detail-open");
      const sheet = document.getElementById("rmPlaceDetailSheet");
      if (sheet) sheet.style.display = "none";
      const svBtn = document.getElementById("rmStreetViewFloatBtn");
@@ -5715,13 +5721,13 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
        svBtn = document.createElement("button");
        svBtn.id = "rmStreetViewFloatBtn";
        svBtn.type = "button";
-       svBtn.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:326px;z-index:2601;background:#ffffff;color:#0f172a;border:1px solid #e2e8f0;border-radius:999px;padding:9px 18px;font-size:13px;font-weight:900;box-shadow:0 4px 14px rgba(15,23,42,0.16);display:none;align-items:center;gap:6px;cursor:pointer;";
+       svBtn.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:300px;z-index:8685;background:#ffffff;color:#0f172a;border:1px solid #e2e8f0;border-radius:999px;padding:9px 18px;font-size:13px;font-weight:900;box-shadow:0 4px 14px rgba(15,23,42,0.16);display:none;align-items:center;gap:6px;cursor:pointer;";
        svBtn.innerHTML = `<span style="font-size:15px;">🔄</span><span>360°ビュー</span>`;
        document.body.appendChild(svBtn);
 
        sheet = document.createElement("div");
        sheet.id = "rmPlaceDetailSheet";
-       sheet.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:2600;background:#ffffff;border-radius:20px 20px 0 0;box-shadow:0 -6px 26px rgba(15,23,42,0.18);padding:10px 18px calc(env(safe-area-inset-bottom, 12px) + 14px);display:none;max-width:640px;margin:0 auto;";
+       sheet.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:8680;background:#ffffff;border-radius:20px 20px 0 0;box-shadow:0 -6px 26px rgba(15,23,42,0.18);padding:10px 18px calc(env(safe-area-inset-bottom, 12px) + 14px);display:none;max-width:640px;margin:0 auto;";
        sheet.innerHTML = `
          <div style="width:38px;height:4px;background:#cbd5e1;border-radius:999px;margin:0 auto 10px;"></div>
          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px;">
@@ -5814,8 +5820,10 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
        }
      };
 
-     svBtn.style.display = "flex";
+     document.body.classList.add("rm-place-detail-open");
      sheet.style.display = "block";
+     svBtn.style.bottom = `${sheet.offsetHeight + 12}px`;
+     svBtn.style.display = "flex";
 
      if (!presetAddr) {
        const resolved = await fetchFullReverseAddress(Number(lat), Number(lng));
