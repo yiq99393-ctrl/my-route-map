@@ -1562,7 +1562,7 @@ body.nav-active #speedWidget {
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.1.3</div>
+     <div>Ver 3.1.4</div>
    </div>
  </div>
 
@@ -7327,7 +7327,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
       if (customFeat && typeof savedPins !== "undefined" && Array.isArray(savedPins)) {
         const fId = customFeat.properties && (customFeat.properties.id || customFeat.properties._id);
         for (const p of savedPins) {
-          if (!p || !String(p.name || "").startsWith("__")) continue;
+          if (!p || !p.name || String(p.name || "").startsWith("__")) ...
           try {
             const arr = JSON.parse(p.memo || "[]");
             if (Array.isArray(arr) && arr.length > 0) {
