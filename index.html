@@ -1491,14 +1491,7 @@ body.nav-active #speedWidget {
 </style>
 </head>
 <body>
- <script>
-window.onerror = function(msg, url, line, col) {
-  const box = document.createElement("div");
-  box.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:999999;background:#dc2626;color:#fff;padding:16px;font-size:14px;font-weight:bold;white-space:pre-wrap;";
-  box.textContent = "⚠️ エラー場所: " + line + "行目（" + col + "文字目）\n内容: " + msg;
-  document.documentElement.appendChild(box);
-};
-</script>
+ 
 
  <!-- 初回起動時 同意画面オーバーレイ -->
  <div id="consentOverlay">
@@ -1569,7 +1562,7 @@ window.onerror = function(msg, url, line, col) {
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.1.2</div>
+     <div>Ver 3.1.3</div>
    </div>
  </div>
 
@@ -8175,11 +8168,13 @@ let continuousRegCount = 0;
         if (typeof mapAnnotations !== "undefined" && Array.isArray(mapAnnotations)) {
           mapAnnotations.length = 0;
         }
-        syncAllPinViews(true);
+       syncAllPinViews(true);
         if (typeof showLiveToast === "function") showLiveToast("🗑 地図上の建物・付箋・標識を消去しました");
         renderPinManagerModal();
       });
     }
+  }
+
   function openPinManagerModal(initialTab) {
     if (initialTab) mgrActiveTab = initialTab;
     renderPinManagerModal();
