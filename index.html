@@ -1562,7 +1562,7 @@ body.nav-active #speedWidget {
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.1.0</div>
+     <div>Ver 3.1.1</div>
    </div>
  </div>
 
@@ -5436,6 +5436,7 @@ body.nav-active #speedWidget {
    }
 
    function renderPinsOnMap() {
+     if (!map) return;
      pinMarkers.forEach(m => m.remove());
      pinMarkers = [];
      groupedPins = [];
