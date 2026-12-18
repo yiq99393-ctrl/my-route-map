@@ -1562,7 +1562,7 @@ body.nav-active #speedWidget {
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.1.7</div>
+     <div>Ver 3.1.8</div>
    </div>
  </div>
 
@@ -4785,11 +4785,12 @@ body.nav-active #speedWidget {
    // ==========================================
    // 12. データ読込（ピン・検索辞書・共有道路＆標識・スタッフ現在地＆ルート監視・通知）
    // ==========================================
-    async function fetchPins(isBackgroundSync = false) {
+   async function fetchPins(isBackgroundSync = false) {
+     if (window._rmGasPosting && isBackgroundSync) return;
+     if (window._rmLastGasPostAt && isBackgroundSync && Date.now() - window._rmLastGasPostAt < 3500) return;
      try {
-       const res = await fetch(GAS_URL);
+       const res = await fetch(`${GAS_URL}?_t=${Date.now()}`, { cache: "no-store" });
        const fetched = await res.json();
-       const rawArray = Array.isArray(fetched) ? fetched : (fetched && Array.isArray(fetched.pins) ? fetched.pins : []);
        const rawList = deduplicatePins(rawArray);
 
        // 1) 共有カスタム道路・標識・お絵描き図形
@@ -6704,27 +6705,7 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   let pendingCoord = null;
   let selectedStampSize = "md";
   let mgrActiveTab = "pins";
-
- async function syncJutakuStampsToGas() {
-    if (typeof GAS_URL === "undefined") return;
-    try {
-      await fetch(GAS_URL, {
-        method: "POST",
-        body: JSON.stringify({
-          action: "save",
-          id: "shared_jutaku_stamps_v1",
-          lat: "0",
-          lng: "0",
-          name: JUTAKU_STAMP_PIN_NAME,
-          memo: JSON.stringify(jutakuBuildings),
-          staff: (typeof currentUser !== "undefined" && currentUser) ? currentUser : "staff",
-          updated: new Date().toLocaleString("ja-JP")
-        })
-      });
-    } catch (e) {}
-  }
-
- let _jutakuSyncRunning = false;
+  let _jutakuSyncRunning = false;
   let _jutakuSyncQueued = false;
 
   async function syncJutakuStampsToGas() {
@@ -7156,10 +7137,23 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
   function sendPinDeleteToGas(id) {
     if (!id || typeof GAS_URL === "undefined") return;
     markPinDeletedLocally(id);
+    window._rmGasPosting = true;
+    window._rmLastGasPostAt = Date.now();
     fetch(GAS_URL, {
       method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify({ action: "delete", id: String(id) })
-    }).catch(() => {});
+    })
+      .then((res) => res.text())
+      .then((txt) => console.log("[GAS delete応答]", txt))
+      .catch((err) => {
+        console.error("[GAS delete失敗]", err);
+        if (typeof showLiveToast === "function") showLiveToast("⚠️ ドライブへの削除反映に失敗しました");
+      })
+      .finally(() => {
+        window._rmLastGasPostAt = Date.now();
+        window._rmGasPosting = false;
+      });
   }
 
   function syncAllPinViews(syncAnnos = false) {
@@ -9090,6 +9084,60 @@ let continuousRegCount = 0;
     }
   }, 300);
 })();
+ // === ドライブ反映・別端末同期ガード（既存機能はそのまま） ===
+  (function installDriveSyncGuard() {
+    if (window._rmDriveSyncGuardInstalled) return;
+    window._rmDriveSyncGuardInstalled = true;
+
+    const origFetch = window.fetch.bind(window);
+    window.fetch = async (input, init = {}) => {
+      const url = typeof input === "string" ? input : (input && input.url ? input.url : "");
+      const method = String((init && init.method) || "GET").toUpperCase();
+      const isGas = typeof GAS_URL === "string" && GAS_URL && url.startsWith(GAS_URL);
+
+      if (isGas && method === "POST") {
+        window._rmGasPosting = true;
+        window._rmLastGasPostAt = Date.now();
+        const nextInit = {
+          ...init,
+          headers: {
+            "Content-Type": "text/plain;charset=utf-8",
+            ...(init.headers || {})
+          }
+        };
+        try {
+          const res = await origFetch(input, nextInit);
+          if (!res.ok) {
+            console.error("[GAS POST HTTPエラー]", res.status);
+            if (typeof showLiveToast === "function") showLiveToast(`⚠️ ドライブ同期エラー (${res.status})`);
+          }
+          return res;
+        } catch (err) {
+          console.error("[GAS POST 通信エラー]", err);
+          if (typeof showLiveToast === "function") showLiveToast("⚠️ ドライブへの保存に失敗しました（通信確認）");
+          throw err;
+        } finally {
+          window._rmLastGasPostAt = Date.now();
+          window._rmGasPosting = false;
+        }
+      }
+
+      if (isGas && method === "GET") {
+        const sep = url.includes("?") ? "&" : "?";
+        const noCacheUrl = url.includes("_t=") ? url : `${url}${sep}_t=${Date.now()}`;
+        return origFetch(noCacheUrl, { ...init, cache: "no-store" });
+      }
+
+      return origFetch(input, init);
+    };
+
+    // 別端末でタブやアプリを開き直した瞬間に最新データを取得
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && typeof fetchPins === "function" && !window._rmGasPosting) {
+        fetchPins(false);
+      }
+    });
+  })();
 </script>
 </body>
 </html>
