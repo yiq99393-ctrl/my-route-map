@@ -1562,7 +1562,7 @@ body.nav-active #speedWidget {
 
    <div class="login-version-footer">
      <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
-     <div>Ver 3.1.8</div>
+     <div>Ver 3.1.9</div>
    </div>
  </div>
 
@@ -4786,12 +4786,14 @@ body.nav-active #speedWidget {
    // 12. データ読込（ピン・検索辞書・共有道路＆標識・スタッフ現在地＆ルート監視・通知）
    // ==========================================
    async function fetchPins(isBackgroundSync = false) {
-     if (window._rmGasPosting && isBackgroundSync) return;
-     if (window._rmLastGasPostAt && isBackgroundSync && Date.now() - window._rmLastGasPostAt < 3500) return;
-     try {
-       const res = await fetch(`${GAS_URL}?_t=${Date.now()}`, { cache: "no-store" });
-       const fetched = await res.json();
-       const rawList = deduplicatePins(rawArray);
+  if (window._rmGasPosting && isBackgroundSync) return;
+  if (window._rmLastGasPostAt && isBackgroundSync && Date.now() - window._rmLastGasPostAt < 3500) return;
+  try {
+    const res = await fetch(`${GAS_URL}?_t=${Date.now()}`, { cache: "no-store" });
+    const fetched = await res.json();
+    const rawArray = Array.isArray(fetched)
+      ? fetched
+      : (fetched && Array.isArray(fetched.pins) ? fetched.pins : (fetched && Array.isArray(fetched.data) ? fetched.data : []));
 
        // 1) 共有カスタム道路・標識・お絵描き図形
        const annoRows = rawList.filter(p => p.name === ANNOTATION_PIN_NAME);
