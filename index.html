@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="ja"><head>
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+ <meta name="apple-mobile-web-app-capable" content="yes">
+ <meta name="apple-mobile-web-app-status-bar-style" content="default">
+ <meta name="theme-color" content="#121212">
+ <title>Route Memo</title>
+ <link rel="manifest" href="manifest.json">
+ <link rel="icon" type="image/png" href="icon.png">
+ <link rel="apple-touch-icon" href="icon.png">
+ <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet">
+ <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+ <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+ 
+<link rel="stylesheet" href="style.css"></head>
+<body>
+ 
+
+ <!-- 初回起動時 同意画面オーバーレイ -->
+ <div id="consentOverlay">
+   <div class="login-brand-header">
+     <img src="icon.png" alt="" class="brand-app-icon" onerror="this.style.display='none'">
+     <div>
+       <div class="login-brand-logo">
+         <span class="brand-red">Route</span> <span class="brand-white">Memo</span>
+       </div>
+       <div class="login-brand-sub">ご利用前の確認・同意事項</div>
+     </div>
+   </div>
+
+   <div class="consent-card">
+     <h3>【Route Memo ご利用にあたっての同意事項】</h3>
+     <div>本アプリを利用する前に、以下の内容を必ず確認し、同意のうえご利用ください。</div>
+
+     <div class="consent-section-title">1. 個人情報・特定情報の入力禁止（情報漏洩対策）</div>
+     <ul>
+       <li>外部からのサイバー攻撃や不正アクセス等による情報漏洩リスクを防ぐため、<strong>本アプリ内には個人を特定できる情報（顧客のフルネーム・電話番号・詳細な個人情報など）を入力・登録しないでください。</strong></li>
+       <li>メモ欄には、建物名・目印・駐車位置・入口の場所など、業務に必要な最小限の現場情報のみを記録してください。</li>
+       <li>画面のスクリーンショット撮影や、社外・第三者への共有、SNS等への投稿は固く禁止します。</li>
+     </ul>
+
+     <div class="consent-section-title safe">2. セキュリティおよび安全性について</div>
+     <ul>
+       <li>本アプリには、マルウェア（ウイルス・スパイウェア等の不正プログラム）は一切含まれていません。</li>
+       <li>スタッフコードは本人のみが管理し、他者への貸与や共有は行わないでください。</li>
+     </ul>
+
+     <div class="consent-section-title warn">3. 運転中の操作禁止（安全運転の遵守）</div>
+     <ul>
+       <li>走行中の画面操作や注視は法律で禁止されており大変危険です。確認や入力は必ず安全な場所に停車してから行ってください。</li>
+       <li>ナビの案内は参考情報です。実際の道路標識・交通規制・現場の状況を最優先して運転してください。</li>
+     </ul>
+   </div>
+
+   <div>
+     <label class="consent-check-label">
+       <input type="checkbox" id="consentCheckbox">
+       <span>上記すべての内容を確認し、同意します</span>
+     </label>
+     <button type="button" id="consentAgreeBtn" class="consent-submit-btn" disabled="">同意してログインへ進む</button>
+   </div>
+ </div>
+
+ <!-- ダークログイン画面 -->
+ <div id="loginOverlay">
+   <div class="login-brand-header">
+     <img src="icon.png" alt="" class="brand-app-icon" onerror="this.style.display='none'">
+     <div>
+       <div class="login-brand-logo">
+         <span class="brand-red">Route</span> <span class="brand-white">Memo</span>
+       </div>
+       <div class="login-brand-sub">デリバリー支援・地図メモシステム</div>
+     </div>
+   </div>
+
+   <div class="login-center-box">
+     <div class="login-prompt-title">スタッフコードを入力してください</div>
+     <div class="login-prompt-sub">ログインすると地図と配達メモを利用できます</div>
+     <form id="loginForm" autocomplete="off">
+       <input type="password" id="staffCodeInput" class="login-input" inputmode="numeric" pattern="[0-9]*" placeholder="スタッフコード" autocomplete="new-password">
+       <button type="submit" class="login-btn">ログイン</button>
+     </form>
+     <div id="loginError" class="login-err"></div>
+   </div>
+
+   <div class="login-version-footer">
+     <div><button type="button" class="reopen-consent-link" id="reopenConsentBtn">利用規約・注意事項を確認する</button></div>
+     <div>Ver 3.1.1</div>
+   </div>
+ </div>
+
+ <!-- リアルタイム通知バナー -->
+ <div id="liveToastBanner">
+   <span id="liveToastText">✅ 通知</span>
+   <button type="button" onclick="document.getElementById('liveToastBanner').style.display='none'" style="background:none; border:none; color:#fff; font-weight:900; font-size:15px; cursor:pointer;">✕</button>
+ </div>
+
+ <!-- 管理者専用：スタッフのルート監視＆3操作バー -->
+ <div id="adminDispatchControlBar">
+   <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+     <div id="adminWatchTitle" style="font-size:13px; font-weight:900; color:#38bdf8;">🚚 監視中</div>
+     <button type="button" id="closeAdminWatchBtn" style="background:#334155; color:#fff; border:none; border-radius:8px; padding:4px 10px; font-size:11px; font-weight:800; cursor:pointer;">監視終了</button>
+   </div>
+   <div id="adminWatchSubText" style="font-size:12px; color:#e2e8f0; font-weight:700;">現在の行き先: なし</div>
+   <div id="adminTransferStatusText" style="font-size:12px; color:#fbbf24; font-weight:900; display:none;">📡 転送中です...</div>
+   <div class="admin-watch-btn-grid">
+     <button type="button" id="toggleStaffPosPickBtn" class="admin-watch-action-btn" style="background:#0d9488;">📍 スタッフ位置修正</button>
+     <button type="button" id="toggleTransferPickBtn" class="admin-watch-action-btn" style="background:#0284c7;">🎯 行き先変更(転送)</button>
+     <button type="button" id="adminQuickAddOrderBtn" class="admin-watch-action-btn" style="background:#ea580c;">➕ 新規配達を追加</button>
+   </div>
+ </div>
+
+ <!-- ピン位置移動モード上部バー -->
+ <div id="pinMoveBanner">
+   <div style="font-size:13px; font-weight:900;">📍 赤い旗（🚩）を指でドラッグして正しい位置へ動かしてください</div>
+   <div style="display:flex; gap:8px;">
+     <button type="button" id="cancelMovePinBtn" class="draw-pill-btn draw-cancel-btn" style="flex:1; padding:9px;">キャンセル</button>
+     <button type="button" id="confirmMovePinBtn" class="draw-pill-btn draw-save-btn" style="flex:2; padding:9px;">この位置に確定（全員共有）</button>
+   </div>
+ </div>
+
+ <!-- カーナビ風 中央警告ポップアップ -->
+<div id="centerWarningModal" role="alert">
+  <div class="center-warn-body">
+    <svg width="74" height="66" viewBox="0 0 80 70" aria-hidden="true">
+      <polygon points="40,4 76,65 4,65" fill="#facc15" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"></polygon>
+      <polygon points="40,9 71,62 9,62" fill="none" stroke="#0f172a" stroke-width="2.5" stroke-linejoin="round"></polygon>
+      <rect x="36.5" y="24" width="7" height="21" rx="3" fill="#0f172a"></rect>
+      <circle cx="40" cy="53" r="4.2" fill="#0f172a"></circle>
+    </svg>
+    <div class="center-warn-title" id="centerWarningTitle">注意してください</div>
+    <div class="center-warn-sub" id="centerWarningSub" style="display:none;"></div>
+  </div>
+  <button type="button" class="center-warn-close-btn" id="centerWarningCloseBtn">閉じる</button>
+</div>
+
+ <!-- 地図 -->
+ <div id="map"></div>
+
+ <!-- 左上ステータスバッジ ＆ 管理者スタッフ追跡ボタン -->
+ <div id="topLeftStack">
+   <div id="topLeftBadge">
+     <span style="color:#0d9488;">●</span>
+     <span id="clockBadgeText">--:--</span>
+     <span style="color:#cbd5e1;">|</span>
+     <span id="staffBadgeText">担当</span>
+   </div>
+   <button type="button" id="adminStaffTrackerBtn">🚚 スタッフ現在地・ルート (<span id="liveStaffCount">0</span>)</button>
+ </div>
+
+ <!-- 右側コントロール縦並び -->
+ <div id="rightMapStack">
+   <button class="map-white-circle" id="satelliteToggleBtn" title="地図 / 航空写真 切替">🛰️</button>
+   <button class="map-white-circle" id="drawModeBtn" title="道路作成・標識・地図メモ" style="display:none;">✏️</button>
+   <button class="map-white-circle active" id="voiceToggleBtn" title="音声案内">🔊</button>
+   <div class="zoom-pill">
+     <button class="zoom-btn" id="zoomInBtn" title="拡大">＋</button>
+     <button class="zoom-btn" id="zoomOutBtn" title="縮小">－</button>
+   </div>
+   <button class="map-white-circle" id="locateBtn" title="現在地" style="color:#0284c7;">➤</button>
+   <button class="map-white-circle" id="rerouteBtn" title="再検索" style="display:none; color:#0d9488;">🔄</button>
+ </div>
+
+ <!-- 速度計＆標識 -->
+ <div id="speedWidget">
+   <div class="speed-current">
+     <div class="speed-val" id="speedValue">0</div>
+     <div class="speed-unit">km/h</div>
+   </div>
+   <div class="speed-limit-sign" id="speedLimitSign" title="タップで制限速度切替">30</div>
+ </div>
+
+ <!-- 下部メインドックシート -->
+ <div id="mainBottomDock">
+   <div class="dock-drag-area" id="dockDragArea">
+     <div class="dock-handle"></div>
+   </div>
+   <div class="dock-search-row">
+     <form class="dock-search-wrap" onsubmit="event.preventDefault(); executeSearch(document.getElementById('searchInput').value);">
+       <span style="color:#64748b; cursor:pointer;" onclick="executeSearch(document.getElementById('searchInput').value)">🔍</span>
+       <input type="search" id="searchInput" class="dock-search-input" placeholder="住所・建物名・メモ・付箋で検索" enterkeyhint="search" autocomplete="off">
+     </form>
+     <button class="dock-circle-btn" id="toggleDockBtn" title="検索パネルを下に下げる">⌄</button>
+     <button class="dock-circle-btn" id="menuBtn" title="メニュー・ログアウト">☰</button>
+   </div>
+
+   <div class="dock-action-grid">
+     <button class="dock-action-item" id="addressJumpBtn">
+       <span class="dock-action-icon">〒</span>
+       <span class="dock-action-label">住所・番地検索</span>
+     </button>
+     <button class="dock-action-item" id="qrBtn">
+       <span class="dock-action-icon">📷</span>
+       <span class="dock-action-label">QR読み取り</span>
+     </button>
+     <button class="dock-action-item" id="mySpotsBtn">
+       <span class="dock-action-icon">★</span>
+       <span class="dock-action-label">My配達地点 (<span id="pinCount">0</span>)</span>
+     </button>
+     <button class="dock-action-item" id="unlistedCompleteBtn">
+       <span class="dock-action-icon" style="color:#10b981;">✅</span>
+       <span class="dock-action-label" style="color:#059669;">リスト外完了</span>
+     </button>
+   </div>
+
+   <div class="dock-section-header">
+     <div class="dock-section-title">配達地点</div>
+     <button class="teal-list-btn" id="openListBtn">📋 配達リスト</button>
+   </div>
+
+   <div class="featured-pin-card" id="featuredPinCard">
+     <div class="pin-num-circle" id="featuredPinNum">-</div>
+     <div class="featured-pin-info" id="featuredPinInfo">
+       <div class="featured-pin-name" id="featuredPinName">地図をタップして登録</div>
+       <div class="featured-pin-addr" id="featuredPinAddr">登録済みの配達先がここに表示されます</div>
+     </div>
+     <button class="mini-nav-trigger" id="featuredPinNavBtn">
+       <span>▲</span>ナビ
+     </button>
+   </div>
+ </div>
+
+ <!-- ルート検索結果プレビューバー -->
+ <div id="routePreviewBar">
+   <div>
+     <div class="preview-eta-time" id="previewArrivalText">--:-- <span style="font-size:13px; font-weight:700;">到着予定</span></div>
+     <div class="preview-eta-sub" id="previewDistDurText">所要 --分 ・ -- km</div>
+   </div>
+   <div class="preview-btn-group">
+     <button class="outline-teal-btn" id="cancelPreviewBtn">戻る</button>
+     <button class="outline-teal-btn" id="previewSimBtn" style="display:none;">デモ走行</button>
+     <button class="solid-teal-btn" id="confirmStartNavBtn">ナビ開始</button>
+   </div>
+ </div>
+
+ <!-- ナビ中トップHUD -->
+ <div id="navHudTop">
+   <div class="nav-main-card">
+     <div class="nav-arrow-icon" id="navArrowIcon">⬆</div>
+     <div class="nav-center-info">
+       <div class="nav-dist-row">
+         <span class="nav-dist-num" id="navStepDistNum">--</span>
+         <span class="nav-dist-unit" id="navStepDistUnit">m</span>
+       </div>
+       <div class="nav-street-name" id="navStreetName">直進</div>
+     </div>
+   </div>
+   <div class="nav-sub-strip" id="navSubStrip">
+     <div class="nav-then-pill" id="navThenPill">その先 ↱ 右方向</div>
+     <div class="nav-lane-bar" id="navLaneBar"></div>
+   </div>
+ </div>
+
+ <!-- ナビ中ボトムバー -->
+ <div id="navHudBottom">
+   <div class="bottom-arrival-group">
+     <span class="bottom-arrival-clock" id="etaClockText">--:--着</span>
+     <span class="bottom-arrival-mins" id="etaMinsText">(--分)</span>
+   </div>
+   <div class="bottom-rem-dist" id="etaRemDistText">あと--km</div>
+   <div style="display:flex; gap:6px; align-items:center;">
+     <button class="outline-teal-btn" id="activeSimBtn" style="display:none; padding:6px 10px; font-size:12px;">デモ停止</button>
+     <button class="end-nav-btn" id="endNavBtn">ナビ終了</button>
+   </div>
+ </div>
+
+ <!-- お絵描き・道路作成モード上部バー（ロック＋微調整モード切替付き） -->
+ <div id="drawTopBar">
+   <button class="draw-pill-btn draw-cancel-btn" id="exitDrawBtn">閉じる</button>
+   <button class="draw-pill-btn draw-adjust-btn" id="toggleFineAdjustBtn">🔒 微調整: OFF</button>
+   <button class="draw-pill-btn draw-save-btn" id="saveDrawBtn">保存（全員共有）</button>
+ </div>
+
+ <!-- お絵描きモード取消・ゴミ箱 -->
+ <div class="draw-floating-actions" id="drawFloatingActions">
+   <button class="draw-mini-btn" id="undoDrawBtn" title="1つ戻す">↩</button>
+   <button class="draw-mini-btn" id="clearDrawBtn" title="全消去">🗑</button>
+ </div>
+
+ <!-- お絵描き・道路・標識ツールパレット -->
+ <div id="drawPaletteSheet">
+   <div class="draw-tabs">
+     <div class="draw-tab" data-tool="eraser">🧹 地図消去</div>
+     <div class="draw-tab active" data-tool="road">🛣 道路作成</div>
+     <div class="draw-tab" data-tool="stamp">🛑 標識・注意</div>
+     <div class="draw-tab" data-tool="speedzone">🚦 速度区間</div>
+     <div class="draw-tab" data-tool="sticky">📝 付箋</div>
+     <div class="draw-tab" data-tool="building">🏢 建物図形</div>
+     <div class="draw-tab" data-tool="marker">✏️ ペン</div>
+   </div>
+
+   <!-- 1) 道路作成パネル -->
+   <div id="roadToolPanel" class="slider-control-box">
+     <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+       <span style="font-size:11px; color:#0d9488; font-weight:900;">地図タップで道を繋ぐ（白い地図道路と同じデザイン・ルート反映）</span>
+       <button type="button" id="finishCurrentRoadBtn" style="background:#0284c7; color:#fff; border:none; border-radius:8px; padding:5px 10px; font-size:11px; font-weight:900; cursor:pointer; white-space:nowrap;">✓ この道を確定</button>
+     </div>
+     <div style="font-size:11px; font-weight:800; color:#334155; text-align:center;">この道路の制限速度（社内ルール設定）：</div>
+     <div class="speed-chip-row" id="roadSpeedChips">
+       <button type="button" class="speed-chip" data-speed="20">20km/h</button>
+       <button type="button" class="speed-chip selected" data-speed="30">30km/h</button>
+       <button type="button" class="speed-chip" data-speed="40">40km/h</button>
+       <button type="button" class="speed-chip" data-speed="50">50km/h</button>
+       <button type="button" class="speed-chip" data-speed="60">60km/h</button>
+     </div>
+   </div>
+
+   <!-- 2) 標識・注意喚起スタンプパネル -->
+   <div id="stampToolPanel" style="display:none;">
+     <div class="stamp-grid" id="stampGrid">
+       <div class="stamp-item selected" data-stamp="🛑 止まれ" data-kind="stop"><span class="stamp-emoji">🛑</span>止まれ</div>
+       <div class="stamp-item" data-stamp="🚸 横断歩道" data-kind="crosswalk"><span class="stamp-emoji">🚸</span>横断歩道</div>
+       <div class="stamp-item" data-stamp="🔢 速度設定" data-kind="speed"><span class="stamp-emoji">🔢</span>速度制限</div>
+       <div class="stamp-item" data-stamp="⚠️ 注意喚起" data-kind="caution"><span class="stamp-emoji">⚠️</span>自由注意</div>
+       <div class="stamp-item" data-stamp="🅿️ 駐車" data-kind="note"><span class="stamp-emoji">🅿️</span>駐車場</div>
+       <div class="stamp-item" data-stamp="🚪 入口" data-kind="note"><span class="stamp-emoji">🚪</span>入口</div>
+       <div class="stamp-item" data-stamp="🚗 停車" data-kind="note"><span class="stamp-emoji">🚗</span>停車位置</div>
+       <div class="stamp-item" data-stamp="🔐 オートロック" data-kind="note"><span class="stamp-emoji">🔐</span>オートロック</div>
+     </div>
+     <div id="stampSpeedPicker" class="speed-chip-row" style="display:none; margin-top:8px;">
+       <button type="button" class="speed-chip" data-speed="20">20km/h</button>
+       <button type="button" class="speed-chip selected" data-speed="30">30km/h</button>
+       <button type="button" class="speed-chip" data-speed="40">40km/h</button>
+       <button type="button" class="speed-chip" data-speed="50">50km/h</button>
+       <button type="button" class="speed-chip" data-speed="60">60km/h</button>
+     </div>
+   </div>
+
+   <!-- 1.5) 速度区間パネル -->
+   <div id="speedzoneToolPanel" class="slider-control-box" style="display:none;">
+     <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+       <span style="font-size:11px; color:#0d9488; font-weight:900;">道路に沿ってタップで速度区間を線で繋ぐ（約25m以内で最優先）</span>
+       <button type="button" id="finishCurrentSpeedZoneBtn" style="background:#0284c7; color:#fff; border:none; border-radius:8px; padding:5px 10px; font-size:11px; font-weight:900; cursor:pointer; white-space:nowrap;">✓ この区間を確定</button>
+     </div>
+     <div style="font-size:11px; font-weight:800; color:#334155; text-align:center;">この区間の制限速度：</div>
+     <div class="speed-chip-row" id="speedzoneSpeedChips">
+       <button type="button" class="speed-chip" data-speed="20">20km/h</button>
+       <button type="button" class="speed-chip selected" data-speed="30">30km/h</button>
+       <button type="button" class="speed-chip" data-speed="40">40km/h</button>
+       <button type="button" class="speed-chip" data-speed="50">50km/h</button>
+       <button type="button" class="speed-chip" data-speed="60">60km/h</button>
+     </div>
+   </div>
+
+   <!-- 3) 付箋パネル -->
+   <div id="stickyHintBox" style="display:none; text-align:center; font-size:12px; font-weight:700; color:#334155; padding:6px 0;">
+     地図タップで付箋配置（※誤移動防止のため通常時はロック中。「微調整: ON」で移動・編集可能）
+   </div>
+
+   <!-- 4) 建物図形パネル -->
+   <div id="buildingSizePanel" class="slider-control-box" style="display:none;">
+      <div id="eraserHintBanner" style="display:none; font-size:11px; font-weight:900; color:#0d9488; text-align:center; margin-bottom:4px;">
+      地図タップで不要な道路・建物を背景色で塗りつぶして隠します（全スタッフ共有）
+    </div>
+     <div class="draw-colors" id="buildingColorRow">
+      <div class="color-dot selected" data-color="#d9d0c9" title="地図と同じ色" style="background:#d9d0c9; border:1.5px solid #94a3b8;"></div>
+      <div class="color-dot" data-color="#3b82f6" style="background:#3b82f6;"></div>
+      <div class="color-dot" data-color="#84cc16" style="background:#84cc16;"></div>
+      <div class="color-dot" data-color="#facc15" style="background:#facc15;"></div>
+      <div class="color-dot" data-color="#f87171" style="background:#f87171;"></div>
+    </div>
+     <div class="slider-row">
+       <span style="width:46px;">横幅</span>
+       <input type="range" id="shapeWidthSlider" min="4" max="90" value="18">
+     </div>
+     <div class="slider-row">
+       <span style="width:46px;">縦幅</span>
+       <input type="range" id="shapeHeightSlider" min="4" max="90" value="14">
+     </div>
+     <div class="slider-row">
+       <span style="width:46px;">回転</span>
+       <input type="range" id="shapeAngleSlider" min="0" max="180" value="0">
+     </div>
+   </div>
+
+   <!-- 5) ペンパネル -->
+   <div id="penWidthPanel" class="slider-control-box" style="display:none;">
+     <div class="draw-colors">
+       <div class="color-dot selected" data-color="#ef4444" style="background:#ef4444;"></div>
+       <div class="color-dot" data-color="#3b82f6" style="background:#3b82f6;"></div>
+       <div class="color-dot" data-color="#84cc16" style="background:#84cc16;"></div>
+       <div class="color-dot" data-color="#facc15" style="background:#facc15;"></div>
+       <div class="color-dot" data-color="#a855f7" style="background:#a855f7;"></div>
+     </div>
+     <div class="slider-row">
+       <span style="width:58px;">ペン太さ</span>
+       <input type="range" id="penWidthSlider" min="2" max="18" value="6">
+       <span id="penWidthLabel">6px</span>
+     </div>
+   </div>
+ </div>
+
+ <!-- 建物・配達先カードシート -->
+ <div class="modal-sheet" id="deliveryCardSheet">
+   <div class="sheet-header">
+     <div style="flex:1; min-width:0;">
+       <h3 class="sheet-title" id="cardBuildingName">建物名</h3>
+       <div style="font-size:12px; color:#64748b; font-weight:700;" id="cardAddressTitle">住所</div>
+       <div style="font-size:12px; color:#0d9488; font-weight:800; margin-top:2px;" id="cardFacilityText"></div>
+     </div>
+     <div style="display:flex; flex-direction:column; gap:6px; flex-shrink:0;">
+       <button class="solid-teal-btn" id="cardPreviewNavBtn" style="padding:8px 14px; font-size:13px;">▲ ルート確認</button>
+       <button class="outline-teal-btn" id="cardMovePinBtn" style="padding:6px 10px; font-size:12px; border-color:#0284c7; color:#0284c7;">📍 位置を修正</button>
+     </div>
+   </div>
+   <button type="button" id="cardCompleteToggleBtn" class="btn-complete">✅ 配達完了にする</button>
+   <div id="adminCardDispatchBox" style="display:none; background:#f0f9ff; border:1.5px solid #38bdf8; border-radius:12px; padding:10px; margin-bottom:10px;">
+     <div style="font-size:12px; font-weight:900; color:#0369a1; margin-bottom:6px;">📡 この行き先をスタッフへ転送</div>
+     <div style="display:flex; gap:6px; align-items:center;">
+       <select id="cardDispatchStaffSelect" class="form-select" style="margin-bottom:0; flex:1; padding:8px 10px; font-size:13px;"></select>
+       <button type="button" id="cardDispatchSendBtn" class="solid-teal-btn" style="background:#0284c7; padding:9px 14px; font-size:13px; white-space:nowrap;">転送する</button>
+     </div>
+   </div> 
+  <div id="packageCardsContainer"></div>
+   <div class="btn-row">
+     <button class="close-btn" style="width:auto; padding:0 16px; border-radius:12px;" onclick="closeSheets()">閉じる</button>
+     <button class="btn-primary" id="addMoreRoomBtn">＋ この建物に部屋・メモを追加</button>
+   </div>
+ </div>
+
+ <!-- リスト外 配達完了通知シート -->
+ <div class="modal-sheet" id="unlistedCompleteSheet">
+   <div class="sheet-header">
+     <h3 class="sheet-title">✅ リスト外の配達完了通知</h3>
+     <button class="close-btn" onclick="closeSheets()">✕</button>
+   </div>
+   <div style="font-size:12px; color:#475569; font-weight:700; margin-bottom:10px;">
+     配達リストにない場所でも、管理者へ直接「配達完了」を通知できます。
+   </div>
+   <input type="text" id="unlistedPlaceInput" class="form-input" placeholder="配達先の建物名・住所・目印（空欄なら現在地）">
+   <input type="text" id="unlistedNoteInput" class="form-input" placeholder="ひとことメモ（任意・個人情報は入力不可）">
+   <div class="btn-row">
+     <button type="button" id="sendUnlistedNotifyOnlyBtn" class="btn-complete" style="margin-bottom:0; flex:1;">
+       ✅ 管理者へ完了通知だけ送る
+     </button>
+   </div>
+   <div class="btn-row">
+     <button type="button" id="sendUnlistedSaveAndNotifyBtn" class="outline-teal-btn" style="width:100%; padding:11px;">
+       📍 完了済みピンとして地図にも残して通知
+     </button>
+   </div>
+ </div>
+
+ <!-- 登録＆編集フォームシート -->
+ <div class="modal-sheet" id="pinSheet">
+   <div class="sheet-header">
+     <h3 class="sheet-title" id="pinSheetTitle">配達先メモ登録</h3>
+     <button class="close-btn" onclick="closeSheets()">✕</button>
+   </div>
+   <input type="hidden" id="editPinId">
+   <input type="hidden" id="editPinLat">
+   <input type="hidden" id="editPinLng">
+
+   <input type="text" id="pinAddressInput" class="form-input" placeholder="住所（例：倶知安町高砂51-1）">
+   <div class="form-grid-2">
+     <input type="text" id="pinNameInput" class="form-input" placeholder="建物名・目印（自宅なら「自宅」）">
+     <input type="text" id="pinRoomInput" class="form-input" placeholder="部屋番号・階（例：302号室）">
+   </div>
+   <div class="form-grid-2">
+     <input type="text" id="pinFacilityInput" class="form-input" placeholder="建物情報（例：オートロック有）">
+     <select id="pinAssigneeSelect" class="form-select" title="担当スタッフ">
+       <option value="">👤 担当：全員（フリー）</option>
+       <option value="村田修">👤 担当：村田修</option>
+       <option value="渡邊稲穂">👤 担当：渡邊稲穂</option>
+       <option value="上麻琴">👤 担当：上麻琴</option>
+       <option value="宮崎麻耶">👤 担当：宮崎麻耶</option>
+       <option value="千葉翼">👤 担当：千葉翼</option>
+       <option value="高橋明裕">👤 担当：高橋明裕</option>
+       <option value="本間みき">👤 担当：本間みき</option>
+       <option value="神奏羽">👤 担当：神奏羽</option>
+       <option value="幅田さくら">👤 担当：幅田さくら</option>
+     </select>
+   </div>
+   <textarea id="pinMemoInput" class="form-textarea" rows="3" placeholder="現場メモ（※個人を特定できる情報は入力しないでください）"></textarea>
+
+   <div class="btn-row">
+     <button class="btn-nav" id="startNavFromPinBtn">▲ ルート確認</button>
+     <button class="btn-primary" id="savePinBtn">💾 ピン保存（全員へ通知）</button>
+     <button class="btn-danger" id="deletePinBtn" style="display:none;">削除</button>
+   </div>
+   <div class="btn-row">
+     <button type="button" id="completeFromPinSheetBtn" class="btn-complete" style="margin-bottom:0;">
+       ✅ この場所で配達完了を管理者へ通知
+     </button>
+   </div>
+  <div id="adminPinDispatchBox" style="display:none; background:#f0f9ff; border:1.5px solid #38bdf8; border-radius:12px; padding:10px; margin-top:8px;">
+     <div style="font-size:12px; font-weight:900; color:#0369a1; margin-bottom:6px;">📡 この場所を行き先としてスタッフへ転送</div>
+     <div style="display:flex; gap:6px; align-items:center;">
+       <select id="pinSheetDispatchStaffSelect" class="form-select" style="margin-bottom:0; flex:1; padding:8px 10px; font-size:13px;"></select>
+       <button type="button" id="pinSheetDispatchSendBtn" class="solid-teal-btn" style="background:#0284c7; padding:9px 14px; font-size:13px; white-space:nowrap;">転送する</button>
+     </div>
+   </div>
+  
+   <div class="btn-row" id="adminDictBtnRow" style="display:none; margin-top:6px;">
+     <button class="outline-teal-btn" id="saveSearchDictBtn" style="width:100%; border-color:#0284c7; color:#0284c7;">
+       📚 検索辞書として登録（地図にピンを出さない）
+     </button>
+   </div>
+ </div>
+
+ <!-- 一覧・管理メニューシート -->
+ <div class="modal-sheet" id="listSheet">
+   <div class="sheet-header">
+     <h3 class="sheet-title" id="listSheetTitle">配達リスト</h3>
+     <button class="close-btn" onclick="closeSheets()">✕</button>
+   </div>
+   <div id="pinListContainer"></div>
+   <div style="margin-top:14px; display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center;">
+     <button class="outline-teal-btn" id="syncBtn">🔄 最新データ同期</button>
+     <button class="outline-teal-btn" id="bulkImportDictBtn" style="display:none; border-color:#0284c7; color:#0284c7;">📥 住所辞書一括登録</button>
+     <button class="btn-danger" id="logoutBtn">ログアウト</button>
+   </div>
+ </div>
+
+ <!-- 管理者専用：稼働スタッフ現在地・ルート一覧シート -->
+ <div class="modal-sheet" id="staffLiveSheet">
+   <div class="sheet-header">
+     <h3 class="sheet-title">🚚 スタッフ現在地・向かう先・ルート</h3>
+     <button class="close-btn" onclick="closeSheets()">✕</button>
+   </div>
+   <div id="staffLiveListContainer"></div>
+ </div>
+
+ <!-- QRスキャナーシート -->
+ <div class="modal-sheet" id="qrSheet">
+   <div class="sheet-header">
+     <h3 class="sheet-title">QRコード読み取り</h3>
+     <button class="close-btn" onclick="stopQrScan()">✕</button>
+   </div>
+   <video id="qrVideo" style="width:100%; border-radius:12px; background:#000;" playsinline=""></video>
+   <canvas id="qrCanvas" style="display:none;"></canvas>
+   <div style="color:#475569; font-size:12px; margin-top:8px; text-align:center; font-weight:700;">
+     ※ 伝票や表札の文字をカメラで読み取る場合は、検索窓や住所欄をタップしてキーボードの「テキストをスキャン」を使うと高精度に入力できます。
+   </div>
+ </div>
+
+ 
+
+
+<script src="main.js"></script></body></html>
