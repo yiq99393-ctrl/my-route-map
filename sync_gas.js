@@ -128,7 +128,25 @@ function syncAnnotationsToSavedPins(pushGas = false) {
       ? fetched
       : (fetched && Array.isArray(fetched.pins) ? fetched.pins : (fetched && Array.isArray(fetched.data) ? fetched.data : []));
     const rawList = rawArray;
-
+// ★ B列(lat)とC列(lng)が両方「0」の不要な行を自動で見つけてスプレッドシートから削除
+    rawList.forEach(p => {
+      const latNum = parseFloat(p.lat);
+      const lngNum = parseFloat(p.lng);
+      const isZeroCoord = (latNum === 0 && lngNum === 0);
+      // 共有データの器（図形まとめ・住宅スタンプまとめ）だけは除外して、それ以外の「座標0のゴミ行」を消す
+      const isSharedContainer = (
+        p.id === "shared_annotations_v1" ||
+        p.id === "shared_jutaku_stamps_v1" ||
+        p.name === ANNOTATION_PIN_NAME ||
+        p.name === JUTAKU_STAMP_PIN_NAME
+      );
+      if (isZeroCoord && !isSharedContainer && p.id) {
+        fetch(GAS_URL, {
+          method: "POST",
+          body: JSON.stringify({ action: "delete", id: String(p.id) })
+        }).catch(() => {});
+      }
+    });
         // 1) 共有カスタム道路・標識・お絵描き図形（スプレッドシートが0なら画面も0にする）
        const annoRows = rawList.filter(p => p.name === ANNOTATION_PIN_NAME);
        const sharedAnnoRow = annoRows.length > 0 ? annoRows[annoRows.length - 1] : null;
