@@ -1,44 +1,52 @@
-  async function syncAnnotationsToGas() {
-    saveAnnotationsLocal();
-    try {
-      await fetch(GAS_URL, {
-        method: "POST",
-        body: JSON.stringify({
-          action: "save",
-          id: "shared_annotations_v1",
-          lat: "0",
-          lng: "0",
-          name: ANNOTATION_PIN_NAME,
-          memo: JSON.stringify(mapAnnotations),
-          staff: currentUser || "staff",
-          updated: new Date().toLocaleString("ja-JP")
-        })
-      });
-    } catch (e) {}
+async function syncAnnotationsToGas() {
+  saveAnnotationsLocal();
+  window._rmGasPosting = true;
+  window._rmLastGasPostAt = Date.now();
+  try {
+    await fetch(GAS_URL, {
+      method: "POST",
+      body: JSON.stringify({
+        action: "save",
+        id: "shared_annotations_v1",
+        lat: "0",
+        lng: "0",
+        name: ANNOTATION_PIN_NAME,
+        memo: JSON.stringify(mapAnnotations),
+        staff: currentUser || "staff",
+        updated: new Date().toLocaleString("ja-JP")
+      })
+    });
+  } catch (e) {
+    console.error("図形同期エラー:", e);
+  } finally {
+    window._rmGasPosting = false;
+    window._rmLastGasPostAt = Date.now();
   }
+}
 
-  function syncSlidersToSelectedBuilding() {
-    if (selectedAnnotationIndex === -1) return;
-    const item = mapAnnotations[selectedAnnotationIndex];
-    if (item && (item.type === "building" || item.type === "eraser")) {
-      document.getElementById("shapeWidthSlider").value = item.wMeters || 18;
-      document.getElementById("shapeHeightSlider").value = item.hMeters || 14;
-      document.getElementById("shapeAngleSlider").value = item.angle || 0;
+function syncSlidersToSelectedBuilding() {
+  if (selectedAnnotationIndex === -1) return;
+  const item = mapAnnotations[selectedAnnotationIndex];
+  if (item && (item.type === "building" || item.type === "eraser")) {
+    document.getElementById("shapeWidthSlider").value = item.wMeters || 18;
+    document.getElementById("shapeHeightSlider").value = item.hMeters || 14;
+    document.getElementById("shapeAngleSlider").value = item.angle || 0;
+  }
+}
+
+function syncAnnotationsToSavedPins(pushGas = false) {
+  saveAnnotationsLocal();
+  window._rmLastGasPostAt = Date.now();
+  if (typeof savedPins !== "undefined" && Array.isArray(savedPins)) {
+    const annoPin = savedPins.find(p => p && p.name === ANNOTATION_PIN_NAME);
+    if (annoPin) {
+      annoPin.memo = JSON.stringify(mapAnnotations);
     }
   }
-
-   function syncAnnotationsToSavedPins(pushGas = false) {
-     saveAnnotationsLocal();
-     if (typeof savedPins !== "undefined" && Array.isArray(savedPins)) {
-       const annoPin = savedPins.find(p => p && p.name === ANNOTATION_PIN_NAME);
-       if (annoPin) {
-         annoPin.memo = JSON.stringify(mapAnnotations);
-       }
-     }
-     if (pushGas && typeof syncAnnotationsToGas === "function") {
-       syncAnnotationsToGas();
-     }
-   }
+  if (pushGas && typeof syncAnnotationsToGas === "function") {
+    syncAnnotationsToGas();
+  }
+}
 
    function sendOfflineStatusToGas() {
      if (!currentStaffCode || isAdminMode) return;
@@ -101,7 +109,7 @@
 
    async function fetchPins(isBackgroundSync = false) {
   if (window._rmGasPosting && isBackgroundSync) return;
-  if (window._rmLastGasPostAt && isBackgroundSync && Date.now() - window._rmLastGasPostAt < 3500) return;
+  if (window._rmLastGasPostAt && isBackgroundSync && Date.now() - window._rmLastGasPostAt < 10000) return;
   try {
     const res = await fetch(`${GAS_URL}?_t=${Date.now()}`, { cache: "no-store" });
     const fetched = await res.json();
