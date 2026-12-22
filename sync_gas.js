@@ -3,19 +3,31 @@ async function syncAnnotationsToGas() {
   window._rmGasPosting = true;
   window._rmLastGasPostAt = Date.now();
   try {
-    await fetch(GAS_URL, {
-      method: "POST",
-      body: JSON.stringify({
-        action: "save",
-        id: "shared_annotations_v1",
-        lat: "0",
-        lng: "0",
-        name: ANNOTATION_PIN_NAME,
-        memo: JSON.stringify(mapAnnotations),
-        staff: currentUser || "staff",
-        updated: new Date().toLocaleString("ja-JP")
-      })
-    });
+    // 図形が0件になったら、スプレッドシートの行自体を削除（delete）する
+    if (!Array.isArray(mapAnnotations) || mapAnnotations.length === 0) {
+      await fetch(GAS_URL, {
+        method: "POST",
+        body: JSON.stringify({
+          action: "delete",
+          id: "shared_annotations_v1"
+        })
+      });
+    } else {
+      // 1件以上あるときは通常通り保存（save）する
+      await fetch(GAS_URL, {
+        method: "POST",
+        body: JSON.stringify({
+          action: "save",
+          id: "shared_annotations_v1",
+          lat: "0",
+          lng: "0",
+          name: ANNOTATION_PIN_NAME,
+          memo: JSON.stringify(mapAnnotations),
+          staff: currentUser || "staff",
+          updated: new Date().toLocaleString("ja-JP")
+        })
+      });
+    }
   } catch (e) {
     console.error("図形同期エラー:", e);
   } finally {
@@ -23,7 +35,6 @@ async function syncAnnotationsToGas() {
     window._rmLastGasPostAt = Date.now();
   }
 }
-
 function syncSlidersToSelectedBuilding() {
   if (selectedAnnotationIndex === -1) return;
   const item = mapAnnotations[selectedAnnotationIndex];
@@ -118,12 +129,13 @@ function syncAnnotationsToSavedPins(pushGas = false) {
       : (fetched && Array.isArray(fetched.pins) ? fetched.pins : (fetched && Array.isArray(fetched.data) ? fetched.data : []));
     const rawList = rawArray;
 
-       // 1) 共有カスタム道路・標識・お絵描き図形
+        // 1) 共有カスタム道路・標識・お絵描き図形（スプレッドシートが0なら画面も0にする）
        const annoRows = rawList.filter(p => p.name === ANNOTATION_PIN_NAME);
        const sharedAnnoRow = annoRows.length > 0 ? annoRows[annoRows.length - 1] : null;
-       if (sharedAnnoRow && sharedAnnoRow.memo) {
+       if (sharedAnnoRow) {
          try {
-           const parsed = JSON.parse(sharedAnnoRow.memo);
+           const rawMemo = String(sharedAnnoRow.memo || "").trim();
+           const parsed = rawMemo ? JSON.parse(rawMemo) : [];
            if (Array.isArray(parsed)) {
              mapAnnotations = parsed;
              convertLegacyBlueBuildings();
@@ -131,20 +143,25 @@ function syncAnnotationsToSavedPins(pushGas = false) {
              renderAnnotations();
            }
          } catch (e) {}
+       } else {
+         mapAnnotations = [];
+         saveAnnotationsLocal();
+         renderAnnotations();
        }
 
-       // 1.5) 共有住宅地図・番地スタンプの同期
+       // 1.5) 共有住宅地図・番地スタンプの同期（スプレッドシートが0なら画面も0にする）
        const stampRows = rawList.filter(p => p.name === JUTAKU_STAMP_PIN_NAME || p.id === "shared_jutaku_stamps_v1");
        const sharedStampRow = stampRows.length > 0 ? stampRows[stampRows.length - 1] : null;
-       if (sharedStampRow && sharedStampRow.memo) {
+       if (sharedStampRow) {
          try {
-           const parsedStamps = JSON.parse(sharedStampRow.memo);
+           const rawStampMemo = String(sharedStampRow.memo || "").trim();
+           const parsedStamps = rawStampMemo ? JSON.parse(rawStampMemo) : [];
            if (Array.isArray(parsedStamps) && typeof window.rmApplySharedJutakuStamps === "function") {
              window.rmApplySharedJutakuStamps(parsedStamps);
            }
          } catch (e) {}
-       } else if (typeof window.rmPushLocalJutakuStamps === "function") {
-         window.rmPushLocalJutakuStamps();
+       } else if (typeof window.rmApplySharedJutakuStamps === "function") {
+         window.rmApplySharedJutakuStamps([]);
        }
 
        // 2) リスト外完了通知の受信チェック（管理者側）
