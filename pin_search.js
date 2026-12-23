@@ -93,7 +93,69 @@
 
      document.getElementById("cardBuildingName").innerHTML = `${escapeHtml(first.name || "名称未設定")}` +
       (firstMeta.assignee ? `<span class="assignee-pill">👤 担当: ${escapeHtml(firstMeta.assignee)}</span>` : `<span class="assignee-pill">👤 担当: 全員</span>`);
-     document.getElementById("cardAddressTitle").textContent = firstMeta.address || "住所未登録";
+     const _pLat = Number(group.lat || first.lat);
+     const _pLng = Number(group.lng || first.lng);
+     let _lotAddr = "";
+     if (!Number.isNaN(_pLat) && !Number.isNaN(_pLng)) {
+       let _bestD = 35;
+       if (typeof jutakuBuildings !== "undefined" && Array.isArray(jutakuBuildings)) {
+         for (const _b of jutakuBuildings) {
+           if (!_b) continue;
+           const _d = calcDistanceMeters(_pLat, _pLng, Number(_b.lat), Number(_b.lng));
+           const _cand = [_b.area, _b.name, _b.banchi].map(s => String(s || "").trim()).filter(Boolean).join(" ");
+           if (!Number.isNaN(_d) && _d <= _bestD && _cand && (_b.banchi || /\d/.test(_cand))) {
+             _bestD = _d;
+             _lotAddr = _cand;
+           }
+         }
+       }
+       if (!_lotAddr && typeof mapAnnotations !== "undefined" && Array.isArray(mapAnnotations)) {
+         for (const _a of mapAnnotations) {
+           if (!_a || _a.type !== "building" || !_a.address) continue;
+           const _aLat = Number(_a.centerLat || (_a.coords && _a.coords[0] && _a.coords[0][1]));
+           const _aLng = Number(_a.centerLng || (_a.coords && _a.coords[0] && _a.coords[0][0]));
+           const _d = calcDistanceMeters(_pLat, _pLng, _aLat, _aLng);
+           if (!Number.isNaN(_d) && _d <= _bestD) {
+             _bestD = _d;
+             _lotAddr = String(_a.address).trim();
+           }
+         }
+       }
+     }
+     const _baseAddr = String(firstMeta.address || "").trim();
+     const _finalAddr = !_lotAddr ? _baseAddr : (!_baseAddr ? _lotAddr : (_lotAddr.includes(_baseAddr) ? _lotAddr : `${_baseAddr} ${_lotAddr}`));
+     const _pLat = Number(group.lat || first.lat);
+     const _pLng = Number(group.lng || first.lng);
+     let _lotAddr = "";
+     if (!Number.isNaN(_pLat) && !Number.isNaN(_pLng)) {
+       let _bestD = 35;
+       if (typeof jutakuBuildings !== "undefined" && Array.isArray(jutakuBuildings)) {
+         for (const _b of jutakuBuildings) {
+           if (!_b) continue;
+           const _d = calcDistanceMeters(_pLat, _pLng, Number(_b.lat), Number(_b.lng));
+           const _cand = [_b.area, _b.name, _b.banchi].map(s => String(s || "").trim()).filter(Boolean).join(" ");
+           if (!Number.isNaN(_d) && _d <= _bestD && _cand && (_b.banchi || /\d/.test(_cand))) {
+             _bestD = _d;
+             _lotAddr = _cand;
+           }
+         }
+       }
+       if (!_lotAddr && typeof mapAnnotations !== "undefined" && Array.isArray(mapAnnotations)) {
+         for (const _a of mapAnnotations) {
+           if (!_a || _a.type !== "building" || !_a.address) continue;
+           const _aLat = Number(_a.centerLat || (_a.coords && _a.coords[0] && _a.coords[0][1]));
+           const _aLng = Number(_a.centerLng || (_a.coords && _a.coords[0] && _a.coords[0][0]));
+           const _d = calcDistanceMeters(_pLat, _pLng, _aLat, _aLng);
+           if (!Number.isNaN(_d) && _d <= _bestD) {
+             _bestD = _d;
+             _lotAddr = String(_a.address).trim();
+           }
+         }
+       }
+     }
+     const _baseAddr = String(firstMeta.address || "").trim();
+     const _finalAddr = !_lotAddr ? _baseAddr : (!_baseAddr ? _lotAddr : (_lotAddr.includes(_baseAddr) ? _lotAddr : `${_baseAddr} ${_lotAddr}`));
+     document.getElementById("cardAddressTitle").textContent = _finalAddr || "住所未登録";
      document.getElementById("cardFacilityText").textContent = firstMeta.facility ? `🏢 ${firstMeta.facility}` : "";
 
      document.getElementById("cardPreviewNavBtn").onclick = () => openRoutePreview(group.lat, group.lng, first.name || "目的地");
