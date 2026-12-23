@@ -520,9 +520,30 @@
      svBtn.style.bottom = `${sheet.offsetHeight + 12}px`;
      svBtn.style.display = "flex";
 
-     const primaryRegText = regItems.length > 0 ? regItems[0].text : "";
-     if (primaryRegText && !presetAddr) {
-       addrEl.textContent = primaryRegText;
+          let fallbackRegText = "";
+     if (!regItems.length && typeof jutakuBuildings !== "undefined" && Array.isArray(jutakuBuildings)) {
+       let best = null;
+       let bestD = 80;
+       jutakuBuildings.forEach(b => {
+         const d = distM(tapLat, tapLng, Number(b.lat), Number(b.lng));
+         if (!Number.isNaN(d) && d <= bestD) {
+           const label = [b.area, b.name, b.banchi].filter(Boolean).join(" ").trim();
+           if (label) { bestD = d; best = label; }
+         }
+       });
+       fallbackRegText = best || "";
+     }
+
+     const primaryRegText = regItems.length > 0 ? regItems[0].text : fallbackRegText;
+     const hasLotInPreset = /\d+[-ー－]\d+|\d+番地?|\d+号/.test(presetAddr || "");
+
+     if (primaryRegText && (!presetAddr || !hasLotInPreset)) {
+       const merged = presetAddr && !primaryRegText.includes(presetAddr)
+         ? `${presetAddr} ${primaryRegText}`.trim()
+         : primaryRegText;
+       addrEl.textContent = merged;
+       lastSearchedAddress = merged;
+       svBtn.style.bottom = `${sheet.offsetHeight + 12}px`;
      }
 
      if (!presetAddr) {
