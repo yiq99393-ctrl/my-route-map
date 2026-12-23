@@ -3397,8 +3397,8 @@ let continuousRegCount = 0;
     if (typeof map !== "undefined" && map) {
       map.flyTo({ center: [b.lng, b.lat], zoom: 18.2, duration: 500 });
     }
-    if (typeof showLiveToast === "function") {
-      showLiveToast(`🏠 ${label}`);
+    if (typeof setTargetFlag === "function") {
+      setTargetFlag(b.lat, b.lng, label, true);
     }
   }
 
