@@ -486,12 +486,14 @@
          }
        });
      }
-     if (typeof savedPins !== "undefined" && Array.isArray(savedPins)) {
+          if (typeof savedPins !== "undefined" && Array.isArray(savedPins)) {
        savedPins.forEach(p => {
          if (!p || String(p.name || "").startsWith("__")) return;
-         if (typeof p.lat === "number" && distM(tapLat, tapLng, p.lat, p.lng) <= 35) {
+         const pLat = Number(p.lat);
+         const pLng = Number(p.lng);
+         if (!Number.isNaN(pLat) && !Number.isNaN(pLng) && distM(tapLat, tapLng, pLat, pLng) <= 35) {
            const m = typeof parsePinExtra === "function" ? parsePinExtra(p.memo) : {};
-           const label = [p.name, m.room, m.address].filter(Boolean).join(" / ");
+           const label = [m.address || p.name, p.name !== m.address ? p.name : "", m.room].filter(Boolean).join(" ");
            regItems.push({ kind: "登録ピン", text: label, area: "" });
          }
        });
@@ -524,13 +526,16 @@
      }
 
      if (!presetAddr) {
+       if (primaryRegText) {
+         addrEl.textContent = primaryRegText;
+         lastSearchedAddress = primaryRegText;
+         svBtn.style.bottom = `${sheet.offsetHeight + 12}px`;
+         return;
+       }
        const resolved = await fetchFullReverseAddress(tapLat, tapLng);
        if (resolved && sheet.style.display !== "none") {
-         const combined = primaryRegText && !resolved.includes(primaryRegText)
-           ? `${resolved} ${primaryRegText}`
-           : (primaryRegText || resolved);
-         addrEl.textContent = combined;
-         lastSearchedAddress = combined;
+         addrEl.textContent = resolved;
+         lastSearchedAddress = resolved;
          svBtn.style.bottom = `${sheet.offsetHeight + 12}px`;
        }
      }
