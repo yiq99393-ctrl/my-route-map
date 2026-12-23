@@ -520,18 +520,49 @@
      svBtn.style.bottom = `${sheet.offsetHeight + 12}px`;
      svBtn.style.display = "flex";
 
-          let fallbackRegText = "";
-     if (!regItems.length && typeof jutakuBuildings !== "undefined" && Array.isArray(jutakuBuildings)) {
-       let best = null;
-       let bestD = 80;
-       jutakuBuildings.forEach(b => {
-         const d = distM(tapLat, tapLng, Number(b.lat), Number(b.lng));
-         if (!Number.isNaN(d) && d <= bestD) {
-           const label = [b.area, b.name, b.banchi].filter(Boolean).join(" ").trim();
-           if (label) { bestD = d; best = label; }
+            let fallbackRegText = "";
+     let bestDist = Infinity;
+
+     const considerCandidate = (latRaw, lngRaw, labelRaw, maxDistM, kindLabel) => {
+       const pLat = Number(latRaw);
+       const pLng = Number(lngRaw);
+       const label = String(labelRaw || "").trim();
+       if (Number.isNaN(pLat) || Number.isNaN(pLng) || !label) return;
+       const d = distM(tapLat, tapLng, pLat, pLng);
+       if (!Number.isNaN(d) && d <= maxDistM && d < bestDist) {
+         bestDist = d;
+         fallbackRegText = label;
+         if (!regItems.some(it => it.text === label)) {
+           regItems.push({ kind: kindLabel || "辞書", text: label, area: "" });
+         }
+       }
+     };
+
+     if (typeof searchDictPins !== "undefined" && Array.isArray(searchDictPins)) {
+       searchDictPins.forEach(item => {
+         if (!item) return;
+         const m = typeof parsePinExtra === "function" ? parsePinExtra(item.memo) : {};
+         const label = [m.address || item.address || item.name, item.room, m.room].filter(Boolean).join(" ");
+         considerCandidate(item.lat, item.lng, label, 80, "検索辞書");
+       });
+     }
+
+     if (typeof savedPins !== "undefined" && Array.isArray(savedPins)) {
+       savedPins.forEach(p => {
+         if (!p) return;
+         const m = typeof parsePinExtra === "function" ? parsePinExtra(p.memo) : {};
+         if (m.isSearchDict || String(p.name || "").startsWith("__")) {
+           const label = [m.address || p.name, m.room].filter(Boolean).join(" ");
+           considerCandidate(p.lat, p.lng, label, 80, "検索辞書");
          }
        });
-       fallbackRegText = best || "";
+     }
+
+     if (typeof jutakuBuildings !== "undefined" && Array.isArray(jutakuBuildings)) {
+       jutakuBuildings.forEach(b => {
+         const label = [b.area, b.name, b.banchi].filter(Boolean).join(" ").trim();
+         considerCandidate(b.lat, b.lng, label, 80, "住宅地図");
+       });
      }
 
      const primaryRegText = regItems.length > 0 ? regItems[0].text : fallbackRegText;
