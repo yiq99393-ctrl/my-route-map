@@ -240,9 +240,9 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
      return muni || town || `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
    }
 
-   function setTargetFlag(lat, lng, presetAddr = "") {
+  　function setTargetFlag(lat, lng, presetAddr = "", forcePin = false) {
      if (!map) return;
-     if (isNavigating || document.body.classList.contains("nav-active") || isDrawMode || window._rmBlockMapPin) return;
+     if (!forcePin && (isNavigating || document.body.classList.contains("nav-active") || isDrawMode || window._rmBlockMapPin)) return;
      if (presetAddr) lastSearchedAddress = presetAddr;
      if (selectedFlagMarker) { selectedFlagMarker.remove(); selectedFlagMarker = null; }
 
@@ -457,24 +457,49 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
      const tokens = normalizeText(displayQuery).split(/\s+/).filter(Boolean);
      const qrKeys = parsedQr.keywords;
 
-     const matchesPinOrDict = (hayRaw) => {
+          const normQuery = normalizeText(displayQuery);
+     const hasLotToken = /\d+(?:-\d+|番地?|号)/.test(normalizeAddressQuery(displayQuery));
+
+     const scorePinOrDict = (hayRaw, metaAddr = "") => {
        const hay = normalizeText(hayRaw);
-       if (tokens.length > 0 && tokens.every(t => hay.includes(t))) return true;
-       if (qrKeys.length > 0 && qrKeys.some(k => hay.includes(k))) return true;
-       return false;
+       const addrNorm = normalizeText(metaAddr);
+       if (!hay) return 0;
+       if (normQuery && (addrNorm === normQuery || hay.includes(normQuery))) return 100;
+       if (tokens.length > 0 && tokens.every(t => hay.includes(t))) {
+         return hasLotToken ? 80 : 60;
+       }
+       if (!hasLotToken && qrKeys.length > 0 && qrKeys.some(k => hay.includes(k))) return 40;
+       return 0;
      };
 
-     // 1) 登録済み配達ピンから検索（アパート名・番地・丁目）
-     const memoMatches = savedPins.filter(p => matchesPinOrDict(`${p.name} ${p.memo}`));
+     const pickBestMatches = (list, getText, getAddr = () => "") => {
+       const scored = list
+         .map(item => ({ item, score: scorePinOrDict(getText(item), getAddr(item)) }))
+         .filter(x => x.score >= (hasLotToken ? 80 : 40));
+       if (!scored.length) return [];
+       const maxScore = Math.max(...scored.map(x => x.score));
+       return scored.filter(x => x.score === maxScore).map(x => x.item);
+     };
+
+     // 1) 登録済み配達ピンから検索（完全一致・番地一致優先）
+     const memoMatches = pickBestMatches(
+       savedPins,
+       p => {
+         const m = parsePinExtra(p.memo);
+         return `${p.name || ""} ${m.address || ""} ${m.room || ""} ${m.text || ""}`;
+       },
+       p => parsePinExtra(p.memo).address || ""
+     );
      if (memoMatches.length === 1) {
        const hit = memoMatches[0];
        const lat = parseFloat(hit.lat);
        const lng = parseFloat(hit.lng);
        const meta = parsePinExtra(hit.memo);
+       const fullAddr = meta.address || hit.name || displayQuery;
        closeSheets();
        followUser = false;
        map.flyTo({ center: [lng, lat], zoom: 18 });
-       setTargetFlag(lat, lng, meta.address || displayQuery);
+       setTargetFlag(lat, lng, fullAddr);
        return;
      } else if (memoMatches.length > 1) {
        showPinList(memoMatches, `登録メモ検索結果（${memoMatches.length}件）`);
