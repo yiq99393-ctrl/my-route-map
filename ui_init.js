@@ -407,8 +407,8 @@
            }
          }
 
-         closeSheets();
-         setTargetFlag(lat, lng, document.getElementById("searchInput").value.trim());
+   　　  closeSheets();
+         setTargetFlag(lat, lng, "");
        });
 
        map.on("mousedown", (e) => {
