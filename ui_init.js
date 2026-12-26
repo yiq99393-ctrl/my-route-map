@@ -402,7 +402,6 @@
          if (selectedFlagMarker) {
            const flagPos = selectedFlagMarker.getLngLat();
            if (calcDistanceMeters(lat, lng, flagPos.lat, flagPos.lng) < 15) {
-             openPinEditModal(null, flagPos.lat, flagPos.lng, { address: lastSearchedAddress });
              return;
            }
          }
