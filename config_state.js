@@ -68,6 +68,7 @@
    let currentUser = null;
    let currentStaffCode = null;
    let isAdminMode = false;
+   let isStoreMode = false;
    let savedPins = [];
    let searchDictPins = [];
    let liveStaffLocations = [];
@@ -270,15 +271,16 @@
      if (STAFF_LIST[code]) {
        currentUser = STAFF_LIST[code].name;
        currentStaffCode = code;
-       isAdminMode = STAFF_LIST[code].isAdmin;
+       isStoreMode = Boolean(STAFF_LIST[code].isStore);
+       isAdminMode = Boolean(STAFF_LIST[code].isAdmin) && !isStoreMode;
        knownCompletedPinIds = null;
        knownActivePinIds = null;
        knownAdhocCompleteIds = null;
 
        document.getElementById("staffBadgeText").textContent = currentUser;
-       document.getElementById("drawModeBtn").style.display = "flex";
+       document.getElementById("drawModeBtn").style.display = isStoreMode ? "none" : "flex";
        document.getElementById("bulkImportDictBtn").style.display = isAdminMode ? "inline-block" : "none";
-       document.getElementById("adminStaffTrackerBtn").style.display = isAdminMode ? "inline-block" : "none";
+       document.getElementById("adminStaffTrackerBtn").style.display = (isAdminMode || isStoreMode) ? "inline-block" : "none";
        document.getElementById("loginOverlay").style.display = "none";
        document.getElementById("loginError").textContent = "";
 
