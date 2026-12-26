@@ -20,10 +20,7 @@
 
    async function openRoutePreview(destLat, destLng, destName) {
      closeSheets();
-     if (!userPos) {
-       alert("現在地を取得中です。少し待ってから再度お試しください。");
-       return;
-     }
+     const startPos = userPos || (map ? { lat: map.getCenter().lat, lng: map.getCenter().lng } : { lat: 42.902, lng: 140.758 });
      navDestination = { lat: destLat, lng: destLng, name: destName || "目的地" };
      isPreviewingRoute = true;
      isNavigating = false;
@@ -32,7 +29,7 @@
      document.getElementById("routePreviewBar").style.display = "flex";
      document.getElementById("previewSimBtn").style.display = isAdminMode ? "inline-block" : "none";
 
-     await calculateRoute(userPos.lat, userPos.lng, destLat, destLng);
+     await calculateRoute(startPos.lat, startPos.lng, destLat, destLng);
 
      if (routeCoords.length >= 2 && map) {
        const bounds = routeCoords.reduce((b, c) => b.extend(c), new maplibregl.LngLatBounds(routeCoords[0], routeCoords[0]));
