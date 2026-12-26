@@ -216,7 +216,7 @@
        const [nLng, nLat] = nextStep.maneuver.location;
        const dCur = calcDistanceMeters(lat, lng, cLat, cLng);
        const dNext = calcDistanceMeters(lat, lng, nLat, nLng);
-       if (dCur < 24 || (dNext < dCur && dCur < 65 && curStep.maneuver.type !== "depart")) {
+       if (dCur < 15) {
          currentStepIndex++;
          updateHudStepDisplay();
        } else {
@@ -397,8 +397,7 @@
            </div>
          </div>
          <div style="display:flex;gap:12px;margin-top:14px;">
-           <button type="button" id="rmPdNavBtn" style="flex:1;height:46px;border-radius:999px;border:2px solid #0d9488;background:#ffffff;color:#0d9488;font-size:15px;font-weight:900;cursor:pointer;">▲ ナビ</button>
-           <button type="button" id="rmPdRegBtn" style="flex:1;height:46px;border-radius:999px;border:none;background:#0d9488;color:#ffffff;font-size:15px;font-weight:900;cursor:pointer;">📦 荷物登録</button>
+           <button type="button" id="rmPdNavBtn" style="flex:1;height:46px;border-radius:999px;border:2px solid #0d9488;background:#0d9488;color:#ffffff;font-size:15px;font-weight:900;cursor:pointer;">▲ ナビ</button>
          </div>
        `;
        document.body.appendChild(sheet);
@@ -438,12 +437,15 @@
        openRoutePreview(Number(lat), Number(lng), destName);
      };
 
-     document.getElementById("rmPdRegBtn").onclick = () => {
-       const destName = addrEl.textContent.trim();
-       const cleanAddr = destName === "住所を取得中..." ? "" : destName;
-       closePlaceDetailSheet(false);
-       openPinEditModal(null, Number(lat), Number(lng), { address: cleanAddr, name: cleanAddr });
-     };
+     const regBtnEl = document.getElementById("rmPdRegBtn");
+     if (regBtnEl) {
+       regBtnEl.onclick = () => {
+         const destName = addrEl.textContent.trim();
+         const cleanAddr = destName === "住所を取得中..." ? "" : destName;
+         closePlaceDetailSheet(false);
+         openPinEditModal(null, Number(lat), Number(lng), { address: cleanAddr, name: cleanAddr });
+       };
+     }
 
      const starBtn = document.getElementById("rmPdStarBtn");
      starBtn.textContent = "☆";
@@ -462,8 +464,8 @@
      const tapLat = Number(lat), tapLng = Number(lng);
      const distM = (la1, ln1, la2, ln2) => Math.hypot((la1 - la2) * 111320, (ln1 - ln2) * 111320 * Math.cos(la1 * Math.PI / 180));
 
-     if (typeof jutakuBuildings !== "undefined" && Array.isArray(jutakuBuildings)) {
-       jutakuBuildings.forEach(b => {
+     if (Array.isArray(window.jutakuBuildings)) {
+       window.jutakuBuildings.forEach(b => {
          if (distM(tapLat, tapLng, b.lat, b.lng) <= 35) {
            const label = [b.name, b.banchi].filter(Boolean).join(" ");
            if (label) regItems.push({ kind: "住宅地図", text: label, area: b.area || "" });
@@ -558,8 +560,8 @@
        });
      }
 
-     if (typeof jutakuBuildings !== "undefined" && Array.isArray(jutakuBuildings)) {
-       jutakuBuildings.forEach(b => {
+     if (Array.isArray(window.jutakuBuildings)) {
+       window.jutakuBuildings.forEach(b => {
          const label = [b.area, b.name, b.banchi].filter(Boolean).join(" ").trim();
          considerCandidate(b.lat, b.lng, label, 80, "住宅地図");
        });
