@@ -2,14 +2,24 @@
      if (!navigator.geolocation) return;
      navigator.geolocation.watchPosition(
        (pos) => {
-         if (simTimer) return;if (Date.now() - lastWeatherCheckTime > 900000) {
+         if (simTimer) return;
          const { latitude, longitude, heading, speed, accuracy } = pos.coords;
-         if (accuracy && accuracy > 80 && userPos) return;
+         if (accuracy && accuracy > 150 && userPos) return;
          const speedKmh = speed !== null && speed >= 0 ? Math.round(speed * 3.6) : 0;
          handlePositionUpdate(latitude, longitude, heading, speedKmh);
        },
-       (err) => console.warn("GPS警告:", err),
-       { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
+       (err) => {
+         console.warn("GPS警告:", err);
+         // 高精度でタイムアウトした場合は通常精度で1回取得を試みる
+         if (!userPos) {
+           navigator.geolocation.getCurrentPosition(
+             (p) => handlePositionUpdate(p.coords.latitude, p.coords.longitude, p.coords.heading, 0),
+             () => {},
+             { enableHighAccuracy: false, maximumAge: 60000, timeout: 10000 }
+           );
+         }
+       },
+       { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
      );
    }
 
