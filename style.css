@@ -1420,8 +1420,8 @@ body.nav-active #speedWidget {
       top: 0 !important;
       right: 0 !important;
       left: auto !important;
-      bottom: 68px !important;
-      width: 248px !important;
+      bottom: 58px !important;
+      width: 176px !important;
       background: #063970 !important;
       box-shadow: -4px 0 18px rgba(0, 0, 0, 0.32) !important;
       z-index: 8750 !important;
@@ -1433,21 +1433,21 @@ body.nav-active #speedWidget {
       flex-direction: column !important;
       align-items: flex-start !important;
       justify-content: flex-start !important;
-      padding: 22px 20px 12px !important;
-      gap: 12px !important;
+      padding: 16px 14px 10px !important;
+      gap: 8px !important;
       box-shadow: none !important;
     }
     body.nav-active #navHudTop .nav-arrow-icon {
-      font-size: 62px !important;
+      font-size: 46px !important;
       min-width: auto !important;
       text-align: left !important;
       color: #ffffff !important;
     }
     body.nav-active #navHudTop .nav-center-info { width: 100% !important; text-align: left !important; padding-right: 0 !important; }
-    body.nav-active #navHudTop .nav-dist-num { font-size: 44px !important; }
+    body.nav-active #navHudTop .nav-dist-num { font-size: 32px !important; }
     body.nav-active #navHudTop .nav-street-name {
-      font-size: 19px !important;
-      margin-top: 8px !important;
+      font-size: 15px !important;
+      margin-top: 6px !important;
       white-space: normal !important;
       line-height: 1.3 !important;
     }
@@ -1456,15 +1456,22 @@ body.nav-active #speedWidget {
       left: 0 !important;
       right: 0 !important;
       bottom: 0 !important;
-      height: 68px !important;
+      height: 58px !important;
       background: #ffffff !important;
       border-top: 1px solid #cbd5e1 !important;
-      padding: 0 20px !important;
-      z-index: 8850 !important;
+      padding: 0 16px !important;
+      z-index: 9950 !important;
+      pointer-events: auto !important;
     }
+    body.nav-active #endNavBtn {
+      pointer-events: auto !important;
+      position: relative !important;
+      z-index: 9960 !important;
+    }
+    #rmNavCompleteBtn { display: none !important; }
     body.nav-active #rmTopLeftCompass { top: 12px !important; left: 14px !important; }
-    body.nav-active #rmTopRightGroup { top: 12px !important; right: 262px !important; }
-    body.nav-active #rightMapStack { bottom: 82px !important; right: 262px !important; }
+    body.nav-active #rmTopRightGroup { top: 12px !important; right: 188px !important; }
+    body.nav-active #rightMapStack { bottom: 72px !important; right: 188px !important; }
     body.nav-active #rmBottomLeftHud { left: 14px !important; bottom: 80px !important; }
     body.nav-active #speedWidget { left: 14px !important; bottom: 152px !important; }
   }
