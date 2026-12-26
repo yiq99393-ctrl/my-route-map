@@ -2,7 +2,7 @@
      if (!navigator.geolocation) return;
      navigator.geolocation.watchPosition(
        (pos) => {
-         if (simTimer) return;
+         if (simTimer) return;if (Date.now() - lastWeatherCheckTime > 900000) {
          const { latitude, longitude, heading, speed, accuracy } = pos.coords;
          if (accuracy && accuracy > 80 && userPos) return;
          const speedKmh = speed !== null && speed >= 0 ? Math.round(speed * 3.6) : 0;
@@ -63,10 +63,9 @@
        checkPrefectureBoundary(displayLat, displayLng);
      }
 
-     if (Date.now() - lastWeatherCheckTime > 900000) {
+     if (isNavigating && Date.now() - lastWeatherCheckTime > 900000) {
        checkLocalWeatherAndWarn(displayLat, displayLng);
      }
-
      updateSpeedAndLimit(displayLat, displayLng, speedKmh);
      if (isNavigating) updateNavigationProgress(displayLat, displayLng, speedKmh);
    }
