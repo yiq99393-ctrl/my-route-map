@@ -467,8 +467,9 @@
      if (Array.isArray(window.jutakuBuildings)) {
        window.jutakuBuildings.forEach(b => {
          if (distM(tapLat, tapLng, b.lat, b.lng) <= 35) {
-           const label = [b.name, b.banchi].filter(Boolean).join(" ");
-           if (label) regItems.push({ kind: "住宅地図", text: label, area: b.area || "" });
+           // 町名(area) + 建物名(name) + 番地(banchi) をつなげて「倶知安町高砂208-20」形式にする
+           const fullLabel = [b.area, b.name, b.banchi].filter(Boolean).join("");
+           if (fullLabel) regItems.push({ kind: "住宅地図", text: fullLabel, area: b.area || "" });
          }
        });
      }
@@ -571,21 +572,11 @@
      const hasLotInPreset = /\d+[-ー－]\d+|\d+番地?|\d+号/.test(presetAddr || "");
 
      if (primaryRegText && (!presetAddr || !hasLotInPreset)) {
-       const merged = presetAddr && !primaryRegText.includes(presetAddr)
-         ? `${presetAddr} ${primaryRegText}`.trim()
-         : primaryRegText;
-       addrEl.textContent = merged;
-       lastSearchedAddress = merged;
+       // 登録データ（例: 倶知安町高砂208-20）に町名が含まれていればそのまま表示
+       addrEl.textContent = primaryRegText;
+       lastSearchedAddress = primaryRegText;
        svBtn.style.bottom = `${sheet.offsetHeight + 12}px`;
-     }
-
-     if (!presetAddr) {
-       if (primaryRegText) {
-         addrEl.textContent = primaryRegText;
-         lastSearchedAddress = primaryRegText;
-         svBtn.style.bottom = `${sheet.offsetHeight + 12}px`;
-         return;
-       }
+     } else if (!presetAddr) {
        const resolved = await fetchFullReverseAddress(tapLat, tapLng);
        if (resolved && sheet.style.display !== "none") {
          addrEl.textContent = resolved;
