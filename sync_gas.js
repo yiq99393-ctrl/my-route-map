@@ -411,22 +411,37 @@ function syncAnnotationsToSavedPins(pushGas = false) {
      const destName = cmd.destName || "管理者指定の目的地";
      if (isNaN(destLat) || isNaN(destLng)) return;
 
-     showLiveToast(
-       `📡 管理者から新しい行き先が転送されました：「${destName}」`,
-       true,
-       `管理者から新しい行き先が転送されました。${destName}へルートを変更します。`
-     );
-
-     if (userPos) {
-       navDestination = { lat: destLat, lng: destLng, name: destName };
-       await calculateRoute(userPos.lat, userPos.lng, destLat, destLng);
-       if (isNavigating) {
-         beginTurnByTurnNavigation(Boolean(simTimer), `新しい行き先、${destName}へルートを切り替えました。`);
-       } else {
-         openRoutePreview(destLat, destLng, destName);
+     // MY宅配リスト（1日ごとに自動リセット）に追加
+     const todayKey = new Date().toISOString().slice(0, 10);
+     const myStoreKey = "rm_my_dispatch_list_v1";
+     let myListData = { date: todayKey, items: [] };
+     try {
+       const saved = JSON.parse(localStorage.getItem(myStoreKey) || "null");
+       if (saved && saved.date === todayKey && Array.isArray(saved.items)) {
+         myListData = saved;
        }
+     } catch (e) {}
+     myListData.items.unshift({
+       id: cmd.cmdId || String(Date.now()),
+       name: destName,
+       lat: destLat,
+       lng: destLng,
+       time: new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })
+     });
+     localStorage.setItem(myStoreKey, JSON.stringify(myListData));
+
+     // 止まれ・速度超過と同じ中央ポップアップで通知（現在のルート案内は終了せず保持）
+     if (typeof showCenterWarning === "function") {
+       showCenterWarning("新しい宅配先が届きました", {
+         subText: `${destName}（MY宅配リストに追加しました）`,
+         autoCloseMs: 6000,
+         speakText: `新しい宅配先、${destName}が届きました。マイ宅配リストに追加しました。`
+       });
      } else {
-       map.flyTo({ center: [destLng, destLat], zoom: 17 });
-       setTargetFlag(destLat, destLng, destName);
+       showLiveToast(
+         `📦 新しい宅配先が届きました：「${destName}」（MY宅配リストに追加）`,
+         true,
+         `新しい宅配先、${destName}が届きました。マイ宅配リストに追加しました。`
+       );
      }
    }
