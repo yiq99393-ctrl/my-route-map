@@ -13,7 +13,7 @@
      liveStaffMarkers.forEach(m => m.remove());
      liveStaffMarkers = [];
      document.getElementById("liveStaffCount").textContent = liveStaffLocations.length;
-     if (!isAdminMode || !map) return;
+     if ((!isAdminMode && !isStoreMode) || !map) return;
 
      liveStaffLocations.forEach(st => {
        const el = document.createElement("div");
