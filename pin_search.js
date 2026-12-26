@@ -449,8 +449,23 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
        const lng = parseFloat(coordMatch[2]);
        closeSheets();
        followUser = false;
-       map.flyTo({ center: [lng, lat], zoom: 18 });
-       setTargetFlag(lat, lng, extracted);
+       // 座標検索
+     setTargetFlag(lat, lng, extracted, true);
+
+     // 1) 登録済み配達ピン
+     setTargetFlag(lat, lng, fullAddr, true);
+
+     // 2) 登録済み建物図形
+     setTargetFlag(hit.centerLat, hit.centerLng, hit.address, true);
+
+     // 3) 地図上の付箋
+     setTargetFlag(hit.lat, hit.lng, displayQuery, true);
+
+     // 4) 基本住所辞書
+     setTargetFlag(lat, lng, meta.address || displayQuery, true);
+
+     // 5) 国土地理院API＆OSM検索（2箇所）
+     setTargetFlag(lat, lng, displayQuery, true);
        return;
      }
 
