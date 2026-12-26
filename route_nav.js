@@ -444,11 +444,57 @@
        window.open(svUrl, "_blank", "noopener");
      };
 
-     document.getElementById("rmPdNavBtn").onclick = () => {
-       const destName = addrEl.textContent.trim() || `${latStr}, ${lngStr}`;
-       closePlaceDetailSheet(false);
-       openRoutePreview(Number(lat), Number(lng), destName);
-     };
+     const navBtnEl = document.getElementById("rmPdNavBtn");
+     let storeBox = document.getElementById("rmPdStoreDispatchBox");
+     if (!storeBox) {
+       storeBox = document.createElement("div");
+       storeBox.id = "rmPdStoreDispatchBox";
+       navBtnEl.parentElement.parentElement.insertBefore(storeBox, navBtnEl.parentElement);
+     }
+
+     if (typeof isStoreMode !== "undefined" && isStoreMode) {
+       // 店舗コード：ログイン中の配達者リストを表示し、名前タップで送信
+       navBtnEl.style.display = "none";
+       const online = (typeof liveStaffLocations !== "undefined" && Array.isArray(liveStaffLocations)) ? liveStaffLocations : [];
+       storeBox.style.cssText = "background:#f0f9ff;border:1.5px solid #38bdf8;border-radius:12px;padding:10px;margin-top:10px;";
+       if (!online.length) {
+         storeBox.innerHTML = `<div style="font-size:12px;font-weight:800;color:#64748b;text-align:center;">現在ログイン中の配達者はいません</div>`;
+       } else {
+         storeBox.innerHTML = `
+           <div style="font-size:12px;font-weight:900;color:#0369a1;margin-bottom:6px;">🚚 ログイン中の配達者（タップして送信）</div>
+           ${online.map(st => `
+             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 0;border-bottom:1px solid #e0f2fe;">
+               <div style="min-width:0;flex:1;">
+                 <div style="font-size:13px;font-weight:900;color:#0f172a;">${escapeHtml(st.staffName)}</div>
+                 <div style="font-size:11px;color:#0284c7;font-weight:700;">${st.destName ? `→ ${escapeHtml(st.destName)}` : "待機中"}</div>
+               </div>
+               <button type="button" class="rm-st-new" data-code="${escapeHtml(st.staffCode)}" style="border:none;background:#0d9488;color:#fff;border-radius:8px;padding:6px 8px;font-size:11px;font-weight:900;cursor:pointer;">新しい配達先</button>
+               <button type="button" class="rm-st-fix" data-code="${escapeHtml(st.staffCode)}" style="border:none;background:#0284c7;color:#fff;border-radius:8px;padding:6px 8px;font-size:11px;font-weight:900;cursor:pointer;">配達先修正</button>
+             </div>
+           `).join("")}
+         `;
+         storeBox.querySelectorAll(".rm-st-new, .rm-st-fix").forEach(btn => {
+           btn.addEventListener("click", async () => {
+             const code = btn.dataset.code;
+             const isFix = btn.classList.contains("rm-st-fix");
+             const destName = addrEl.textContent.trim() || `${latStr}, ${lngStr}`;
+             const sendLabel = isFix ? `【修正】${destName}` : destName;
+             closePlaceDetailSheet(false);
+             await sendRouteTransferToStaff(code, Number(lat), Number(lng), sendLabel);
+             showLiveToast(`📡 「${sendLabel}」を送信しました`, true);
+           });
+         });
+       }
+     } else {
+       // 一般配達者・管理者：通常のナビボタン
+       navBtnEl.style.display = "block";
+       storeBox.style.display = "none";
+       navBtnEl.onclick = () => {
+         const destName = addrEl.textContent.trim() || `${latStr}, ${lngStr}`;
+         closePlaceDetailSheet(false);
+         openRoutePreview(Number(lat), Number(lng), destName);
+       };
+     }
 
      const regBtnEl = document.getElementById("rmPdRegBtn");
      if (regBtnEl) {
