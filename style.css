@@ -780,18 +780,15 @@ body.nav-active #speedWidget {
     bottom: 295px !important;
     right: 12px !important;
     z-index: 8250 !important;
-    display: flex !important;
+    display: none !important;
     flex-direction: column !important;
     align-items: center !important;
     gap: 8px !important;
     pointer-events: auto !important;
     transition: bottom 0.25s ease, right 0.25s ease;
   }
-  body.dock-collapsed #rightMapStack,
-  body.route-preview-active #rightMapStack {
-    bottom: 115px !important;
-  }
   body.nav-active #rightMapStack {
+    display: flex !important;
     bottom: 95px !important;
   }
 
