@@ -462,13 +462,19 @@
      const distM = (la1, ln1, la2, ln2) => Math.hypot((la1 - la2) * 111320, (ln1 - ln2) * 111320 * Math.cos(la1 * Math.PI / 180));
 
      if (Array.isArray(window.jutakuBuildings)) {
+       let nearestB = null;
+       let nearestDist = 35;
        window.jutakuBuildings.forEach(b => {
-         if (distM(tapLat, tapLng, b.lat, b.lng) <= 35) {
-           // 町名(area) + 建物名(name) + 番地(banchi) をつなげて「倶知安町高砂208-20」形式にする
-           const fullLabel = [b.area, b.name, b.banchi].filter(Boolean).join("");
-           if (fullLabel) regItems.push({ kind: "住宅地図", text: fullLabel, area: b.area || "" });
+         const d = distM(tapLat, tapLng, b.lat, b.lng);
+         if (d <= nearestDist) {
+           nearestDist = d;
+           nearestB = b;
          }
        });
+       if (nearestB) {
+         const shortLabel = [nearestB.name, nearestB.banchi].filter(Boolean).join(" ");
+         if (shortLabel) regItems.push({ kind: "住宅地図", text: shortLabel, area: nearestB.area || "" });
+       }
      }
      if (typeof mapAnnotations !== "undefined" && Array.isArray(mapAnnotations)) {
        mapAnnotations.forEach(a => {
@@ -563,8 +569,16 @@
        lastSearchedAddress = baseAddr;
      } else {
        const resolved = await fetchFullReverseAddress(tapLat, tapLng);
-       const combined = (resolved && primaryRegText && !resolved.includes(primaryRegText))
-         ? `${resolved} ${primaryRegText}`.trim()
+       let cleanReg = primaryRegText || "";
+       if (resolved && cleanReg) {
+         // 「高砂」など、resolvedの末尾にある町名がcleanRegの先頭と重複していたら削る
+         const townMatch = resolved.match(/([^\s市町村区]+)$/);
+         if (townMatch && cleanReg.startsWith(townMatch[1])) {
+           cleanReg = cleanReg.slice(townMatch[1].length).trim();
+         }
+       }
+       const combined = (resolved && cleanReg && !resolved.includes(cleanReg))
+         ? `${resolved} ${cleanReg}`.trim()
          : (resolved || baseAddr);
        if (combined && sheet.style.display !== "none") {
          addrEl.textContent = combined;
