@@ -691,11 +691,20 @@
     }
 
     if (activeDrawTool === "stamp") {
+      // 侵入方向の入力（全方位なら空欄・OKでOK）
+      const askHeading = () => {
+        const ans = prompt("反応する侵入方向を選択（空欄=全方向）:\n0=北向き(上) / 90=東向き(右) / 180=南向き(下) / 270=西向き(左)", "");
+        if (ans === null || ans.trim() === "") return null;
+        const num = parseInt(ans.trim(), 10);
+        return (!isNaN(num) && num >= 0 && num <= 360) ? num : null;
+      };
+
       if (activeStampKind === "speed") {
         mapAnnotations.push({
           type: "stamp",
           kind: "speed",
           speedLimit: selectedStampSpeedLimit,
+          heading: askHeading(),
           lat,
           lng,
           text: `🔢 ${selectedStampSpeedLimit}km制限`
@@ -707,6 +716,7 @@
           type: "stamp",
           kind: "caution",
           cautionText: msg.trim(),
+          heading: askHeading(),
           lat,
           lng,
           text: `⚠️ ${msg.trim()}`
@@ -715,6 +725,7 @@
         mapAnnotations.push({
           type: "stamp",
           kind: activeStampKind,
+          heading: askHeading(),
           lat,
           lng,
           text: activeStampText
