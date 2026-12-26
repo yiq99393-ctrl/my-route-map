@@ -242,9 +242,19 @@
      let nearHazard = null;
      let customSpeedOverride = null;
 
+     // 侵入方向が設定されている場合、現在の進行方向との差が±60度以内か判定
+     const isHeadingMatch = (targetHeading) => {
+       if (targetHeading === null || targetHeading === undefined || isNaN(targetHeading)) return true;
+       const curH = (userPos && typeof userPos.heading === "number") ? userPos.heading : null;
+       if (curH === null) return true;
+       const diff = Math.abs(((curH - targetHeading + 540) % 360) - 180);
+       return diff <= 60;
+     };
+
      // 1) 任意登録された標識・注意喚起（止まれ・横断歩道・速度設定・自由注意）をチェック
      mapAnnotations.forEach((item, idx) => {
        if (item.type === "stamp") {
+         if (!isHeadingMatch(item.heading)) return;
          const d = calcDistanceMeters(lat, lng, item.lat, item.lng);
          if (item.kind === "stop" && d <= 65) {
            nearHazard = "stop";
@@ -326,50 +336,70 @@
        renderSpeedWidgetSign();
      }
 
-     // 3) 制限速度の更新（任意登録の速度設定を最優先 → なければ住宅街30km/hルール適用済み道路データ）
+     // 3) 制限速度の更新（安定化：短時間に道路を跨ぐたびに切り替わらないようにする）
+     let targetLimit = null;
      if (customSpeedOverride !== null) {
-       if (customSpeedOverride !== currentSpeedLimit) {
-         const prevLimit = currentSpeedLimit;
-         currentSpeedLimit = customSpeedOverride;
-         if (!activeHazardSign) renderSpeedWidgetSign();
-         speakWithChime(`社内速度設定により、制限速度が${prevLimit}から${currentSpeedLimit}に変わりました。`, false, true);
-       }
+       targetLimit = customSpeedOverride;
      } else if (roadSpeedWays.length > 0) {
-       let bestDist = 35, matchedWay = null;
+       let bestDist = 30, matchedWay = null;
        for (const way of roadSpeedWays) {
          const snap = snapToRoute(lat, lng, way.coords);
          if (snap.distance < bestDist) { bestDist = snap.distance; matchedWay = way; }
        }
-       if (matchedWay && matchedWay.maxspeed !== currentSpeedLimit) {
-         const prevLimit = currentSpeedLimit;
-         currentSpeedLimit = matchedWay.maxspeed;
-         if (!activeHazardSign) renderSpeedWidgetSign();
-         speakWithChime(matchedWay.isZone30 ? "住宅街エリア、30キロ制限です。" : `制限速度が${prevLimit}から${currentSpeedLimit}に変わりました。`, false, true);
-       }
+       if (matchedWay) targetLimit = matchedWay.maxspeed;
      }
 
-     // 4) 速度超過アラート（制限速度内に戻るまで中央に表示し続ける）
+     if (targetLimit !== null && targetLimit !== currentSpeedLimit) {
+       window._rmSpeedLimitCandidate = window._rmSpeedLimitCandidate || { limit: null, count: 0 };
+       if (window._rmSpeedLimitCandidate.limit === targetLimit) {
+         window._rmSpeedLimitCandidate.count++;
+       } else {
+         window._rmSpeedLimitCandidate = { limit: targetLimit, count: 1 };
+       }
+
+       // 社内設定(customSpeedOverride)は即時反映、通常道路は3回連続で一致したら切り替え
+       const requiredCount = customSpeedOverride !== null ? 1 : 3;
+       const cooldownOk = !window._rmLastLimitChangeAt || (Date.now() - window._rmLastLimitChangeAt > 12000);
+       if (window._rmSpeedLimitCandidate.count >= requiredCount && cooldownOk) {
+         currentSpeedLimit = targetLimit;
+         window._rmLastLimitChangeAt = Date.now();
+         window._rmSpeedLimitCandidate = { limit: null, count: 0 };
+         if (!activeHazardSign) renderSpeedWidgetSign();
+         // 社内速度設定のアナウンスはせず、通常の標識切り替えもシンプルに表示更新のみ（音声は超過時にお知らせ）
+       }
+     } else {
+       window._rmSpeedLimitCandidate = { limit: null, count: 0 };
+     }
+
+     // 4) 速度超過アラート（初回のみ音声案内、以降は速度改善まで「ポンポン♪」効果音のみ＆ポップアップ継続）
      const widget = document.getElementById("speedWidget");
      if (speedKmh > currentSpeedLimit) {
        widget.classList.add("overspeed");
        if (Date.now() >= overspeedDismissedUntil) {
-         const shouldSpeak = Date.now() - lastOverspeedSpoken > 9000;
-         if (shouldSpeak) lastOverspeedSpoken = Date.now();
-
-         if (!isOverspeedModalActive || shouldSpeak) {
+         if (!isOverspeedModalActive) {
+           // 初回：1回だけアナウンス＋ポップアップ表示
+           window._rmLastOverspeedChimeAt = Date.now();
            showCenterWarning("速度超過しています", {
              subText: `制限速度 ${currentSpeedLimit} km/h（現在 ${speedKmh} km/h）`,
              persistent: true,
-             speakText: shouldSpeak ? `速度超過です。${currentSpeedLimit}キロ制限です。` : ""
+             speakText: `${currentSpeedLimit}キロ制限です。速度超過です。スピードを落としてください。`
            });
          } else {
+           // 継続中：テキストだけ更新し、4秒おきに「ポンポン♪」効果音を鳴らす
            const subEl = document.getElementById("centerWarningSub");
            if (subEl) subEl.textContent = `制限速度 ${currentSpeedLimit} km/h（現在 ${speedKmh} km/h）`;
+           if (!window._rmLastOverspeedChimeAt || Date.now() - window._rmLastOverspeedChimeAt > 4000) {
+             window._rmLastOverspeedChimeAt = Date.now();
+             if (typeof playChimePon === "function") {
+               playChimePon().then(() => setTimeout(() => playChimePon(), 220));
+             }
+           }
          }
        }
      } else {
        widget.classList.remove("overspeed");
        overspeedDismissedUntil = 0;
+       window._rmLastOverspeedChimeAt = 0;
        if (isOverspeedModalActive) {
          hideCenterWarning();
        }
