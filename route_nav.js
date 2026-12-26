@@ -499,18 +499,8 @@
        });
      }
 
-     let regBadgeBox = document.getElementById("rmPdRegisteredBox");
-     if (!regBadgeBox) {
-       regBadgeBox = document.createElement("div");
-       regBadgeBox.id = "rmPdRegisteredBox";
-       addrEl.parentElement.parentElement.insertBefore(regBadgeBox, addrEl.parentElement.nextSibling);
-     }
-     if (regItems.length > 0) {
-       regBadgeBox.style.cssText = "background:#f0fdfa;border:1.5px solid #5eead4;border-radius:12px;padding:8px 12px;margin-bottom:10px;display:flex;flex-direction:column;gap:4px;";
-       regBadgeBox.innerHTML = regItems.map(it =>
-         `<div style="font-size:13.5px;font-weight:900;color:#0f172a;"><span style="display:inline-block;background:#0d9488;color:#fff;font-size:10px;padding:2px 6px;border-radius:6px;margin-right:6px;">${it.kind}</span>${it.text}</div>`
-       ).join("");
-     } else {
+     const regBadgeBox = document.getElementById("rmPdRegisteredBox");
+     if (regBadgeBox) {
        regBadgeBox.style.display = "none";
        regBadgeBox.innerHTML = "";
      }
@@ -519,7 +509,6 @@
      sheet.style.display = "block";
      svBtn.style.bottom = `${sheet.offsetHeight + 12}px`;
      svBtn.style.display = "flex";
-
             let fallbackRegText = "";
      let bestDist = Infinity;
 
@@ -566,19 +555,21 @@
      }
 
      const primaryRegText = regItems.length > 0 ? regItems[0].text : fallbackRegText;
-     const hasLotInPreset = /\d+[-ー－]\d+|\d+番地?|\d+号/.test(presetAddr || "");
+     const hasPref = (s) => /^(北海道|.*都|.*道|.*府|.*県)/.test(String(s || ""));
+     const baseAddr = presetAddr || primaryRegText || "";
 
-     if (primaryRegText && (!presetAddr || !hasLotInPreset)) {
-       // 登録データ（例: 倶知安町高砂208-20）に町名が含まれていればそのまま表示
-       addrEl.textContent = primaryRegText;
-       lastSearchedAddress = primaryRegText;
-       svBtn.style.bottom = `${sheet.offsetHeight + 12}px`;
-     } else if (!presetAddr) {
+     if (baseAddr && hasPref(baseAddr)) {
+       addrEl.textContent = baseAddr;
+       lastSearchedAddress = baseAddr;
+     } else {
        const resolved = await fetchFullReverseAddress(tapLat, tapLng);
-       if (resolved && sheet.style.display !== "none") {
-         addrEl.textContent = resolved;
-         lastSearchedAddress = resolved;
-         svBtn.style.bottom = `${sheet.offsetHeight + 12}px`;
+       const combined = (resolved && primaryRegText && !resolved.includes(primaryRegText))
+         ? `${resolved} ${primaryRegText}`.trim()
+         : (resolved || baseAddr);
+       if (combined && sheet.style.display !== "none") {
+         addrEl.textContent = combined;
+         lastSearchedAddress = combined;
        }
      }
+     svBtn.style.bottom = `${sheet.offsetHeight + 12}px`;
    }
