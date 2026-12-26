@@ -507,7 +507,11 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
      }
 
      // 2) 登録済み建物図形の住所・アパート名から検索
-     const buildingMatches = mapAnnotations.filter(a => a.type === "building" && a.address && matchesPinOrDict(a.address));
+     const buildingMatches = pickBestMatches(
+       mapAnnotations.filter(a => a.type === "building" && a.address),
+       a => a.address,
+       a => a.address
+     );
      if (buildingMatches.length === 1) {
        const hit = buildingMatches[0];
        closeSheets();
@@ -528,7 +532,10 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
      }
 
      // 3) 地図上の付箋から検索
-     const stickyMatches = mapAnnotations.filter(a => a.type === "sticky" && a.text && matchesPinOrDict(a.text));
+     const stickyMatches = pickBestMatches(
+       mapAnnotations.filter(a => a.type === "sticky" && a.text),
+       a => a.text
+     );
      if (stickyMatches.length === 1) {
        const hit = stickyMatches[0];
        closeSheets();
@@ -549,7 +556,11 @@ const adminPinBox = document.getElementById("adminPinDispatchBox");
      }
 
      // 4) 基本住所辞書から検索
-     const dictMatches = searchDictPins.filter(p => matchesPinOrDict(`${p.name} ${p.memo}`));
+     const dictMatches = pickBestMatches(
+       searchDictPins,
+       p => `${p.name} ${p.memo}`,
+       p => parsePinExtra(p.memo).address || ""
+     );
      if (dictMatches.length === 1) {
        const hit = dictMatches[0];
        const lat = parseFloat(hit.lat);
