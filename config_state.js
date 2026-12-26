@@ -248,10 +248,18 @@
    // ==========================================
    setInterval(() => {
      const now = new Date();
-     document.getElementById("clockBadgeText").textContent =
-       `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-   }, 1000);
+     const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+     const badgeEl = document.getElementById("clockBadgeText");
+     if (badgeEl) badgeEl.textContent = timeStr;
 
+     let navClock = document.getElementById("rmNavClockAboveSpeed");
+     if (!navClock) {
+       navClock = document.createElement("div");
+       navClock.id = "rmNavClockAboveSpeed";
+       document.body.appendChild(navClock);
+     }
+     navClock.textContent = timeStr;
+   }, 1000);
 
    window.addEventListener("pageshow", () => { document.getElementById("staffCodeInput").value = ""; });
 
