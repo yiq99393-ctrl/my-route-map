@@ -681,7 +681,6 @@ body.nav-active #speedWidget {
 /* =========================================================
      Route Memo クリーンUI統合CSS（微調整・リスト削除・レイヤー統合版）
      ========================================================= */
-  #topLeftStack,
   #addressJumpBtn, #mySpotsBtn, #qrBtn,
   #drawModeBtn, #satelliteBtn, #satBtn, #satToggleBtn, #satelliteToggleBtn, #mapStyleBtn,
   .dock-action-grid, .dock-section-header, #featuredPinCard,
@@ -1474,4 +1473,40 @@ body.nav-active #speedWidget {
     body.nav-active #rightMapStack { bottom: 72px !important; right: 188px !important; }
     body.nav-active #rmBottomLeftHud { left: 14px !important; bottom: 80px !important; }
     body.nav-active #speedWidget { left: 14px !important; bottom: 152px !important; }
+  }
+/* 左上：ログイン者＋現在時刻（コンパスの横に配置） */
+  #topLeftStack {
+    display: flex !important;
+    top: calc(env(safe-area-inset-top, 10px) + 12px) !important;
+    left: 60px !important;
+    z-index: 8300 !important;
+  }
+  body.nav-active #topLeftStack {
+    display: none !important;
+  }
+
+  /* ルート案内中：速度計の上に表示する現在時刻 */
+  #rmNavClockAboveSpeed {
+    position: fixed;
+    left: 12px;
+    bottom: 212px;
+    z-index: 8310;
+    background: rgba(15, 23, 42, 0.88);
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 900;
+    padding: 4px 10px;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    display: none;
+    letter-spacing: 0.04em;
+  }
+  body.nav-active #rmNavClockAboveSpeed {
+    display: block !important;
+  }
+  @media (orientation: landscape) {
+    #rmNavClockAboveSpeed {
+      left: 14px !important;
+      bottom: 206px !important;
+    }
   }
