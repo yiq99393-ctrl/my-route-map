@@ -243,9 +243,25 @@
      if (step.maneuver.type === "arrive" && distToManeuver < 35 && !spokenFlags["arrive"]) {
        spokenFlags["arrive"] = true;
        updateEtaDisplay(0, 0);
-       const destTitle = (navDestination && navDestination.name) || "";
-       speakWithChime(destTitle.includes("自宅") ? "お疲れさまでした。" : "目的地周辺です。ルート案内を終了します。", true, true);
-       setTimeout(() => stopNavigation(), 4500);
+       const destTitle = (navDestination && navDestination.name) || "目的地";
+       const closeBtn = document.getElementById("centerWarningCloseBtn");
+       if (closeBtn) {
+         closeBtn.textContent = "✅ 宅配完了（閉じる）";
+         closeBtn.onclick = () => {
+           if (typeof sendAdhocCompletionNotification === "function") {
+             sendAdhocCompletionNotification(destTitle, "ナビ到着完了", navDestination ? navDestination.lat : null, navDestination ? navDestination.lng : null, false);
+           }
+           hideCenterWarning();
+           closeBtn.textContent = "閉じる";
+           closeBtn.onclick = null;
+           stopNavigation();
+         };
+       }
+       showCenterWarning("目的地に到着しました", {
+         subText: `${destTitle} ／ 完了したら下のボタンを押してください`,
+         persistent: true,
+         speakText: destTitle.includes("自宅") ? "お疲れさまでした。" : "目的地に到着しました。宅配完了ボタンを押してください。"
+       });
        return;
      }
 
