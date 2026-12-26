@@ -1719,10 +1719,9 @@
     }
   }
 
-  function applyMapTheme() {
-    const hour = new Date().getHours();
-    const isNightTime = hour >= 17 || hour < 6;
-    const useNight = mapThemeMode === "night" || (mapThemeMode === "auto" && isNightTime);
+ function applyMapTheme() {
+    const isNavigating = document.body.classList.contains("nav-active");
+    const useNight = mapThemeMode === "night" || (mapThemeMode === "auto" && isNavigating);
     document.body.classList.toggle("map-theme-night", useNight);
 
     if (typeof map !== "undefined" && map && map.isStyleLoaded()) {
