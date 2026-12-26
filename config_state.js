@@ -51,16 +51,17 @@
    const ADHOC_COMPLETE_PREFIX = "__ADHOC_COMPLETE__:";
 
    const STAFF_LIST = {
-     "1001":  { name: "管理者", isAdmin: true },
-     "590":   { name: "村田修", isAdmin: false },
-     "29308": { name: "渡邊稲穂", isAdmin: false },
-     "29309": { name: "上麻琴", isAdmin: false },
-     "29490": { name: "宮崎麻耶", isAdmin: false },
-     "29772": { name: "千葉翼", isAdmin: false },
-     "29835": { name: "高橋明裕", isAdmin: false },
-     "29955": { name: "本間みき", isAdmin: false },
-     "30193": { name: "神奏羽", isAdmin: false },
-     "30257": { name: "幅田さくら", isAdmin: false }
+     "1001":  { name: "管理者", isAdmin: true, isStore: false },
+     "9001":  { name: "倶知安ニセコ店", isAdmin: true, isStore: true },
+     "590":   { name: "村田修", isAdmin: false, isStore: false },
+     "29308": { name: "渡邊稲穂", isAdmin: false, isStore: false },
+     "29309": { name: "上麻琴", isAdmin: false, isStore: false },
+     "29490": { name: "宮崎麻耶", isAdmin: false, isStore: false },
+     "29772": { name: "千葉翼", isAdmin: false, isStore: false },
+     "29835": { name: "高橋明裕", isAdmin: false, isStore: false },
+     "29955": { name: "本間みき", isAdmin: false, isStore: false },
+     "30193": { name: "神奏羽", isAdmin: false, isStore: false },
+     "30257": { name: "幅田さくら", isAdmin: false, isStore: false }
    };
 
 
