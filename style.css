@@ -1510,3 +1510,77 @@ body.nav-active #speedWidget {
       bottom: 206px !important;
     }
   }
+
+.rm-status-card {
+  background: #f8f9fa;
+  border: 1px solid #e0e3e7;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 10px 0;
+  font-size: 13px;
+  color: #222;
+}
+
+.rm-status-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: bold;
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+
+.rm-status-refresh-btn {
+  background: #1976d2;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.rm-status-refresh-btn:disabled {
+  background: #9e9e9e;
+}
+
+.rm-status-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 6px 0;
+}
+
+.rm-status-label {
+  color: #555;
+}
+
+.rm-status-value {
+  font-weight: bold;
+}
+
+.rm-status-value.ok {
+  color: #1b873f;
+}
+
+.rm-status-value.err {
+  color: #d93025;
+}
+
+.rm-status-bar-bg {
+  width: 100%;
+  height: 6px;
+  background: #e0e3e7;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.rm-status-bar-fill {
+  height: 100%;
+  width: 0%;
+  background: #1976d2;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
