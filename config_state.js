@@ -3370,21 +3370,44 @@ let continuousRegCount = 0;
     localStorage.setItem("rm_search_history_v2", JSON.stringify(historyList));
   }
 
-  function searchJutakuBuildings(query) {
+    function searchJutakuBuildings(query) {
     const qNorm = normalizeSearchStr(query);
     if (!qNorm) return [];
+
+    // 検索語から「北海道」「○○郡」などを省いたコア文字列も作る
+    const qCore = qNorm.replace(/^(北海道)?([^町市村]+郡)?/, "");
+
     return jutakuBuildings.filter(b => {
       const nNorm = normalizeSearchStr(b.name);
       const bnNorm = normalizeSearchStr(b.banchi);
       const areaNorm = normalizeSearchStr(b.area);
+      const areaCore = areaNorm.replace(/^(北海道)?([^町市村]+郡)?/, "");
+
       const combined = `${areaNorm}${nNorm}${bnNorm}`;
       const combinedAlt = `${areaNorm}${bnNorm}${nNorm}`;
-      return (
+      const combinedCore = `${areaCore}${nNorm}${bnNorm}`;
+
+      // 1) 通常の部分一致
+      if (
         nNorm.includes(qNorm) ||
         bnNorm.includes(qNorm) ||
         combined.includes(qNorm) ||
-        combinedAlt.includes(qNorm)
-      );
+        combinedAlt.includes(qNorm) ||
+        (qCore && (combinedCore.includes(qCore) || bnNorm.includes(qCore)))
+      ) {
+        return true;
+      }
+
+      // 2) 「高砂 208-25」のように、検索語の末尾の番地だけで一致させる
+      const m = qNorm.match(/(\d+(?:-\d+)+)$/);
+      if (m && bnNorm === m[1]) {
+        // areaが未設定のスタンプでも番地が完全一致していればヒットさせる
+        if (!areaNorm) return true;
+        const prefix = qCore.replace(m[1], "");
+        if (!prefix || areaCore.includes(prefix)) return true;
+      }
+
+      return false;
     });
   }
 
