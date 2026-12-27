@@ -311,3 +311,91 @@ async function applyIncomingDispatchCommand(cmd) {
     }
   }
   
+  // ==========================================
+// 通信量の月間トラッカー（1日自動リセット）
+// ==========================================
+const FB_USAGE_KEY = "rm_fb_dl_usage_v1";
+
+function addFbDownloadBytes(bytes) {
+  if (!bytes || bytes <= 0) return;
+  const now = new Date();
+  const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  let data = { ym, bytes: 0 };
+  try {
+    const saved = JSON.parse(localStorage.getItem(FB_USAGE_KEY) || "null");
+    if (saved && saved.ym === ym) data = saved;
+  } catch (e) {}
+  data.bytes += bytes;
+  try {
+    localStorage.setItem(FB_USAGE_KEY, JSON.stringify(data));
+  } catch (e) {}
+}
+
+function getFbDownloadBytesThisMonth() {
+  const now = new Date();
+  const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  try {
+    const saved = JSON.parse(localStorage.getItem(FB_USAGE_KEY) || "null");
+    if (saved && saved.ym === ym) return Number(saved.bytes) || 0;
+  } catch (e) {}
+  return 0;
+}
+
+function formatBytesJa(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+// ==========================================
+// 設定画面用：ステータス取得関数
+// ==========================================
+async function fetchSystemStatusForSettings() {
+  const result = {
+    gpsText: "未取得",
+    serverText: "確認中...",
+    serverOk: false,
+    storageText: "計測中...",
+    storagePct: 0,
+    dlText: formatBytesJa(getFbDownloadBytesThisMonth()),
+    dlPct: (getFbDownloadBytesThisMonth() / (10 * 1024 * 1024 * 1024)) * 100
+  };
+
+  // 1) GPS信号状況
+  if (typeof lastGpsAccuracy === "number" && lastGpsAccuracy > 0) {
+    const acc = Math.round(lastGpsAccuracy);
+    result.gpsText = acc <= 15 ? `良好 (±${acc}m)` : acc <= 40 ? `普通 (±${acc}m)` : `弱い (±${acc}m)`;
+  } else if (typeof currentPos !== "undefined" && currentPos) {
+    result.gpsText = "取得中（精度情報なし）";
+  }
+
+  // 2) サーバー接続状態 ＋ 3) 保存容量（実測）
+  try {
+    const t0 = performance.now();
+    const res = await fetch(`${FIREBASE_DB_URL}/.json?_t=${Date.now()}`, { cache: "no-store" });
+    const ms = Math.round(performance.now() - t0);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    const text = await res.text();
+    const bytes = new Blob([text]).size;
+
+    // 今回の取得分も月間カウントに加算
+    addFbDownloadBytes(bytes);
+
+    result.serverOk = true;
+    result.serverText = `オンライン (${ms}ms)`;
+    result.storageText = `${formatBytesJa(bytes)} / 1 GB`;
+    result.storagePct = (bytes / (1024 * 1024 * 1024)) * 100;
+
+    const dlBytes = getFbDownloadBytesThisMonth();
+    result.dlText = `${formatBytesJa(dlBytes)} / 10 GB`;
+    result.dlPct = (dlBytes / (10 * 1024 * 1024 * 1024)) * 100;
+  } catch (e) {
+    result.serverOk = false;
+    result.serverText = "オフライン / 接続エラー";
+    result.storageText = "取得不可";
+  }
+
+  return result;
+}
