@@ -3780,8 +3780,131 @@ let continuousRegCount = 0;
       }
     });
   })();
-
-false);
+// ==========================================
+// システム状況カード（「レイヤー・微調整・地図編集」に確実表示）
+// ==========================================
+(function autoInjectSystemStatusV2() {
+  // 1) CSSを自動で差し込み（style.cssへの貼り忘れ対策）
+  if (!document.getElementById("rmSystemStatusStyle")) {
+    const style = document.createElement("style");
+    style.id = "rmSystemStatusStyle";
+    style.textContent = `
+      .rm-status-card {
+        background: #f8f9fa;
+        border: 1px solid #e0e3e7;
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin: 14px 0 6px;
+        font-size: 13px;
+        color: #222;
       }
-    });
-  })();
+      .rm-status-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-weight: bold;
+        font-size: 14px;
+        margin-bottom: 10px;
+      }
+      .rm-status-refresh-btn {
+        background: #1976d2;
+        color: #fff;
+        border: none;
+        border-radius: 6px;
+        padding: 4px 10px;
+        font-size: 12px;
+        font-weight: bold;
+        cursor: pointer;
+      }
+      .rm-status-refresh-btn:disabled { background: #9e9e9e; }
+      .rm-status-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin: 6px 0;
+      }
+      .rm-status-label { color: #555; }
+      .rm-status-value { font-weight: bold; }
+      .rm-status-value.ok { color: #1b873f; }
+      .rm-status-value.err { color: #d93025; }
+      .rm-status-bar-bg {
+        width: 100%;
+        height: 6px;
+        background: #e0e3e7;
+        border-radius: 999px;
+        overflow: hidden;
+        margin-top: 2px;
+      }
+      .rm-status-bar-fill {
+        height: 100%;
+        width: 0%;
+        background: #1976d2;
+        border-radius: 999px;
+        transition: width 0.3s ease;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  // 2) 「地図の色」ブロックの下にカードを追加
+  function injectCard() {
+    if (document.getElementById("rmSystemStatusCard")) return;
+
+    const all = Array.from(document.querySelectorAll("div, h2, h3, h4, p, span, section"));
+    // 「レイヤー・微調整・地図編集」か「地図の色」を含む一番内側の要素を探す
+    const colorHeading = all.find(
+      el => el.children.length === 0 && (el.textContent || "").includes("地図の色")
+    );
+    const layerHeading = all.find(
+      el => el.children.length === 0 && (el.textContent || "").includes("レイヤー・微調整")
+    );
+
+    const anchor = colorHeading ? colorHeading.parentElement : (layerHeading ? layerHeading.parentElement.parentElement : null);
+    if (!anchor) return;
+
+    const card = document.createElement("div");
+    card.id = "rmSystemStatusCard";
+    card.className = "rm-status-card";
+    card.innerHTML = `
+      <div class="rm-status-header">
+        <span>システム状況</span>
+        <button type="button" id="rmStatusRefreshBtn" class="rm-status-refresh-btn">更新</button>
+      </div>
+      <div class="rm-status-row">
+        <span class="rm-status-label">GPS信号</span>
+        <span id="rmStatusGps" class="rm-status-value">確認中...</span>
+      </div>
+      <div class="rm-status-row">
+        <span class="rm-status-label">サーバー接続</span>
+        <span id="rmStatusServer" class="rm-status-value">確認中...</span>
+      </div>
+      <div class="rm-status-row">
+        <span class="rm-status-label">保存容量 (上限1GB)</span>
+        <span id="rmStatusStorage" class="rm-status-value">-</span>
+      </div>
+      <div class="rm-status-bar-bg">
+        <div id="rmStatusStorageBar" class="rm-status-bar-fill"></div>
+      </div>
+      <div class="rm-status-row" style="margin-top:8px;">
+        <span class="rm-status-label">今月の読込 (上限10GB)</span>
+        <span id="rmStatusDl" class="rm-status-value">-</span>
+      </div>
+      <div class="rm-status-bar-bg">
+        <div id="rmStatusDlBar" class="rm-status-bar-fill"></div>
+      </div>
+    `;
+    anchor.appendChild(card);
+
+    card.querySelector("#rmStatusRefreshBtn").onclick = () => {
+      if (typeof updateSystemStatusCard === "function") updateSystemStatusCard();
+    };
+    if (typeof updateSystemStatusCard === "function") updateSystemStatusCard();
+  }
+
+  // 画面切り替えやタップを監視して表示
+  const observer = new MutationObserver(() => injectCard());
+  observer.observe(document.body, { childList: true, subtree: true });
+  document.addEventListener("click", () => setTimeout(injectCard, 150));
+  setTimeout(injectCard, 500);
+})();
+
