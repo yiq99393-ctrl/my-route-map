@@ -3780,57 +3780,123 @@ let continuousRegCount = 0;
       }
     });
   })();
+
 // ==========================================
-// システム状況カード（「レイヤー・微調整・地図編集」に確実表示）
+// 専用「設定」画面（項目一覧 → タップで詳細表示）
+// ※ レイヤーボタン側には一切出しません
 // ==========================================
-(function autoInjectSystemStatusV2() {
-  // 1) CSSを自動で差し込み（style.cssへの貼り忘れ対策）
-  if (!document.getElementById("rmSystemStatusStyle")) {
+(function setupDedicatedSettingsScreen() {
+  // 1) CSS（一覧画面＆詳細パネルのデザイン）
+  if (!document.getElementById("rmSettingsScreenStyle")) {
     const style = document.createElement("style");
-    style.id = "rmSystemStatusStyle";
+    style.id = "rmSettingsScreenStyle";
     style.textContent = `
-      .rm-status-card {
-        background: #f8f9fa;
-        border: 1px solid #e0e3e7;
-        border-radius: 12px;
-        padding: 12px 14px;
+      #rmSettingsOverlay {
+        position: fixed;
+        inset: 0;
+        background: #0f172a;
+        color: #f8fafc;
+        z-index: 99990;
+        display: none;
+        flex-direction: column;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      }
+      #rmSettingsOverlay.open {
+        display: flex;
+      }
+      .rm-set-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 14px 16px;
+        border-bottom: 1px solid #1e293b;
+        background: #0f172a;
+        font-size: 16px;
+        font-weight: 800;
+      }
+      .rm-set-back-btn, .rm-set-close-btn {
+        background: none;
+        border: none;
+        color: #38bdf8;
+        font-size: 15px;
+        font-weight: 700;
+        padding: 4px 8px;
+        cursor: pointer;
+      }
+      .rm-set-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 12px 16px 32px;
+      }
+      .rm-set-section-title {
+        font-size: 12px;
+        font-weight: 700;
+        color: #94a3b8;
         margin: 14px 0 6px;
-        font-size: 13px;
-        color: #222;
+      }
+      .rm-set-list {
+        border-top: 1px solid #1e293b;
+      }
+      .rm-set-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 16px 4px;
+        border-bottom: 1px solid #1e293b;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .rm-set-item:active {
+        background: rgba(255, 255, 255, 0.05);
+      }
+      .rm-set-arrow {
+        color: #64748b;
+        font-size: 18px;
+      }
+      /* 詳細画面の中のカード */
+      .rm-status-card {
+        background: #1e293b;
+        border: 1px solid #334155;
+        border-radius: 12px;
+        padding: 14px;
+        font-size: 14px;
+        color: #f1f5f9;
       }
       .rm-status-header {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        font-weight: bold;
-        font-size: 14px;
-        margin-bottom: 10px;
+        font-weight: 800;
+        margin-bottom: 12px;
       }
       .rm-status-refresh-btn {
-        background: #1976d2;
+        background: #0284c7;
         color: #fff;
         border: none;
         border-radius: 6px;
-        padding: 4px 10px;
+        padding: 5px 12px;
         font-size: 12px;
-        font-weight: bold;
+        font-weight: 700;
         cursor: pointer;
       }
-      .rm-status-refresh-btn:disabled { background: #9e9e9e; }
+      .rm-status-refresh-btn:disabled {
+        background: #475569;
+      }
       .rm-status-row {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        margin: 6px 0;
+        margin: 8px 0;
       }
-      .rm-status-label { color: #555; }
-      .rm-status-value { font-weight: bold; }
-      .rm-status-value.ok { color: #1b873f; }
-      .rm-status-value.err { color: #d93025; }
+      .rm-status-label { color: #cbd5e1; }
+      .rm-status-value { font-weight: 700; }
+      .rm-status-value.ok { color: #34d399; }
+      .rm-status-value.err { color: #f87171; }
       .rm-status-bar-bg {
         width: 100%;
         height: 6px;
-        background: #e0e3e7;
+        background: #334155;
         border-radius: 999px;
         overflow: hidden;
         margin-top: 2px;
@@ -3838,7 +3904,7 @@ let continuousRegCount = 0;
       .rm-status-bar-fill {
         height: 100%;
         width: 0%;
-        background: #1976d2;
+        background: #38bdf8;
         border-radius: 999px;
         transition: width 0.3s ease;
       }
@@ -3846,65 +3912,157 @@ let continuousRegCount = 0;
     document.head.appendChild(style);
   }
 
-  // 2) 「地図の色」ブロックの下にカードを追加
-  function injectCard() {
-    if (document.getElementById("rmSystemStatusCard")) return;
+  // 2) 設定画面の土台を作る
+  function ensureOverlay() {
+    let ov = document.getElementById("rmSettingsOverlay");
+    if (ov) return ov;
 
-    const all = Array.from(document.querySelectorAll("div, h2, h3, h4, p, span, section"));
-    // 「レイヤー・微調整・地図編集」か「地図の色」を含む一番内側の要素を探す
-    const colorHeading = all.find(
-      el => el.children.length === 0 && (el.textContent || "").includes("地図の色")
-    );
-    const layerHeading = all.find(
-      el => el.children.length === 0 && (el.textContent || "").includes("レイヤー・微調整")
-    );
+    ov = document.createElement("div");
+    ov.id = "rmSettingsOverlay";
+    ov.innerHTML = `
+      <div class="rm-set-header">
+        <button type="button" id="rmSetBackBtn" class="rm-set-back-btn" style="visibility:hidden;">‹ 戻る</button>
+        <span id="rmSetTitle">設定</span>
+        <button type="button" id="rmSetCloseBtn" class="rm-set-close-btn">閉じる</button>
+      </div>
+      <div class="rm-set-body">
+        <!-- トップ：項目一覧 -->
+        <div id="rmSetMenuView">
+          <div class="rm-set-section-title">アプリ設定</div>
+          <div class="rm-set-list">
+            <div class="rm-set-item" data-sub="system">
+              <span>システム状況（GPS・通信量・容量）</span>
+              <span class="rm-set-arrow">›</span>
+            </div>
+            <div class="rm-set-item" data-sub="mapLayer">
+              <span>地図・レイヤー・微調整</span>
+              <span class="rm-set-arrow">›</span>
+            </div>
+            <div class="rm-set-item" data-sub="sync">
+              <span>データ管理・同期</span>
+              <span class="rm-set-arrow">›</span>
+            </div>
+          </div>
+        </div>
 
-    const anchor = colorHeading ? colorHeading.parentElement : (layerHeading ? layerHeading.parentElement.parentElement : null);
-    if (!anchor) return;
+        <!-- 詳細1：システム状況 -->
+        <div id="rmSetViewSystem" style="display:none;">
+          <div class="rm-status-card">
+            <div class="rm-status-header">
+              <span>システム状況</span>
+              <button type="button" id="rmStatusRefreshBtn" class="rm-status-refresh-btn">更新</button>
+            </div>
+            <div class="rm-status-row">
+              <span class="rm-status-label">GPS信号</span>
+              <span id="rmStatusGps" class="rm-status-value">確認中...</span>
+            </div>
+            <div class="rm-status-row">
+              <span class="rm-status-label">サーバー接続</span>
+              <span id="rmStatusServer" class="rm-status-value">確認中...</span>
+            </div>
+            <div class="rm-status-row">
+              <span class="rm-status-label">保存容量 (上限1GB)</span>
+              <span id="rmStatusStorage" class="rm-status-value">-</span>
+            </div>
+            <div class="rm-status-bar-bg">
+              <div id="rmStatusStorageBar" class="rm-status-bar-fill"></div>
+            </div>
+            <div class="rm-status-row" style="margin-top:10px;">
+              <span class="rm-status-label">今月の読込 (上限10GB)</span>
+              <span id="rmStatusDl" class="rm-status-value">-</span>
+            </div>
+            <div class="rm-status-bar-bg">
+              <div id="rmStatusDlBar" class="rm-status-bar-fill"></div>
+            </div>
+          </div>
+        </div>
 
-    const card = document.createElement("div");
-    card.id = "rmSystemStatusCard";
-    card.className = "rm-status-card";
-    card.innerHTML = `
-      <div class="rm-status-header">
-        <span>システム状況</span>
-        <button type="button" id="rmStatusRefreshBtn" class="rm-status-refresh-btn">更新</button>
-      </div>
-      <div class="rm-status-row">
-        <span class="rm-status-label">GPS信号</span>
-        <span id="rmStatusGps" class="rm-status-value">確認中...</span>
-      </div>
-      <div class="rm-status-row">
-        <span class="rm-status-label">サーバー接続</span>
-        <span id="rmStatusServer" class="rm-status-value">確認中...</span>
-      </div>
-      <div class="rm-status-row">
-        <span class="rm-status-label">保存容量 (上限1GB)</span>
-        <span id="rmStatusStorage" class="rm-status-value">-</span>
-      </div>
-      <div class="rm-status-bar-bg">
-        <div id="rmStatusStorageBar" class="rm-status-bar-fill"></div>
-      </div>
-      <div class="rm-status-row" style="margin-top:8px;">
-        <span class="rm-status-label">今月の読込 (上限10GB)</span>
-        <span id="rmStatusDl" class="rm-status-value">-</span>
-      </div>
-      <div class="rm-status-bar-bg">
-        <div id="rmStatusDlBar" class="rm-status-bar-fill"></div>
+        <!-- 詳細2：データ管理・同期 -->
+        <div id="rmSetViewSync" style="display:none;">
+          <div class="rm-status-card">
+            <div class="rm-status-row">
+              <span class="rm-status-label">Firebase最新データ同期</span>
+              <button type="button" id="rmSetSyncNowBtn" class="rm-status-refresh-btn">今すぐ同期</button>
+            </div>
+          </div>
+        </div>
       </div>
     `;
-    anchor.appendChild(card);
+    document.body.appendChild(ov);
 
-    card.querySelector("#rmStatusRefreshBtn").onclick = () => {
+    const backBtn = ov.querySelector("#rmSetBackBtn");
+    const closeBtn = ov.querySelector("#rmSetCloseBtn");
+    const titleEl = ov.querySelector("#rmSetTitle");
+    const menuView = ov.querySelector("#rmSetMenuView");
+    const sysView = ov.querySelector("#rmSetViewSystem");
+    const syncView = ov.querySelector("#rmSetViewSync");
+
+    function showMenu() {
+      menuView.style.display = "block";
+      sysView.style.display = "none";
+      syncView.style.display = "none";
+      backBtn.style.visibility = "hidden";
+      titleEl.textContent = "設定";
+    }
+
+    backBtn.onclick = showMenu;
+    closeBtn.onclick = () => {
+      showMenu();
+      ov.classList.remove("open");
+    };
+
+    // 項目タップ時の切り替え
+    ov.querySelectorAll(".rm-set-item").forEach(item => {
+      item.addEventListener("click", () => {
+        const sub = item.getAttribute("data-sub");
+        if (sub === "system") {
+          menuView.style.display = "none";
+          sysView.style.display = "block";
+          backBtn.style.visibility = "visible";
+          titleEl.textContent = "システム状況";
+          if (typeof updateSystemStatusCard === "function") updateSystemStatusCard();
+        } else if (sub === "mapLayer") {
+          // 既存のレイヤー・微調整画面を開く
+          ov.classList.remove("open");
+          const layerBtn = document.querySelector("#layerBtn, #satelliteToggleBtn");
+          if (layerBtn) layerBtn.click();
+        } else if (sub === "sync") {
+          menuView.style.display = "none";
+          syncView.style.display = "block";
+          backBtn.style.visibility = "visible";
+          titleEl.textContent = "データ管理・同期";
+        }
+      });
+    });
+
+    // 更新ボタン
+    ov.querySelector("#rmStatusRefreshBtn").onclick = () => {
       if (typeof updateSystemStatusCard === "function") updateSystemStatusCard();
     };
-    if (typeof updateSystemStatusCard === "function") updateSystemStatusCard();
+
+    // 同期ボタン
+    ov.querySelector("#rmSetSyncNowBtn").onclick = () => {
+      const existingSync = document.getElementById("syncBtn");
+      if (existingSync) existingSync.click();
+    };
+
+    return ov;
   }
 
-  // 画面切り替えやタップを監視して表示
-  const observer = new MutationObserver(() => injectCard());
-  observer.observe(document.body, { childList: true, subtree: true });
-  document.addEventListener("click", () => setTimeout(injectCard, 150));
-  setTimeout(injectCard, 500);
+  // 3) 下部タブの「設定」が押されたときだけ専用画面を開く（レイヤーボタンでは反応しない）
+  document.addEventListener(
+    "click",
+    (e) => {
+      const target = e.target && e.target.closest("button, div, a, span");
+      if (!target) return;
+      const text = (target.textContent || "").trim();
+      if (text === "設定" && target.closest("nav, footer, [class*='tab'], [class*='bottom']")) {
+        e.preventDefault();
+        e.stopPropagation();
+        const ov = ensureOverlay();
+        ov.classList.add("open");
+      }
+    },
+    true
+  );
 })();
-
