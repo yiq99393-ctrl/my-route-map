@@ -3781,65 +3781,7 @@ let continuousRegCount = 0;
     });
   })();
 
-// ==========================================
-// 「レイヤー・微調整・地図編集」画面の「地図の色」の下に自動挿入
-// ==========================================
-(function autoInjectIntoLayerSettings() {
-  function injectCardIfOpen() {
-    if (document.getElementById("rmSystemStatusCard")) return;
-
-    // 「地図の色」という見出しを含む設定画面を探す
-    const headings = Array.from(document.querySelectorAll("div, h3, h4, p, span"));
-    const targetHeading = headings.find(el => el.textContent && el.textContent.trim() === "地図の色");
-    if (!targetHeading) return;
-
-    // 「地図の色」の選択ブロックの親要素の末尾に追加
-    const section = targetHeading.parentElement;
-    if (!section) return;
-
-    const card = document.createElement("div");
-    card.id = "rmSystemStatusCard";
-    card.className = "rm-status-card";
-    card.style.marginTop = "16px";
-    card.innerHTML = `
-      <div class="rm-status-header">
-        <span>システム状況</span>
-        <button type="button" id="rmStatusRefreshBtn" class="rm-status-refresh-btn">更新</button>
-      </div>
-      <div class="rm-status-row">
-        <span class="rm-status-label">GPS信号</span>
-        <span id="rmStatusGps" class="rm-status-value">確認中...</span>
-      </div>
-      <div class="rm-status-row">
-        <span class="rm-status-label">サーバー接続</span>
-        <span id="rmStatusServer" class="rm-status-value">確認中...</span>
-      </div>
-      <div class="rm-status-row">
-        <span class="rm-status-label">保存容量 (上限1GB)</span>
-        <span id="rmStatusStorage" class="rm-status-value">-</span>
-      </div>
-      <div class="rm-status-bar-bg">
-        <div id="rmStatusStorageBar" class="rm-status-bar-fill"></div>
-      </div>
-      <div class="rm-status-row" style="margin-top:8px;">
-        <span class="rm-status-label">今月の読込 (上限10GB)</span>
-        <span id="rmStatusDl" class="rm-status-value">-</span>
-      </div>
-      <div class="rm-status-bar-bg">
-        <div id="rmStatusDlBar" class="rm-status-bar-fill"></div>
-      </div>
-    `;
-    section.appendChild(card);
-
-    card.querySelector("#rmStatusRefreshBtn").onclick = () => {
-      if (typeof updateSystemStatusCard === "function") updateSystemStatusCard();
-    };
-
-    if (typeof updateSystemStatusCard === "function") updateSystemStatusCard();
-  }
-
-  // 画面が開かれたときに自動でチェック＆挿入
-  const observer = new MutationObserver(() => injectCardIfOpen());
-  observer.observe(document.body, { childList: true, subtree: true });
-  setTimeout(injectCardIfOpen, 500);
-})();
+false);
+      }
+    });
+  })();
