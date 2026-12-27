@@ -1356,37 +1356,31 @@
   let _jutakuSyncRunning = false;
   let _jutakuSyncQueued = false;
 
-  async function syncJutakuStampsToGas() {
-    if (typeof GAS_URL === "undefined") return;
-    if (_jutakuSyncRunning) {
-      _jutakuSyncQueued = true;
-      return;
+ async function syncJutakuStampsToGas() {
+  if (typeof fbPut !== "function" || typeof fbDelete !== "function") return;
+  if (_jutakuSyncRunning) {
+    _jutakuSyncQueued = true;
+    return;
+  }
+  _jutakuSyncRunning = true;
+  window._lastJutakuSaveTs = Date.now();
+  try {
+    if (!Array.isArray(jutakuBuildings) || jutakuBuildings.length === 0) {
+      await fbDelete("shared_jutaku_stamps_v1");
+    } else {
+      await fbPut("shared_jutaku_stamps_v1", jutakuBuildings);
     }
-    _jutakuSyncRunning = true;
+  } catch (e) {
+    console.error("住所スタンプ同期エラー:", e);
+  } finally {
     window._lastJutakuSaveTs = Date.now();
-    try {
-      await fetch(GAS_URL, {
-        method: "POST",
-        body: JSON.stringify({
-          action: "save",
-          id: "shared_jutaku_stamps_v1",
-          lat: "0",
-          lng: "0",
-          name: JUTAKU_STAMP_PIN_NAME,
-          memo: JSON.stringify(jutakuBuildings),
-          staff: (typeof currentUser !== "undefined" && currentUser) ? currentUser : "staff",
-          updated: new Date().toLocaleString("ja-JP")
-        })
-      });
-    } catch (e) {} finally {
-      window._lastJutakuSaveTs = Date.now();
-      _jutakuSyncRunning = false;
-      if (_jutakuSyncQueued) {
-        _jutakuSyncQueued = false;
-        syncJutakuStampsToGas();
-      }
+    _jutakuSyncRunning = false;
+    if (_jutakuSyncQueued) {
+      _jutakuSyncQueued = false;
+      syncJutakuStampsToGas();
     }
   }
+}
 
   function saveJutakuStamps() {
     window._lastJutakuSaveTs = Date.now();
