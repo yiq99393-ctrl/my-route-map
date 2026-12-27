@@ -3565,7 +3565,13 @@ let continuousRegCount = 0;
     e.preventDefault();
     submitToOriginalSearch(soInput.value);
   });
-
+  
+  soInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.keyCode === 13) {
+      e.preventDefault();
+      submitToOriginalSearch(soInput.value);
+    }
+  });
   searchScreen.querySelectorAll("[data-hint]").forEach(b => {
     b.addEventListener("click", () => {
       soInput.placeholder = b.dataset.hint;
