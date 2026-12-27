@@ -4513,19 +4513,21 @@ let continuousRegCount = 0;
     return ov;
   }
 
-  // 「My配達地点」／「マイ宅配」ボタンが押されたときにこの画面を開く
+    // 「My配達地点」／「マイ宅配」／下タブの「記録」が押されたときに新しい画面だけを開く
   document.addEventListener("click", (e) => {
-    const btn = e.target && e.target.closest("#mySpotsBtn, button, div");
+    const btn = e.target && e.target.closest("#mySpotsBtn, button, div, a, span");
     if (!btn) return;
     const text = (btn.textContent || "").trim();
-    if (btn.id === "mySpotsBtn" || text === "マイ宅配") {
+    const isRecordTab = text === "記録" && btn.closest("nav, footer, [class*='tab'], [class*='bottom']");
+
+    if (btn.id === "mySpotsBtn" || text === "マイ宅配" || isRecordTab) {
       e.preventDefault();
       e.stopPropagation();
+      e.stopImmediatePropagation();
       const ov = ensureOverlay();
       window.renderMyDeliveryScreen();
       ov.classList.add("open");
     }
   }, true);
-})();
 
   
