@@ -158,6 +158,9 @@ async function fetchPins(isBackgroundSync = false) {
       if (cmd && cmd.cmdId && cmd.cmdId !== lastAppliedDispatchId && (Date.now() - (cmd.ts || 0) < 300000)) {
         lastAppliedDispatchId = cmd.cmdId;
         localStorage.setItem("routeMemoLastDispatchId", cmd.cmdId);
+        if (typeof window.addTransferredDeliveryToMyList === "function") {
+  window.addTransferredDeliveryToMyList(cmd);
+}
         await applyIncomingDispatchCommand(cmd);
       }
     }
