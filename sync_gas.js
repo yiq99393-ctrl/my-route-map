@@ -310,3 +310,92 @@ async function applyIncomingDispatchCommand(cmd) {
     showLiveToast(`📦 新しい宅配先が届きました：「${destName}」`, true);
   }
 }
+
+// ==========================================
+// 1回だけ移行用（番地スタンプ ＋ 建物・図形・道路・スピード設定）
+// 移行完了後はこのブロックごと削除してOKです
+// ==========================================
+(function addOneShotMigrateButton() {
+  if (document.getElementById("rmOneShotMigrateBtn")) return;
+  const btn = document.createElement("button");
+  btn.id = "rmOneShotMigrateBtn";
+  btn.textContent = "GAS→Firebase 移行";
+  btn.style.cssText = [
+    "position:fixed",
+    "top:14px",
+    "left:50%",
+    "transform:translateX(-50%)",
+    "z-index:99999",
+    "padding:10px 18px",
+    "background:#1976d2",
+    "color:#fff",
+    "font-size:14px",
+    "font-weight:bold",
+    "border:none",
+    "border-radius:999px",
+    "box-shadow:0 4px 12px rgba(0,0,0,0.3)",
+    "cursor:pointer"
+  ].join(";");
+
+  btn.onclick = async () => {
+    if (!confirm("GASから「番地スタンプ」「建物・図形・道路・スピード設定」をFirebaseへ移行しますか？")) return;
+    btn.disabled = true;
+    btn.textContent = "移行中...";
+    try {
+      if (typeof GAS_URL === "undefined" || typeof fbPut !== "function") {
+        throw new Error("GAS_URL または fbPut が見つかりません");
+      }
+
+      const res = await fetch(`${GAS_URL}?_t=${Date.now()}`, { cache: "no-store" });
+      const rawList = await res.json();
+      if (!Array.isArray(rawList)) {
+        throw new Error("GASからのデータ取得に失敗しました");
+      }
+
+      let annoCount = 0;
+      let stampCount = 0;
+
+      for (const p of rawList) {
+        if (!p || !p.id) continue;
+        const idStr = String(p.id);
+        const nameStr = String(p.name || "");
+
+        // 1) 建物・図形・道路・スピード設定（速度区間）・付箋・標識
+        if (idStr === "shared_annotations_v1" || nameStr === "shared_annotations_v1") {
+          const arr = JSON.parse(p.memo || "[]");
+          if (Array.isArray(arr) && arr.length > 0) {
+            await fbPut("shared_annotations_v1", arr);
+            annoCount = arr.length;
+          }
+          continue;
+        }
+
+        // 2) 住宅地図の番地スタンプ
+        if (idStr === "shared_jutaku_stamps_v1" || nameStr === "shared_jutaku_stamps_v1") {
+          const arr = JSON.parse(p.memo || "[]");
+          if (Array.isArray(arr) && arr.length > 0) {
+            await fbPut("shared_jutaku_stamps_v1", arr);
+            stampCount = arr.length;
+          }
+          continue;
+        }
+      }
+
+      // 画面にもすぐ反映させる
+      if (typeof fetchPins === "function") await fetchPins();
+
+      alert(`✅ 移行完了！\n建物・道路・図形・スピード設定: ${annoCount}件\n番地スタンプ: ${stampCount}件`);
+      btn.remove();
+    } catch (e) {
+      alert("⚠️ 移行エラー: " + (e && e.message ? e.message : e));
+      btn.disabled = false;
+      btn.textContent = "GAS→Firebase 移行";
+    }
+  };
+
+  if (document.body) {
+    document.body.appendChild(btn);
+  } else {
+    window.addEventListener("DOMContentLoaded", () => document.body.appendChild(btn));
+  }
+})();
