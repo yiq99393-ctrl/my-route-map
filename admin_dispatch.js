@@ -100,74 +100,40 @@
      renderLiveStaffMarkers();
    }
 
-   async function sendStaffLocationOverride(targetStaffCode, newLat, newLng) {
+      async function sendRouteTransferToStaff(targetStaffCode, destLat, destLng, destName) {
      const st = liveStaffLocations.find(s => s.staffCode === targetStaffCode);
      const staffLabel = st ? st.staffName : targetStaffCode;
      resetAdminPickButtonsUI();
 
      const statusEl = document.getElementById("adminTransferStatusText");
-     statusEl.textContent = `📡 ${staffLabel}さんの現在地ピン位置を更新中です...`;
+     statusEl.textContent = `📡 ${staffLabel}さんへ「${destName}」を転送中です...`;
      statusEl.style.display = "block";
 
-     try {
-       await fetch(GAS_URL, {
-         method: "POST",
-         body: JSON.stringify({
-           action: "save",
-           id: `live_loc_${targetStaffCode}`,
-           lat: String(newLat),
-           lng: String(newLng),
-           name: `${LIVE_LOCATION_PREFIX}${targetStaffCode}`,
-           memo: JSON.stringify({
-             online: true,
-             staffName: staffLabel,
-             staffCode: targetStaffCode,
-             speedKmh: st ? st.speedKmh : 0,
-             isNavigating: st ? st.isNavigating : false,
-             destName: st ? st.destName : "",
-             destLat: st ? st.destLat : null,
-             destLng: st ? st.destLng : null,
-             updatedAt: new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
-             ts: Date.now()
-           }),
-           staff: currentUser,
-           updated: new Date().toLocaleString("ja-JP")
-         })
-       });
+     const cmdPayload = {
+       cmdId: `cmd_${Date.now()}`,
+       cmdType: "transfer_dest",
+       targetStaffCode,
+       destLat,
+       destLng,
+       destName,
+       ts: Date.now()
+     };
 
-       await fetch(GAS_URL, {
-         method: "POST",
-         body: JSON.stringify({
-           action: "save",
-           id: `dispatch_cmd_${targetStaffCode}`,
-           lat: String(newLat),
-           lng: String(newLng),
-           name: `${DISPATCH_CMD_PREFIX}${targetStaffCode}`,
-           memo: JSON.stringify({
-             cmdId: `cmd_${Date.now()}`,
-             cmdType: "override_staff_pos",
-             targetStaffCode,
-             staffLat: newLat,
-             staffLng: newLng,
-             ts: Date.now()
-           }),
-           staff: currentUser,
-           updated: new Date().toLocaleString("ja-JP")
-         })
-       });
+     try {
+       await fbPut(`dispatch_cmd/${targetStaffCode}`, cmdPayload);
 
        if (st) {
-         st.lat = newLat;
-         st.lng = newLng;
+         st.destLat = destLat;
+         st.destLng = destLng;
+         st.destName = destName;
          lastWatchedRouteKey = "";
-         renderLiveStaffMarkers();
-         updateAdminWatchedStaffView(false);
+         updateAdminWatchedStaffView(true);
        }
 
-       statusEl.textContent = `✅ ${staffLabel}さんの現在地ピンを修正しました`;
-       setTimeout(() => { statusEl.style.display = "none"; }, 4000);
+       statusEl.textContent = `✅ ${staffLabel}さんへ「${destName}」を転送しました`;
+       setTimeout(() => { statusEl.style.display = "none"; }, 5000);
      } catch (e) {
-       statusEl.textContent = "⚠️ 位置修正の送信に失敗しました";
+       statusEl.textContent = "⚠️ 転送に失敗しました。通信を確認してください";
      }
    }
 
