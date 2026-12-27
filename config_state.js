@@ -43,8 +43,10 @@
    // ==========================================
    // 1. 基本設定・スタッフリスト
    // ==========================================
-   const GAS_URL = "https://script.google.com/macros/s/AKfycbzIHtqDmLTyV2qJMpS8JJ8B7BuDF3VweWT8ukeHwySKx0qKKtX6AN3QffFpKxk-tr9s/exec";
-   const FIREBASE_DB_URL = "https://route-memo-364d5-default-rtdb.asia-southeast1.firebasedatabase.app";
+   // バックアップ（動作確認後に削除OK）
+// const GAS_URL = "https://script.google.com/macros/s/AKfycbzIHtqDmLTyV2qJMpS8JJ8B7BuDF3VweWT8ukeHwySKx0qKKtX6AN3QffFpKxk-tr9s/exec";
+　　const GAS_URL = "";
+　　const FIREBASE_DB_URL = "https://route-memo-364d5-default-rtdb.asia-southeast1.firebasedatabase.app";
    const ANNOTATION_PIN_NAME = "__MAP_ANNOTATIONS__";
    const JUTAKU_STAMP_PIN_NAME = "__JUTAKU_STAMPS__";
    const LIVE_LOCATION_PREFIX = "__LIVE_LOC__:";
