@@ -4295,4 +4295,237 @@ let continuousRegCount = 0;
   );
 })();
 
+// ==========================================
+// マイ宅配（当日1日のみ端末保存・0時自動消去・名前表示）
+// ==========================================
+(function setupMyDeliveryDaily() {
+  const MY_DELIVERY_KEY = "rm_my_deliveries_daily_v1";
+
+  function getTodayStr() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function getNowTimeStr() {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  }
+
+  // ログイン中の名前を取得
+  function getLoggedInStaffName() {
+    const badge = document.getElementById("staffBadgeText");
+    const name = badge && badge.textContent ? badge.textContent.trim() : "";
+    if (name && name !== "担当") return name;
+    return localStorage.getItem("staffName") || localStorage.getItem("staffCode") || "スタッフ";
+  }
+
+  // 当日データ読み込み（0時を過ぎて別の日になっていたら自動消去）
+  function loadTodayDeliveries() {
+    const today = getTodayStr();
+    try {
+      const saved = JSON.parse(localStorage.getItem(MY_DELIVERY_KEY) || "null");
+      if (saved && saved.date === today && Array.isArray(saved.items)) {
+        return saved.items;
+      }
+    } catch (e) {}
+    // 日付が違う or データなし → 0時リセット
+    saveTodayDeliveries([]);
+    return [];
+  }
+
+  function saveTodayDeliveries(items) {
+    try {
+      localStorage.setItem(
+        MY_DELIVERY_KEY,
+        JSON.stringify({ date: getTodayStr(), items: items })
+      );
+    } catch (e) {}
+  }
+
+  // 現在ルート案内中かどうかを判定
+  function isCurrentlyNavigating() {
+    const hud = document.getElementById("navHudTop");
+    return !!(hud && hud.style.display !== "none" && hud.offsetParent !== null);
+  }
+
+  // 管理者（サーバー）から転送された新規配達を追加する関数
+  window.addTransferredDeliveryToMyList = function (order) {
+    const items = loadTodayDeliveries();
+    const newItem = {
+      id: order.id || `ord_${Date.now()}`,
+      name: order.name || order.buildingName || "転送された配達先",
+      address: order.address || "",
+      lat: Number(order.lat),
+      lng: Number(order.lng),
+      receivedAt: getNowTimeStr(),
+      done: false,
+      doneAt: ""
+    };
+    items.unshift(newItem);
+    saveTodayDeliveries(items);
+    window.renderMyDeliveryScreen();
+
+    // 現在ルート案内中じゃなければ自動でルート案内開始
+    if (!isCurrentlyNavigating() && !Number.isNaN(newItem.lat) && !Number.isNaN(newItem.lng)) {
+      window.currentActiveDeliveryId = newItem.id;
+      if (typeof startNavigationTo === "function") {
+        startNavigationTo(newItem.lat, newItem.lng, newItem.name);
+      } else if (typeof startRoutePreview === "function") {
+        startRoutePreview(newItem.lat, newItem.lng, newItem.name);
+      }
+    }
+  };
+
+  // 配達完了（「済み」＋時刻記録）
+  window.markMyDeliveryDone = function (id) {
+    const items = loadTodayDeliveries();
+    const target = id
+      ? items.find(x => x.id === id)
+      : items.find(x => !x.done);
+    if (!target) return;
+    target.done = true;
+    target.doneAt = getNowTimeStr();
+    saveTodayDeliveries(items);
+    window.renderMyDeliveryScreen();
+  };
+
+  // 「ナビ終了」ボタンが押されたら自動で「済み」にして当日記録に残す
+  document.addEventListener("click", (e) => {
+    const btn = e.target && e.target.closest("#endNavBtn");
+    if (!btn) return;
+    window.markMyDeliveryDone(window.currentActiveDeliveryId || null);
+    window.currentActiveDeliveryId = null;
+  });
+
+  // 画面描画（コード検索欄の代わりに名前＋当日一覧を表示）
+  window.renderMyDeliveryScreen = function () {
+    const overlay = document.getElementById("rmMyDeliveryOverlay");
+    if (!overlay) return;
+
+    const staffName = getLoggedInStaffName();
+    const items = loadTodayDeliveries();
+    const doneCount = items.filter(x => x.done).length;
+
+    overlay.querySelector("#rmMdStaffName").textContent = staffName;
+    overlay.querySelector("#rmMdDateLabel").textContent = `本日 (${getTodayStr()})`;
+    overlay.querySelector("#rmMdDoneCount").textContent = `${doneCount}`;
+    overlay.querySelector("#rmMdTotalCount").textContent = `${items.length}`;
+
+    const listEl = overlay.querySelector("#rmMdList");
+    if (items.length === 0) {
+      listEl.innerHTML = `<div style="text-align:center; color:#64748b; padding:24px 0; font-size:13px;">本日の配達はまだありません</div>`;
+      return;
+    }
+
+    listEl.innerHTML = items
+      .map(
+        it => `
+        <div class="rm-md-item ${it.done ? "is-done" : ""}">
+          <div style="flex:1; min-width:0;">
+            <div class="rm-md-item-title">${it.name}</div>
+            <div class="rm-md-item-sub">${it.address || "住所情報なし"} ・ 受信 ${it.receivedAt}</div>
+          </div>
+          <div style="text-align:right; flex-shrink:0;">
+            ${
+              it.done
+                ? `<span class="rm-md-badge-done">済み</span><div class="rm-md-time">${it.doneAt}</div>`
+                : `<button type="button" class="rm-md-btn-done" data-done-id="${it.id}">完了</button>`
+            }
+          </div>
+        </div>`
+      )
+      .join("");
+
+    listEl.querySelectorAll("[data-done-id]").forEach(b => {
+      b.onclick = () => window.markMyDeliveryDone(b.getAttribute("data-done-id"));
+    });
+  };
+
+  // 専用オーバーレイ作成
+  function ensureOverlay() {
+    let ov = document.getElementById("rmMyDeliveryOverlay");
+    if (ov) return ov;
+
+    if (!document.getElementById("rmMyDeliveryStyle")) {
+      const style = document.createElement("style");
+      style.id = "rmMyDeliveryStyle";
+      style.textContent = `
+        #rmMyDeliveryOverlay {
+          position: fixed; inset: 0; background: #f8fafc; color: #0f172a;
+          z-index: 99985; display: none; flex-direction: column;
+        }
+        #rmMyDeliveryOverlay.open { display: flex; }
+        .rm-md-header {
+          display: flex; justify-content: space-between; align-items: center;
+          padding: 14px 16px; background: #fff; border-bottom: 1px solid #e2e8f0;
+          font-weight: 800; font-size: 16px;
+        }
+        .rm-md-hero {
+          background: #0f172a; color: #fff; border-radius: 14px;
+          padding: 16px; margin: 12px 16px;
+        }
+        .rm-md-list {
+          flex: 1; overflow-y: auto; padding: 0 16px 24px;
+        }
+        .rm-md-item {
+          display: flex; align-items: center; gap: 10px;
+          background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;
+          padding: 12px 14px; margin-bottom: 8px;
+        }
+        .rm-md-item.is-done { opacity: 0.78; background: #f1f5f9; }
+        .rm-md-item-title { font-weight: 800; font-size: 14px; color: #0f172a; }
+        .rm-md-item-sub { font-size: 12px; color: #64748b; margin-top: 2px; }
+        .rm-md-badge-done {
+          display: inline-block; background: #dcfce7; color: #15803d;
+          font-weight: 800; font-size: 12px; padding: 3px 8px; border-radius: 999px;
+        }
+        .rm-md-time { font-size: 11px; color: #64748b; margin-top: 2px; }
+        .rm-md-btn-done {
+          background: #0284c7; color: #fff; border: none; border-radius: 8px;
+          padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    ov = document.createElement("div");
+    ov.id = "rmMyDeliveryOverlay";
+    ov.innerHTML = `
+      <div class="rm-md-header">
+        <span>マイ宅配（本日記録）</span>
+        <button type="button" id="rmMdCloseBtn" style="background:none;border:none;color:#0284c7;font-size:18px;font-weight:800;cursor:pointer;">✕</button>
+      </div>
+      <div class="rm-md-hero">
+        <div style="font-size:12px;color:#cbd5e1;">ログイン中：<strong id="rmMdStaffName" style="color:#fff;">-</strong></div>
+        <div id="rmMdDateLabel" style="font-size:13px;margin-top:6px;">本日</div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;">
+          <div><span id="rmMdDoneCount" style="font-size:32px;font-weight:900;color:#2dd4bf;">0</span> <span style="font-size:14px;">件完了</span></div>
+          <div style="font-size:12px;color:#cbd5e1;">本日の合計 <span id="rmMdTotalCount">0</span> 件（0時自動リセット）</div>
+        </div>
+      </div>
+      <div class="rm-md-list" id="rmMdList"></div>
+    `;
+    document.body.appendChild(ov);
+    ov.querySelector("#rmMdCloseBtn").onclick = () => ov.classList.remove("open");
+    return ov;
+  }
+
+  // 「My配達地点」／「マイ宅配」ボタンが押されたときにこの画面を開く
+  document.addEventListener("click", (e) => {
+    const btn = e.target && e.target.closest("#mySpotsBtn, button, div");
+    if (!btn) return;
+    const text = (btn.textContent || "").trim();
+    if (btn.id === "mySpotsBtn" || text === "マイ宅配") {
+      e.preventDefault();
+      e.stopPropagation();
+      const ov = ensureOverlay();
+      window.renderMyDeliveryScreen();
+      ov.classList.add("open");
+    }
+  }, true);
+})();
+
   
