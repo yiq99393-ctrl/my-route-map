@@ -3780,13 +3780,42 @@ let continuousRegCount = 0;
       }
     });
   })();
+// ==========================================
+// 専用「設定」画面（ライトデザイン・GPS/サーバー分割・実用設定）
+// ※ 設定内容はスマホ内（localStorage）に自動保存されます
+// ==========================================
+(function setupDedicatedSettingsScreenV2() {
+  const PREFS_KEY = "rm_app_prefs_v1";
 
-// ==========================================
-// 専用「設定」画面（項目一覧 → タップで詳細表示）
-// ※ レイヤーボタン側には一切出しません
-// ==========================================
-(function setupDedicatedSettingsScreen() {
-  // 1) CSS（一覧画面＆詳細パネルのデザイン）
+  function loadPrefs() {
+    const def = {
+      voiceName: "",
+      voiceRate: 1.0,
+      routeLearning: true
+    };
+    try {
+      return Object.assign({}, def, JSON.parse(localStorage.getItem(PREFS_KEY) || "{}"));
+    } catch (e) {
+      return def;
+    }
+  }
+
+  function savePrefs(patch) {
+    const next = Object.assign({}, loadPrefs(), patch);
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+    } catch (e) {}
+    return next;
+  }
+
+  function formatBytesJa(bytes) {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  }
+
+  // 1) CSS（白ベースのシンプルデザイン）
   if (!document.getElementById("rmSettingsScreenStyle")) {
     const style = document.createElement("style");
     style.id = "rmSettingsScreenStyle";
@@ -3794,30 +3823,29 @@ let continuousRegCount = 0;
       #rmSettingsOverlay {
         position: fixed;
         inset: 0;
-        background: #0f172a;
-        color: #f8fafc;
+        background: #f8fafc;
+        color: #0f172a;
         z-index: 99990;
         display: none;
         flex-direction: column;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       }
-      #rmSettingsOverlay.open {
-        display: flex;
-      }
+      #rmSettingsOverlay.open { display: flex; }
       .rm-set-header {
         display: flex;
         align-items: center;
         justify-content: space-between;
         padding: 14px 16px;
-        border-bottom: 1px solid #1e293b;
-        background: #0f172a;
+        border-bottom: 1px solid #e2e8f0;
+        background: #ffffff;
         font-size: 16px;
         font-weight: 800;
+        color: #0f172a;
       }
       .rm-set-back-btn, .rm-set-close-btn {
         background: none;
         border: none;
-        color: #38bdf8;
+        color: #0284c7;
         font-size: 15px;
         font-weight: 700;
         padding: 4px 8px;
@@ -3831,37 +3859,35 @@ let continuousRegCount = 0;
       .rm-set-section-title {
         font-size: 12px;
         font-weight: 700;
-        color: #94a3b8;
-        margin: 14px 0 6px;
+        color: #64748b;
+        margin: 16px 4px 6px;
       }
       .rm-set-list {
-        border-top: 1px solid #1e293b;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        overflow: hidden;
       }
       .rm-set-item {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        padding: 16px 4px;
-        border-bottom: 1px solid #1e293b;
+        padding: 15px 14px;
+        border-bottom: 1px solid #f1f5f9;
         font-size: 15px;
         font-weight: 600;
         cursor: pointer;
       }
-      .rm-set-item:active {
-        background: rgba(255, 255, 255, 0.05);
-      }
-      .rm-set-arrow {
-        color: #64748b;
-        font-size: 18px;
-      }
-      /* 詳細画面の中のカード */
+      .rm-set-item:last-child { border-bottom: none; }
+      .rm-set-item:active { background: #f1f5f9; }
+      .rm-set-arrow { color: #94a3b8; font-size: 18px; }
       .rm-status-card {
-        background: #1e293b;
-        border: 1px solid #334155;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
         border-radius: 12px;
         padding: 14px;
         font-size: 14px;
-        color: #f1f5f9;
+        color: #0f172a;
       }
       .rm-status-header {
         display: flex;
@@ -3870,53 +3896,164 @@ let continuousRegCount = 0;
         font-weight: 800;
         margin-bottom: 12px;
       }
-      .rm-status-refresh-btn {
+      .rm-btn-primary {
         background: #0284c7;
         color: #fff;
         border: none;
-        border-radius: 6px;
-        padding: 5px 12px;
+        border-radius: 8px;
+        padding: 6px 12px;
         font-size: 12px;
         font-weight: 700;
         cursor: pointer;
       }
-      .rm-status-refresh-btn:disabled {
-        background: #475569;
+      .rm-btn-primary:disabled { background: #94a3b8; }
+      .rm-btn-danger {
+        background: #fef2f2;
+        color: #dc2626;
+        border: 1px solid #fecaca;
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        width: 100%;
+        margin-top: 12px;
       }
       .rm-status-row {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        margin: 8px 0;
+        margin: 10px 0;
+        gap: 8px;
       }
-      .rm-status-label { color: #cbd5e1; }
-      .rm-status-value { font-weight: 700; }
-      .rm-status-value.ok { color: #34d399; }
-      .rm-status-value.err { color: #f87171; }
+      .rm-status-label { color: #475569; font-weight: 600; }
+      .rm-status-value { font-weight: 700; color: #0f172a; }
+      .rm-status-value.ok { color: #059669; }
+      .rm-status-value.err { color: #dc2626; }
       .rm-status-bar-bg {
         width: 100%;
-        height: 6px;
-        background: #334155;
+        height: 7px;
+        background: #e2e8f0;
         border-radius: 999px;
         overflow: hidden;
-        margin-top: 2px;
+        margin-top: 4px;
       }
       .rm-status-bar-fill {
         height: 100%;
         width: 0%;
-        background: #38bdf8;
+        background: #0284c7;
         border-radius: 999px;
         transition: width 0.3s ease;
+      }
+      .rm-select {
+        width: 100%;
+        padding: 10px;
+        border-radius: 8px;
+        border: 1px solid #cbd5e1;
+        background: #fff;
+        font-size: 14px;
+        margin-top: 6px;
+      }
+      .rm-toggle {
+        width: 48px;
+        height: 28px;
+        accent-color: #0284c7;
       }
     `;
     document.head.appendChild(style);
   }
 
-  // 2) 設定画面の土台を作る
+  // 2) GPS情報取得
+  function refreshGpsView(ov) {
+    const statusEl = ov.querySelector("#rmGpsStatus");
+    const accEl = ov.querySelector("#rmGpsAcc");
+    const timeEl = ov.querySelector("#rmGpsTime");
+    if (!statusEl) return;
+
+    if (typeof lastGpsAccuracy === "number" && lastGpsAccuracy > 0) {
+      const acc = Math.round(lastGpsAccuracy);
+      statusEl.textContent = acc <= 15 ? "良好" : acc <= 40 ? "普通" : "弱い";
+      statusEl.className = "rm-status-value " + (acc <= 40 ? "ok" : "err");
+      accEl.textContent = `±${acc} m`;
+      timeEl.textContent = new Date().toLocaleTimeString("ja-JP");
+    } else if (typeof currentPos !== "undefined" && currentPos) {
+      statusEl.textContent = "取得済み";
+      statusEl.className = "rm-status-value ok";
+      accEl.textContent = "精度情報なし";
+      timeEl.textContent = new Date().toLocaleTimeString("ja-JP");
+    } else {
+      statusEl.textContent = "未取得";
+      statusEl.className = "rm-status-value err";
+      accEl.textContent = "-";
+      timeEl.textContent = "-";
+    }
+  }
+
+  // 3) サーバー接続＆ストレージ使用量（実測 / 1GB）取得
+  async function refreshServerView(ov) {
+    const btn = ov.querySelector("#rmServerRefreshBtn");
+    const srvEl = ov.querySelector("#rmSrvStatus");
+    const pingEl = ov.querySelector("#rmSrvPing");
+    const stgEl = ov.querySelector("#rmSrvStorage");
+    const barEl = ov.querySelector("#rmSrvStorageBar");
+    if (!srvEl) return;
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "確認中...";
+    }
+
+    try {
+      const t0 = performance.now();
+      const res = await fetch(`${FIREBASE_DB_URL}/.json?_t=${Date.now()}`, { cache: "no-store" });
+      const ms = Math.round(performance.now() - t0);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+      const text = await res.text();
+      const bytes = new Blob([text]).size;
+      const pct = (bytes / (1024 * 1024 * 1024)) * 100;
+
+      srvEl.textContent = "オンライン";
+      srvEl.className = "rm-status-value ok";
+      pingEl.textContent = `${ms} ms`;
+      stgEl.textContent = `${formatBytesJa(bytes)} / 1 GB`;
+      if (barEl) barEl.style.width = `${Math.min(100, Math.max(bytes > 0 ? 1 : 0, pct))}%`;
+    } catch (e) {
+      srvEl.textContent = "オフライン / エラー";
+      srvEl.className = "rm-status-value err";
+      pingEl.textContent = "-";
+      stgEl.textContent = "取得不可";
+      if (barEl) barEl.style.width = "0%";
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "更新";
+      }
+    }
+  }
+
+  // 4) 案内音声リスト読み込み
+  function populateVoices(ov) {
+    const sel = ov.querySelector("#rmVoiceSelect");
+    if (!sel || !("speechSynthesis" in window)) return;
+    const prefs = loadPrefs();
+    const voices = window.speechSynthesis.getVoices().filter(v => v.lang && v.lang.startsWith("ja"));
+    sel.innerHTML = `<option value="">端末の標準音声</option>`;
+    voices.forEach(v => {
+      const opt = document.createElement("option");
+      opt.value = v.name;
+      opt.textContent = v.name;
+      if (v.name === prefs.voiceName) opt.selected = true;
+      sel.appendChild(opt);
+    });
+  }
+
+  // 5) 設定画面の土台
   function ensureOverlay() {
     let ov = document.getElementById("rmSettingsOverlay");
     if (ov) return ov;
 
+    const prefs = loadPrefs();
     ov = document.createElement("div");
     ov.id = "rmSettingsOverlay";
     ov.innerHTML = `
@@ -3928,16 +4065,32 @@ let continuousRegCount = 0;
       <div class="rm-set-body">
         <!-- トップ：項目一覧 -->
         <div id="rmSetMenuView">
-          <div class="rm-set-section-title">アプリ設定</div>
+          <div class="rm-set-section-title">システム状況</div>
           <div class="rm-set-list">
-            <div class="rm-set-item" data-sub="system">
-              <span>システム状況（GPS・通信量・容量）</span>
+            <div class="rm-set-item" data-sub="gps">
+              <span>GPS信号状況</span>
               <span class="rm-set-arrow">›</span>
             </div>
-            <div class="rm-set-item" data-sub="mapLayer">
-              <span>地図・レイヤー・微調整</span>
+            <div class="rm-set-item" data-sub="server">
+              <span>サーバー接続・保存容量</span>
               <span class="rm-set-arrow">›</span>
             </div>
+          </div>
+
+          <div class="rm-set-section-title">ナビ・アプリ設定（スマホに保存）</div>
+          <div class="rm-set-list">
+            <div class="rm-set-item" data-sub="voice">
+              <span>案内音声</span>
+              <span class="rm-set-arrow">›</span>
+            </div>
+            <div class="rm-set-item" data-sub="learning">
+              <span>ルートの学習</span>
+              <span class="rm-set-arrow">›</span>
+            </div>
+          </div>
+
+          <div class="rm-set-section-title">データ</div>
+          <div class="rm-set-list">
             <div class="rm-set-item" data-sub="sync">
               <span>データ管理・同期</span>
               <span class="rm-set-arrow">›</span>
@@ -3945,44 +4098,89 @@ let continuousRegCount = 0;
           </div>
         </div>
 
-        <!-- 詳細1：システム状況 -->
-        <div id="rmSetViewSystem" style="display:none;">
+        <!-- 詳細1：GPS -->
+        <div id="rmSetViewGps" style="display:none;">
           <div class="rm-status-card">
             <div class="rm-status-header">
-              <span>システム状況</span>
-              <button type="button" id="rmStatusRefreshBtn" class="rm-status-refresh-btn">更新</button>
+              <span>GPS信号状況</span>
+              <button type="button" id="rmGpsRefreshBtn" class="rm-btn-primary">更新</button>
             </div>
             <div class="rm-status-row">
-              <span class="rm-status-label">GPS信号</span>
-              <span id="rmStatusGps" class="rm-status-value">確認中...</span>
+              <span class="rm-status-label">受信状態</span>
+              <span id="rmGpsStatus" class="rm-status-value">確認中...</span>
             </div>
             <div class="rm-status-row">
-              <span class="rm-status-label">サーバー接続</span>
-              <span id="rmStatusServer" class="rm-status-value">確認中...</span>
+              <span class="rm-status-label">誤差（精度）</span>
+              <span id="rmGpsAcc" class="rm-status-value">-</span>
             </div>
             <div class="rm-status-row">
-              <span class="rm-status-label">保存容量 (上限1GB)</span>
-              <span id="rmStatusStorage" class="rm-status-value">-</span>
-            </div>
-            <div class="rm-status-bar-bg">
-              <div id="rmStatusStorageBar" class="rm-status-bar-fill"></div>
-            </div>
-            <div class="rm-status-row" style="margin-top:10px;">
-              <span class="rm-status-label">今月の読込 (上限10GB)</span>
-              <span id="rmStatusDl" class="rm-status-value">-</span>
-            </div>
-            <div class="rm-status-bar-bg">
-              <div id="rmStatusDlBar" class="rm-status-bar-fill"></div>
+              <span class="rm-status-label">最終確認</span>
+              <span id="rmGpsTime" class="rm-status-value">-</span>
             </div>
           </div>
         </div>
 
-        <!-- 詳細2：データ管理・同期 -->
+        <!-- 詳細2：サーバー -->
+        <div id="rmSetViewServer" style="display:none;">
+          <div class="rm-status-card">
+            <div class="rm-status-header">
+              <span>サーバー状況</span>
+              <button type="button" id="rmServerRefreshBtn" class="rm-btn-primary">更新</button>
+            </div>
+            <div class="rm-status-row">
+              <span class="rm-status-label">接続状態</span>
+              <span id="rmSrvStatus" class="rm-status-value">確認中...</span>
+            </div>
+            <div class="rm-status-row">
+              <span class="rm-status-label">応答速度</span>
+              <span id="rmSrvPing" class="rm-status-value">-</span>
+            </div>
+            <div class="rm-status-row">
+              <span class="rm-status-label">ストレージ使用量</span>
+              <span id="rmSrvStorage" class="rm-status-value">-</span>
+            </div>
+            <div class="rm-status-bar-bg">
+              <div id="rmSrvStorageBar" class="rm-status-bar-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 詳細3：案内音声 -->
+        <div id="rmSetViewVoice" style="display:none;">
+          <div class="rm-status-card">
+            <div class="rm-status-label">使用する音声（日本語）</div>
+            <select id="rmVoiceSelect" class="rm-select"></select>
+
+            <div class="rm-status-row" style="margin-top:16px;">
+              <span class="rm-status-label">話す速さ</span>
+              <span id="rmVoiceRateLabel" class="rm-status-value">${prefs.voiceRate.toFixed(1)}倍</span>
+            </div>
+            <input type="range" id="rmVoiceRateRange" min="0.8" max="1.5" step="0.1" value="${prefs.voiceRate}" style="width:100%;">
+
+            <button type="button" id="rmVoiceTestBtn" class="rm-btn-primary" style="width:100%; margin-top:14px; padding:10px;">🔊 テスト再生</button>
+          </div>
+        </div>
+
+        <!-- 詳細4：ルート学習 -->
+        <div id="rmSetViewLearning" style="display:none;">
+          <div class="rm-status-card">
+            <div class="rm-status-row">
+              <span class="rm-status-label">よく通るルートを学習する</span>
+              <input type="checkbox" id="rmLearningToggle" class="rm-toggle" ${prefs.routeLearning ? "checked" : ""}>
+            </div>
+            <div style="font-size:12px; color:#64748b; margin-top:6px;">
+              ※ 設定はこのスマホ内に保存されます。
+            </div>
+            <button type="button" id="rmLearningResetBtn" class="rm-btn-danger">学習データをリセット</button>
+          </div>
+        </div>
+
+        <!-- 詳細5：データ管理・同期 -->
         <div id="rmSetViewSync" style="display:none;">
           <div class="rm-status-card">
             <div class="rm-status-row">
-              <span class="rm-status-label">Firebase最新データ同期</span>
-              <button type="button" id="rmSetSyncNowBtn" class="rm-status-refresh-btn">今すぐ同期</button>
+              <span class="rm-status-label">最新データ同期</span>
+              <button type="button" id="rmSetSyncNowBtn" class="rm-btn-primary">今すぐ同期</button>
             </div>
           </div>
         </div>
@@ -3993,63 +4191,94 @@ let continuousRegCount = 0;
     const backBtn = ov.querySelector("#rmSetBackBtn");
     const closeBtn = ov.querySelector("#rmSetCloseBtn");
     const titleEl = ov.querySelector("#rmSetTitle");
-    const menuView = ov.querySelector("#rmSetMenuView");
-    const sysView = ov.querySelector("#rmSetViewSystem");
-    const syncView = ov.querySelector("#rmSetViewSync");
+    const views = {
+      menu: ov.querySelector("#rmSetMenuView"),
+      gps: ov.querySelector("#rmSetViewGps"),
+      server: ov.querySelector("#rmSetViewServer"),
+      voice: ov.querySelector("#rmSetViewVoice"),
+      learning: ov.querySelector("#rmSetViewLearning"),
+      sync: ov.querySelector("#rmSetViewSync")
+    };
 
-    function showMenu() {
-      menuView.style.display = "block";
-      sysView.style.display = "none";
-      syncView.style.display = "none";
-      backBtn.style.visibility = "hidden";
-      titleEl.textContent = "設定";
+    function showView(key, title) {
+      Object.values(views).forEach(el => (el.style.display = "none"));
+      views[key].style.display = "block";
+      backBtn.style.visibility = key === "menu" ? "hidden" : "visible";
+      titleEl.textContent = title;
     }
 
-    backBtn.onclick = showMenu;
+    backBtn.onclick = () => showView("menu", "設定");
     closeBtn.onclick = () => {
-      showMenu();
+      showView("menu", "設定");
       ov.classList.remove("open");
     };
 
-    // 項目タップ時の切り替え
     ov.querySelectorAll(".rm-set-item").forEach(item => {
       item.addEventListener("click", () => {
         const sub = item.getAttribute("data-sub");
-        if (sub === "system") {
-          menuView.style.display = "none";
-          sysView.style.display = "block";
-          backBtn.style.visibility = "visible";
-          titleEl.textContent = "システム状況";
-          if (typeof updateSystemStatusCard === "function") updateSystemStatusCard();
-        } else if (sub === "mapLayer") {
-          // 既存のレイヤー・微調整画面を開く
-          ov.classList.remove("open");
-          const layerBtn = document.querySelector("#layerBtn, #satelliteToggleBtn");
-          if (layerBtn) layerBtn.click();
+        if (sub === "gps") {
+          showView("gps", "GPS信号状況");
+          refreshGpsView(ov);
+        } else if (sub === "server") {
+          showView("server", "サーバー状況");
+          refreshServerView(ov);
+        } else if (sub === "voice") {
+          showView("voice", "案内音声");
+          populateVoices(ov);
+        } else if (sub === "learning") {
+          showView("learning", "ルートの学習");
         } else if (sub === "sync") {
-          menuView.style.display = "none";
-          syncView.style.display = "block";
-          backBtn.style.visibility = "visible";
-          titleEl.textContent = "データ管理・同期";
+          showView("sync", "データ管理・同期");
         }
       });
     });
 
-    // 更新ボタン
-    ov.querySelector("#rmStatusRefreshBtn").onclick = () => {
-      if (typeof updateSystemStatusCard === "function") updateSystemStatusCard();
+    // ボタン・入力イベント
+    ov.querySelector("#rmGpsRefreshBtn").onclick = () => refreshGpsView(ov);
+    ov.querySelector("#rmServerRefreshBtn").onclick = () => refreshServerView(ov);
+
+    ov.querySelector("#rmVoiceSelect").onchange = e => savePrefs({ voiceName: e.target.value });
+    ov.querySelector("#rmVoiceRateRange").oninput = e => {
+      const rate = parseFloat(e.target.value);
+      ov.querySelector("#rmVoiceRateLabel").textContent = `${rate.toFixed(1)}倍`;
+      savePrefs({ voiceRate: rate });
+    };
+    ov.querySelector("#rmVoiceTestBtn").onclick = () => {
+      if (!("speechSynthesis" in window)) return;
+      const p = loadPrefs();
+      const u = new SpeechSynthesisUtterance("およそ100メートル先、右方向です。");
+      u.lang = "ja-JP";
+      u.rate = p.voiceRate || 1.0;
+      if (p.voiceName) {
+        const found = window.speechSynthesis.getVoices().find(v => v.name === p.voiceName);
+        if (found) u.voice = found;
+      }
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
     };
 
-    // 同期ボタン
+    ov.querySelector("#rmLearningToggle").onchange = e => savePrefs({ routeLearning: e.target.checked });
+    ov.querySelector("#rmLearningResetBtn").onclick = () => {
+      if (!confirm("このスマホに保存されたルート学習データをリセットしますか？")) return;
+      Object.keys(localStorage).forEach(k => {
+        if (k.toLowerCase().includes("learn")) localStorage.removeItem(k);
+      });
+      alert("リセットしました。");
+    };
+
     ov.querySelector("#rmSetSyncNowBtn").onclick = () => {
       const existingSync = document.getElementById("syncBtn");
       if (existingSync) existingSync.click();
     };
 
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.onvoiceschanged = () => populateVoices(ov);
+    }
+
     return ov;
   }
 
-  // 3) 下部タブの「設定」が押されたときだけ専用画面を開く（レイヤーボタンでは反応しない）
+  // 6) 下部タブの「設定」が押されたときだけ開く
   document.addEventListener(
     "click",
     (e) => {
@@ -4059,10 +4288,11 @@ let continuousRegCount = 0;
       if (text === "設定" && target.closest("nav, footer, [class*='tab'], [class*='bottom']")) {
         e.preventDefault();
         e.stopPropagation();
-        const ov = ensureOverlay();
-        ov.classList.add("open");
+        ensureOverlay().classList.add("open");
       }
     },
     true
   );
 })();
+
+  
