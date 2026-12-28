@@ -3370,11 +3370,78 @@ let continuousRegCount = 0;
     localStorage.setItem("rm_search_history_v2", JSON.stringify(historyList));
   }
 
-    function searchJutakuBuildings(query) {
+      const APT_WORD_MAP = [
+    ["garden", "ガーデン"],
+    ["crystal", "クリスタル"],
+    ["wood", "ウッド"],
+    ["maison", "メゾン"],
+    ["mansion", "マンション"],
+    ["villa", "ヴィラ"],
+    ["lodge", "ロッジ"],
+    ["chalet", "シャレー"],
+    ["house", "ハウス"],
+    ["home", "ホーム"],
+    ["court", "コート"],
+    ["park", "パーク"],
+    ["heights", "ハイツ"],
+    ["hills", "ヒルズ"],
+    ["hill", "ヒル"],
+    ["residence", "レジデンス"],
+    ["view", "ビュー"],
+    ["snow", "スノー"],
+    ["white", "ホワイト"],
+    ["green", "グリーン"],
+    ["forest", "フォレスト"],
+    ["river", "リバー"],
+    ["lake", "レイク"],
+    ["mountain", "マウンテン"],
+    ["north", "ノース"],
+    ["south", "サウス"],
+    ["east", "イースト"],
+    ["west", "ウエスト"],
+    ["central", "セントラル"],
+    ["royal", "ロイヤル"],
+    ["grand", "グランド"],
+    ["palace", "パレス"],
+    ["plaza", "プラザ"],
+    ["square", "スクエア"],
+    ["terrace", "テラス"],
+    ["tower", "タワー"],
+    ["niseko", "ニセコ"],
+    ["kutchan", "倶知安"],
+    ["hirafu", "ヒラフ"],
+    ["annupuri", "アンヌプリ"],
+    ["kabayama", "樺山"],
+    ["takasago", "高砂"],
+    ["birch", "バーチ"],
+    ["pine", "パイン"],
+    ["maple", "メープル"],
+    ["star", "スター"],
+    ["sun", "サン"],
+    ["sky", "スカイ"],
+    ["wind", "ウインド"],
+    ["dream", "ドリーム"],
+    ["shine", "シャイン"],
+    ["bright", "ブライト"],
+    ["pearl", "パール"],
+    ["diamond", "ダイヤモンド"]
+  ];
+
+  function toMatchKey(str) {
+    let s = normalizeSearchStr(str).toLowerCase();
+    s = s.replace(/[\u3041-\u3096]/g, ch => String.fromCharCode(ch.charCodeAt(0) + 0x60));
+    APT_WORD_MAP.forEach(([en, ja]) => {
+      s = s.split(en).join(ja);
+    });
+    s = s.replace(/ヴィ/g, "ビ").replace(/ヴァ/g, "バ").replace(/ヴェ/g, "ベ").replace(/ヴォ/g, "ボ");
+    return s;
+  }
+
+  function searchJutakuBuildings(query) {
     const qNorm = normalizeSearchStr(query);
     if (!qNorm) return [];
 
-    // 検索語から「北海道」「○○郡」などを省いたコア文字列も作る
+    const qKey = toMatchKey(query);
     const qCore = qNorm.replace(/^(北海道)?([^町市村]+郡)?/, "");
 
     return jutakuBuildings.filter(b => {
@@ -3387,7 +3454,9 @@ let continuousRegCount = 0;
       const combinedAlt = `${areaNorm}${bnNorm}${nNorm}`;
       const combinedCore = `${areaCore}${nNorm}${bnNorm}`;
 
-      // 1) 通常の部分一致
+      const nKey = toMatchKey(b.name);
+      const fullKey = toMatchKey(`${b.area || ""}${b.name || ""}${b.banchi || ""}`);
+
       if (
         nNorm.includes(qNorm) ||
         bnNorm.includes(qNorm) ||
@@ -3398,10 +3467,12 @@ let continuousRegCount = 0;
         return true;
       }
 
-      // 2) 「高砂 208-25」のように、検索語の末尾の番地だけで一致させる
+      if (qKey && (nKey.includes(qKey) || fullKey.includes(qKey))) {
+        return true;
+      }
+
       const m = qNorm.match(/(\d+(?:-\d+)+)$/);
       if (m && bnNorm === m[1]) {
-        // areaが未設定のスタンプでも番地が完全一致していればヒットさせる
         if (!areaNorm) return true;
         const prefix = qCore.replace(m[1], "");
         if (!prefix || areaCore.includes(prefix)) return true;
@@ -3499,7 +3570,52 @@ let continuousRegCount = 0;
     soInput.focus();
   }
 
-  function submitToOriginalSearch(keyword) {
+    function submitToOriginalSearch(keyword) {
+    const raw = String(keyword || "").trim();
+    if (!raw) return;
+
+    const cleaned = raw.replace(/[（）\(\)［］\[\]]/g, " ").trim();
+    const coordMatch = cleaned.match(/(-?\d{1,2}\.\d+)\s*[,、\s]\s*(-?\d{1,3}\.\d+)/);
+    if (coordMatch) {
+      const lat = parseFloat(coordMatch[1]);
+      const lng = parseFloat(coordMatch[2]);
+      if (!isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+        addSearchHistory(`${lat.toFixed(6)}, ${lng.toFixed(6)}`);
+        soInput.blur();
+        searchScreen.style.display = "none";
+        if (origInput) origInput.value = `${lat}, ${lng}`;
+        if (typeof map !== "undefined" && map) {
+          map.flyTo({ center: [lng, lat], zoom: 18, duration: 500 });
+        }
+        if (typeof setTargetFlag === "function") {
+          setTargetFlag(lat, lng, `座標 (${lat.toFixed(5)}, ${lng.toFixed(5)})`, true);
+        }
+        return;
+      }
+    }
+
+    let jMatches = searchJutakuBuildings(raw);
+
+    if (jMatches.length === 0) {
+      const banchiOnly = raw.match(/(\d+(?:-\d+)+)/);
+      if (banchiOnly && banchiOnly[1]) {
+        jMatches = searchJutakuBuildings(banchiOnly[1]);
+      }
+    }
+
+    if (jMatches.length > 0) {
+      jumpToJutakuBuilding(jMatches[0]);
+      return;
+    }
+
+    addSearchHistory(raw);
+    soInput.blur();
+    searchScreen.style.display = "none";
+    if (origInput) origInput.value = raw;
+    if (typeof executeSearch === "function") executeSearch(raw, false);
+  }
+
+  unction submitToOriginalSearch(keyword) {
     const q = String(keyword || "").trim();
     if (!q) return;
 
