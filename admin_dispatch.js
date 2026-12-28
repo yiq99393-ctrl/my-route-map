@@ -184,51 +184,5 @@
      }
    }
 
-   async function sendRouteTransferToStaff(targetStaffCode, destLat, destLng, destName) {
-     const st = liveStaffLocations.find(s => s.staffCode === targetStaffCode);
-     const staffLabel = st ? st.staffName : targetStaffCode;
-     resetAdminPickButtonsUI();
-
-     const statusEl = document.getElementById("adminTransferStatusText");
-     statusEl.textContent = `📡 ${staffLabel}さんへ「${destName}」を転送中です...`;
-     statusEl.style.display = "block";
-
-     const cmdPayload = {
-       cmdId: `cmd_${Date.now()}`,
-       cmdType: "transfer_dest",
-       targetStaffCode,
-       destLat,
-       destLng,
-       destName,
-       ts: Date.now()
-     };
-
-     try {
-       await fetch(GAS_URL, {
-         method: "POST",
-         body: JSON.stringify({
-           action: "save",
-           id: `dispatch_cmd_${targetStaffCode}`,
-           lat: String(destLat),
-           lng: String(destLng),
-           name: `${DISPATCH_CMD_PREFIX}${targetStaffCode}`,
-           memo: JSON.stringify(cmdPayload),
-           staff: currentUser,
-           updated: new Date().toLocaleString("ja-JP")
-         })
-       });
-
-       if (st) {
-         st.destLat = destLat;
-         st.destLng = destLng;
-         st.destName = destName;
-         lastWatchedRouteKey = "";
-         updateAdminWatchedStaffView(true);
-       }
-
-       statusEl.textContent = `✅ ${staffLabel}さんへ「${destName}」を転送しました`;
-       setTimeout(() => { statusEl.style.display = "none"; }, 5000);
-     } catch (e) {
-       statusEl.textContent = "⚠️ 転送に失敗しました。通信を確認してください";
-     }
+   
    }
