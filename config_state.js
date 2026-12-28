@@ -4722,7 +4722,7 @@ let continuousRegCount = 0;
     }
   });
 
-  // 画面描画
+    // 画面描画（未完了の配達先に「ナビ」ボタンを追加）
   window.renderMyDeliveryScreen = function () {
     const overlay = document.getElementById("rmMyDeliveryOverlay");
     if (!overlay) return;
@@ -4741,25 +4741,51 @@ let continuousRegCount = 0;
       return;
     }
 
-    listEl.innerHTML = items.map(it => `
-      <div class="rm-md-item ${it.done ? "is-done" : ""}">
-        <div style="flex:1; min-width:0;">
-          <div class="rm-md-item-title">${it.name}</div>
-          <div class="rm-md-item-sub">${it.address || "本日の配達"} ・ ${it.receivedAt}</div>
+    listEl.innerHTML = items.map(it => {
+      const hasCoord = it.lat !== null && it.lng !== null && !Number.isNaN(Number(it.lat)) && !Number.isNaN(Number(it.lng));
+      return `
+        <div class="rm-md-item ${it.done ? "is-done" : ""}">
+          <div style="flex:1; min-width:0;">
+            <div class="rm-md-item-title">${it.name}</div>
+            <div class="rm-md-item-sub">${it.address || "本日の配達"} ・ ${it.receivedAt}</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+            ${it.done
+              ? `<div style="text-align:right;"><span class="rm-md-badge-done">済み</span><div class="rm-md-time">${it.doneAt}</div></div>`
+              : `
+                ${hasCoord ? `<button type="button" class="rm-md-btn-nav" data-nav-id="${it.id}" style="background:#0d9488;color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:800;cursor:pointer;">ナビ</button>` : ""}
+                <button type="button" class="rm-md-btn-done" data-done-id="${it.id}">完了</button>
+              `
+            }
+          </div>
         </div>
-        <div style="text-align:right; flex-shrink:0;">
-          ${it.done
-            ? `<span class="rm-md-badge-done">済み</span><div class="rm-md-time">${it.doneAt}</div>`
-            : `<button type="button" class="rm-md-btn-done" data-done-id="${it.id}">完了</button>`}
-        </div>
-      </div>
-    `).join("");
+      `;
+    }).join("");
 
+    // 「ナビ」ボタン：マイ宅配を閉じてその配達先へそのままナビ開始
+    listEl.querySelectorAll("[data-nav-id]").forEach(b => {
+      b.onclick = () => {
+        const target = items.find(x => x.id === b.getAttribute("data-nav-id"));
+        if (!target) return;
+        window.currentActiveDeliveryId = target.id;
+        overlay.classList.remove("open");
+        if (typeof startNavigationTo === "function") {
+          startNavigationTo(Number(target.lat), Number(target.lng), target.name);
+        } else if (typeof openRoutePreview === "function") {
+          openRoutePreview(Number(target.lat), Number(target.lng), target.name);
+          setTimeout(() => {
+            const goBtn = document.getElementById("confirmStartNavBtn");
+            if (goBtn) goBtn.click();
+          }, 600);
+        }
+      };
+    });
+
+    // 「完了」ボタン
     listEl.querySelectorAll("[data-done-id]").forEach(b => {
       b.onclick = () => window.markMyDeliveryDone(b.getAttribute("data-done-id"));
     });
   };
-
   function ensureOverlay() {
     let ov = document.getElementById("rmMyDeliveryOverlay");
     if (ov) return ov;
