@@ -3615,23 +3615,6 @@ let continuousRegCount = 0;
     if (typeof executeSearch === "function") executeSearch(raw, false);
   }
 
-  unction submitToOriginalSearch(keyword) {
-    const q = String(keyword || "").trim();
-    if (!q) return;
-
-    const jMatches = searchJutakuBuildings(q);
-    if (jMatches.length > 0) {
-      jumpToJutakuBuilding(jMatches[0]);
-      return;
-    }
-
-    addSearchHistory(q);
-    soInput.blur();
-    searchScreen.style.display = "none";
-    if (origInput) origInput.value = q;
-    if (typeof executeSearch === "function") executeSearch(q, false);
-  }
-
   soInput.addEventListener("input", () => {
     renderLiveMatches(soInput.value);
   });
