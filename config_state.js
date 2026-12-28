@@ -4560,6 +4560,289 @@ let continuousRegCount = 0;
   }, true);
 })();
 
+// ==========================================
+// マイ宅配（本日記録）＋ 専用「宅配完了」ポップ ＋ 転送受信修正
+// ==========================================
+(function setupMyDeliveryDaily() {
+  const MY_DELIVERY_KEY = "rm_my_deliveries_daily_v1";
+
+  function getTodayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function getNowTimeStr() {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  }
+
+  function getLoggedInStaffName() {
+    const badge = document.getElementById("staffBadgeText");
+    const name = badge && badge.textContent ? badge.textContent.trim() : "";
+    if (name && name !== "担当") return name;
+    return localStorage.getItem("staffName") || localStorage.getItem("staffCode") || "スタッフ";
+  }
+
+  function loadTodayDeliveries() {
+    const today = getTodayStr();
+    try {
+      const saved = JSON.parse(localStorage.getItem(MY_DELIVERY_KEY) || "null");
+      if (saved && saved.date === today && Array.isArray(saved.items)) {
+        return saved.items;
+      }
+    } catch (e) {}
+    saveTodayDeliveries([]);
+    return [];
+  }
+
+  function saveTodayDeliveries(items) {
+    try {
+      localStorage.setItem(MY_DELIVERY_KEY, JSON.stringify({ date: getTodayStr(), items }));
+    } catch (e) {}
+  }
+
+  function isCurrentlyNavigating() {
+    const hud = document.getElementById("navHudTop");
+    return !!(hud && hud.style.display !== "none" && hud.offsetParent !== null);
+  }
+
+  // ① 専用「宅配完了」ポップ（横断歩道とは別・押すまでずっと表示）
+  function ensureArrivalPopup() {
+    let modal = document.getElementById("rmArrivalDoneModal");
+    if (modal) return modal;
+
+    modal = document.createElement("div");
+    modal.id = "rmArrivalDoneModal";
+    modal.style.cssText = `
+      position: fixed; inset: 0; z-index: 99995;
+      display: none; align-items: center; justify-content: center;
+      background: rgba(15, 23, 42, 0.35); padding: 20px;
+    `;
+    modal.innerHTML = `
+      <div style="width:100%; max-width:340px; background:#0f172a; color:#fff; border-radius:20px; overflow:hidden; box-shadow:0 20px 40px rgba(0,0,0,0.4); text-align:center;">
+        <div style="padding:26px 20px 20px;">
+          <div style="font-size:44px; line-height:1;">📦</div>
+          <div id="rmArrivalTitle" style="font-size:20px; font-weight:900; margin-top:12px;">目的地付近に到着しました</div>
+          <div id="rmArrivalSub" style="font-size:13px; color:#cbd5e1; margin-top:6px;">配達が終わったら下のボタンを押してください</div>
+        </div>
+        <button type="button" id="rmArrivalConfirmBtn" style="width:100%; border:none; background:#10b981; color:#fff; padding:16px; font-size:16px; font-weight:900; cursor:pointer;">
+          ✓ 宅配完了（押すまで表示）
+        </button>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    modal.querySelector("#rmArrivalConfirmBtn").onclick = () => {
+      modal.style.display = "none";
+      window.markMyDeliveryDone(window.currentActiveDeliveryId || null);
+      window.currentActiveDeliveryId = null;
+      const endBtn = document.getElementById("endNavBtn");
+      if (endBtn) endBtn.click();
+    };
+    return modal;
+  }
+
+  window.showArrivalDonePopup = function (placeName) {
+    const modal = ensureArrivalPopup();
+    modal.querySelector("#rmArrivalSub").textContent = placeName
+      ? `「${placeName}」の配達が完了したら押してください`
+      : "配達が終わったら下のボタンを押してください";
+    modal.style.display = "flex";
+  };
+
+  // ③ 店舗・管理者から転送された新規配達を受け取る（destLat/destLng対応）
+  window.addTransferredDeliveryToMyList = function (order) {
+    const items = loadTodayDeliveries();
+    const id = order.cmdId || order.id || `ord_${Date.now()}`;
+    // 重複防止
+    if (items.some(x => x.id === id)) return;
+
+    const lat = Number(order.destLat ?? order.lat);
+    const lng = Number(order.destLng ?? order.lng);
+    const name = order.destName || order.name || order.buildingName || "転送された配達先";
+
+    const newItem = {
+      id,
+      name,
+      address: order.address || "",
+      lat: Number.isNaN(lat) ? null : lat,
+      lng: Number.isNaN(lng) ? null : lng,
+      receivedAt: getNowTimeStr(),
+      done: false,
+      doneAt: ""
+    };
+    items.unshift(newItem);
+    saveTodayDeliveries(items);
+    window.renderMyDeliveryScreen();
+
+    // 現在ルート案内中じゃなければ自動でルート案内開始
+    if (!isCurrentlyNavigating() && newItem.lat !== null && newItem.lng !== null) {
+      window.currentActiveDeliveryId = newItem.id;
+      if (typeof openRoutePreview === "function") {
+        openRoutePreview(newItem.lat, newItem.lng, newItem.name);
+      } else if (typeof startNavigationTo === "function") {
+        startNavigationTo(newItem.lat, newItem.lng, newItem.name);
+      }
+    }
+  };
+
+  // ② 完了記録（「済み」＋時刻を確実にマイ宅配へ追加）
+  window.markMyDeliveryDone = function (id, fallbackLabel) {
+    const items = loadTodayDeliveries();
+    let target = id ? items.find(x => x.id === id) : items.find(x => !x.done);
+
+    if (target) {
+      target.done = true;
+      target.doneAt = getNowTimeStr();
+    } else {
+      // リストに無い通常の配達（検索→ナビ完了など）も当日の「済み」として記録する
+      const label = fallbackLabel || (typeof navDestination !== "undefined" && navDestination && navDestination.name) || "配達先";
+      items.unshift({
+        id: `done_${Date.now()}`,
+        name: label,
+        address: "",
+        lat: null,
+        lng: null,
+        receivedAt: getNowTimeStr(),
+        done: true,
+        doneAt: getNowTimeStr()
+      });
+    }
+    saveTodayDeliveries(items);
+    window.renderMyDeliveryScreen();
+  };
+
+  // 下部の「✓ 宅配完了」ボタン（#rmNavCompleteBtn）や「ナビ終了」に連動
+  document.addEventListener("click", (e) => {
+    const doneBtn = e.target && e.target.closest("#rmNavCompleteBtn");
+    if (doneBtn) {
+      window.markMyDeliveryDone(window.currentActiveDeliveryId || null);
+      window.currentActiveDeliveryId = null;
+      return;
+    }
+  });
+
+  // 画面描画
+  window.renderMyDeliveryScreen = function () {
+    const overlay = document.getElementById("rmMyDeliveryOverlay");
+    if (!overlay) return;
+
+    const items = loadTodayDeliveries();
+    const doneCount = items.filter(x => x.done).length;
+
+    overlay.querySelector("#rmMdStaffName").textContent = getLoggedInStaffName();
+    overlay.querySelector("#rmMdDateLabel").textContent = `本日 (${getTodayStr()})`;
+    overlay.querySelector("#rmMdDoneCount").textContent = `${doneCount}`;
+    overlay.querySelector("#rmMdTotalCount").textContent = `${items.length}`;
+
+    const listEl = overlay.querySelector("#rmMdList");
+    if (items.length === 0) {
+      listEl.innerHTML = `<div style="text-align:center; color:#64748b; padding:24px 0; font-size:13px;">本日の配達はまだありません</div>`;
+      return;
+    }
+
+    listEl.innerHTML = items.map(it => `
+      <div class="rm-md-item ${it.done ? "is-done" : ""}">
+        <div style="flex:1; min-width:0;">
+          <div class="rm-md-item-title">${it.name}</div>
+          <div class="rm-md-item-sub">${it.address || "本日の配達"} ・ ${it.receivedAt}</div>
+        </div>
+        <div style="text-align:right; flex-shrink:0;">
+          ${it.done
+            ? `<span class="rm-md-badge-done">済み</span><div class="rm-md-time">${it.doneAt}</div>`
+            : `<button type="button" class="rm-md-btn-done" data-done-id="${it.id}">完了</button>`}
+        </div>
+      </div>
+    `).join("");
+
+    listEl.querySelectorAll("[data-done-id]").forEach(b => {
+      b.onclick = () => window.markMyDeliveryDone(b.getAttribute("data-done-id"));
+    });
+  };
+
+  function ensureOverlay() {
+    let ov = document.getElementById("rmMyDeliveryOverlay");
+    if (ov) return ov;
+
+    if (!document.getElementById("rmMyDeliveryStyle")) {
+      const style = document.createElement("style");
+      style.id = "rmMyDeliveryStyle";
+      style.textContent = `
+        #rmMyDeliveryOverlay {
+          position: fixed; inset: 0; background: #f8fafc; color: #0f172a;
+          z-index: 99985; display: none; flex-direction: column;
+        }
+        #rmMyDeliveryOverlay.open { display: flex; }
+        .rm-md-header {
+          display: flex; justify-content: space-between; align-items: center;
+          padding: 14px 16px; background: #fff; border-bottom: 1px solid #e2e8f0;
+          font-weight: 800; font-size: 16px;
+        }
+        .rm-md-hero {
+          background: #0f172a; color: #fff; border-radius: 14px;
+          padding: 16px; margin: 12px 16px;
+        }
+        .rm-md-list { flex: 1; overflow-y: auto; padding: 0 16px 24px; }
+        .rm-md-item {
+          display: flex; align-items: center; gap: 10px;
+          background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;
+          padding: 12px 14px; margin-bottom: 8px;
+        }
+        .rm-md-item.is-done { opacity: 0.78; background: #f1f5f9; }
+        .rm-md-item-title { font-weight: 800; font-size: 14px; color: #0f172a; }
+        .rm-md-item-sub { font-size: 12px; color: #64748b; margin-top: 2px; }
+        .rm-md-badge-done {
+          display: inline-block; background: #dcfce7; color: #15803d;
+          font-weight: 800; font-size: 12px; padding: 3px 8px; border-radius: 999px;
+        }
+        .rm-md-time { font-size: 11px; color: #64748b; margin-top: 2px; }
+        .rm-md-btn-done {
+          background: #0284c7; color: #fff; border: none; border-radius: 8px;
+          padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    ov = document.createElement("div");
+    ov.id = "rmMyDeliveryOverlay";
+    ov.innerHTML = `
+      <div class="rm-md-header">
+        <span>マイ宅配（本日記録）</span>
+        <button type="button" id="rmMdCloseBtn" style="background:none;border:none;color:#0284c7;font-size:18px;font-weight:800;cursor:pointer;">✕</button>
+      </div>
+      <div class="rm-md-hero">
+        <div style="font-size:12px;color:#cbd5e1;">ログイン中：<strong id="rmMdStaffName" style="color:#fff;">-</strong></div>
+        <div id="rmMdDateLabel" style="font-size:13px;margin-top:6px;">本日</div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;">
+          <div><span id="rmMdDoneCount" style="font-size:32px;font-weight:900;color:#2dd4bf;">0</span> <span style="font-size:14px;">件完了</span></div>
+          <div style="font-size:12px;color:#cbd5e1;">本日の合計 <span id="rmMdTotalCount">0</span> 件（0時自動リセット）</div>
+        </div>
+      </div>
+      <div class="rm-md-list" id="rmMdList"></div>
+    `;
+    document.body.appendChild(ov);
+    ov.querySelector("#rmMdCloseBtn").onclick = () => ov.classList.remove("open");
+    return ov;
+  }
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target && e.target.closest("#mySpotsBtn, button, div, a, span");
+    if (!btn) return;
+    const text = (btn.textContent || "").trim();
+    const isRecordTab = text === "記録" && btn.closest("nav, footer, [class*='tab'], [class*='bottom']");
+
+    if (btn.id === "mySpotsBtn" || text === "マイ宅配" || isRecordTab) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      const ov = ensureOverlay();
+      window.renderMyDeliveryScreen();
+      ov.classList.add("open");
+    }
+  }, true);
+})();
+
 
 
 
