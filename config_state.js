@@ -1728,8 +1728,23 @@
   }
 
  function applyMapTheme() {
-    const isNavigating = document.body.classList.contains("nav-active");
-    const useNight = mapThemeMode === "night" || (mapThemeMode === "auto" && isNavigating);
+    const navHud = document.getElementById("navHudTop");
+    const trulyNavigating =
+      (typeof isNavigating !== "undefined" && Boolean(isNavigating)) ||
+      Boolean(navHud && navHud.style.display !== "none" && navHud.offsetParent !== null);
+
+    if (!trulyNavigating && document.body.classList.contains("nav-active")) {
+      document.body.classList.remove("nav-active");
+    }
+
+    // ★ 現在時刻で昼夜を自動判定（17時〜翌6時を「夜」とする）
+    const hour = new Date().getHours();
+    const isNightTime = hour >= 17 || hour < 6;
+
+    const useNight =
+      mapThemeMode === "night" ||
+      (mapThemeMode === "auto" && isNightTime);
+
     document.body.classList.toggle("map-theme-night", useNight);
 
     if (typeof map !== "undefined" && map && map.isStyleLoaded()) {
@@ -1747,7 +1762,6 @@
       }
     }
   }
-
   /* =========================================================
      ピン・配達リスト・建物・付箋・標識 確実削除エンジン
      ========================================================= */
