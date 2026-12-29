@@ -4749,7 +4749,7 @@ let continuousRegCount = 0;
     modal.style.display = "flex";
   };
 
-  // ③ 店舗・管理者から転送された新規配達を受け取る（destLat/destLng対応）
+    // ③ 店舗・管理者から転送された新規配達を受け取る（destLat/destLng＋配達時間対応）
   window.addTransferredDeliveryToMyList = function (order) {
     const items = loadTodayDeliveries();
     const id = order.cmdId || order.id || `ord_${Date.now()}`;
@@ -4759,11 +4759,13 @@ let continuousRegCount = 0;
     const lat = Number(order.destLat ?? order.lat);
     const lng = Number(order.destLng ?? order.lng);
     const name = order.destName || order.name || order.buildingName || "転送された配達先";
+    const deliveryTime = order.deliveryTime || "";
 
     const newItem = {
       id,
       name,
       address: order.address || "",
+      deliveryTime,
       lat: Number.isNaN(lat) ? null : lat,
       lng: Number.isNaN(lng) ? null : lng,
       receivedAt: getNowTimeStr(),
@@ -4800,6 +4802,7 @@ let continuousRegCount = 0;
         id: `done_${Date.now()}`,
         name: label,
         address: "",
+        deliveryTime: "",
         lat: null,
         lng: null,
         receivedAt: getNowTimeStr(),
