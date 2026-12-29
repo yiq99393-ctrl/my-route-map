@@ -5021,7 +5021,7 @@ let continuousRegCount = 0;
     return _origMarkDone(id, realName);
   };
 
-    // ★ QRコード読み込み強化（104ピザ等の GoogleマップURL ?q= を正確に日本語デコード）
+      // ★ QRコード読み込み強化（URLデコード → 住宅地図の建物名/番地を最優先ヒット）
   if (typeof handleQrData === "function") {
     const _origHandleQr = handleQrData;
     window.handleQrData = function (rawText) {
@@ -5054,11 +5054,27 @@ let continuousRegCount = 0;
         }
       }
 
-      // 3) 住所そのまま（例: 北海道倶知安町南4条東2丁目3-64）を記憶して検索へ渡す
       const compact = text.replace(/\r?\n/g, " ").trim();
       window._lastNavLabel = compact;
       window._lastNavAddress = compact;
       if (typeof stopQrScan === "function") stopQrScan();
+
+      // 3) まず登録済みの「住宅地図」で探す（全文 → 番地だけ抽出 例: 208-25）
+      if (typeof searchJutakuBuildings === "function" && typeof jumpToJutakuBuilding === "function") {
+        let jMatches = searchJutakuBuildings(compact);
+        if (jMatches.length === 0) {
+          const banchiOnly = compact.match(/(\d+(?:-\d+)+)/);
+          if (banchiOnly && banchiOnly[1]) {
+            jMatches = searchJutakuBuildings(banchiOnly[1]);
+          }
+        }
+        if (jMatches.length > 0) {
+          jumpToJutakuBuilding(jMatches[0]);
+          return;
+        }
+      }
+
+      // 4) 住宅地図に無い場合だけ通常の住所検索へ渡す
       if (typeof executeSearch === "function") {
         executeSearch(compact, false);
       } else {
