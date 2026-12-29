@@ -4971,7 +4971,98 @@ let continuousRegCount = 0;
   }, true);
 })();
 
+  // ★ 直近のナビ先（建物名・住所）を記憶して、完了時に必ず「配達先」ではなく実名で記録する
+  window._lastNavLabel = "";
+  window._lastNavAddress = "";
 
+  if (typeof openRoutePreview === "function") {
+    const _origPreview = openRoutePreview;
+    window.openRoutePreview = function (lat, lng, name, ...rest) {
+      if (name) {
+        window._lastNavLabel = String(name).trim();
+        window._lastNavAddress = String(name).trim();
+      }
+      return _origPreview.call(this, lat, lng, name, ...rest);
+    };
+  }
 
+  // ★ 警告ポップ（止まれ・横断歩道・速度超過）の閉じるボタンに「宅配完了」を出させないガード
+  setInterval(() => {
+    const warnClose = document.getElementById("centerWarningCloseBtn");
+    if (warnClose && warnClose.textContent.includes("宅配完了")) {
+      warnClose.textContent = "閉じる";
+      warnClose.style.background = "";
+    }
+  }, 200);
+
+  // ★ 下部「✓ 宅配完了」ボタンを押したときに、実名・住所付きでマイ宅配へ記録
+  const _origMarkDone = window.markMyDeliveryDone;
+  window.markMyDeliveryDone = function (id, fallbackLabel) {
+    const realName =
+      fallbackLabel ||
+      (typeof navDestination !== "undefined" && navDestination && navDestination.name) ||
+      window._lastNavLabel ||
+      (typeof lastSearchedAddress !== "undefined" && lastSearchedAddress) ||
+      "配達先";
+    return _origMarkDone(id, realName);
+  };
+
+  // ★ QRコード読み込みを強化（座標 / 番地抽出 / 英語⇄カタカナ）
+  if (typeof handleQrData === "function") {
+    const _origHandleQr = handleQrData;
+    window.handleQrData = function (rawText) {
+      const text = String(rawText || "").trim();
+      if (!text) return;
+
+      // 1) GoogleマップのURLやカッコ付き座標から緯度・経度を抽出
+      const cleaned = text.replace(/[（）\(\)［］\[\]]/g, " ");
+      const coord = cleaned.match(/(-?\d{1,2}\.\d{3,})\s*[,、\s]\s*(-?\d{1,3}\.\d{3,})/);
+      if (coord) {
+        const lat = parseFloat(coord[1]);
+        const lng = parseFloat(coord[2]);
+        if (!isNaN(lat) && !isNaN(lng)) {
+          window._lastNavLabel = `QR座標 (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+          if (typeof map !== "undefined" && map) map.flyTo({ center: [lng, lat], zoom: 18, duration: 500 });
+          if (typeof setTargetFlag === "function") setTargetFlag(lat, lng, window._lastNavLabel, true);
+          if (typeof stopQrScan === "function") stopQrScan();
+          return;
+        }
+      }
+
+      // 2) 改行や余計な記号を整理して、検索処理（番地自動抽出＋英語⇄カタカナ対応）へ渡す
+      const compact = text.replace(/\r?\n/g, " ").trim();
+      window._lastNavLabel = compact;
+      if (typeof stopQrScan === "function") stopQrScan();
+      if (typeof executeSearch === "function") {
+        executeSearch(compact, false);
+      } else {
+        _origHandleQr(text);
+      }
+    };
+  }
+
+  // ★ ナビ中に目的地から35m以内に入ったら、自動消去されない専用の「宅配完了」ポップを出す
+  let _arrivalPopupShownFor = "";
+  setInterval(() => {
+    if (typeof isNavigating === "undefined" || !isNavigating) {
+      _arrivalPopupShownFor = "";
+      return;
+    }
+    if (typeof navDestination === "undefined" || !navDestination || typeof userPos === "undefined" || !userPos) return;
+
+    const destKey = `${navDestination.lat}_${navDestination.lng}`;
+    if (_arrivalPopupShownFor === destKey) return;
+
+    const dLat = (navDestination.lat - userPos.lat) * 111320;
+    const dLng = (navDestination.lng - userPos.lng) * 111320 * Math.cos((userPos.lat * Math.PI) / 180);
+    const distM = Math.hypot(dLat, dLng);
+
+    if (distM <= 35) {
+      _arrivalPopupShownFor = destKey;
+      // 既存の警告ポップが出ていたら閉じて、専用ポップだけを押すまで表示
+      if (typeof hideCenterWarning === "function") hideCenterWarning();
+      window.showArrivalDonePopup(navDestination.name || window._lastNavLabel || "");
+    }
+  }, 1000);
 
   
