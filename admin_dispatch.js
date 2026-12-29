@@ -100,10 +100,15 @@
      renderLiveStaffMarkers();
    }
 
-      async function sendRouteTransferToStaff(targetStaffCode, destLat, destLng, destName) {
+         async function sendRouteTransferToStaff(targetStaffCode, destLat, destLng, destName) {
      const st = liveStaffLocations.find(s => s.staffCode === targetStaffCode);
      const staffLabel = st ? st.staffName : targetStaffCode;
      resetAdminPickButtonsUI();
+
+     // ★ 配達時間の入力（キャンセルで転送中止、空欄のままOKでも送信可）
+     const inputTime = prompt(`「${destName}」の配達時間（任意）\n例：18:30 / 19:00頃 / 至急\n※空欄のままOKでも送信できます`, "");
+     if (inputTime === null) return;
+     const deliveryTime = inputTime.trim();
 
      const statusEl = document.getElementById("adminTransferStatusText");
      statusEl.textContent = `📡 ${staffLabel}さんへ「${destName}」を転送中です...`;
@@ -116,6 +121,7 @@
        destLat,
        destLng,
        destName,
+       deliveryTime,
        ts: Date.now()
      };
 
@@ -130,13 +136,14 @@
          updateAdminWatchedStaffView(true);
        }
 
-       statusEl.textContent = `✅ ${staffLabel}さんへ「${destName}」を転送しました`;
+       const timeLabel = deliveryTime ? `（時間：${deliveryTime}）` : "";
+       statusEl.textContent = `✅ ${staffLabel}さんへ「${destName}」${timeLabel}を転送しました`;
        setTimeout(() => { statusEl.style.display = "none"; }, 5000);
      } catch (e) {
        statusEl.textContent = "⚠️ 転送に失敗しました。通信を確認してください";
      }
    }
-
+   
    async function updateAdminWatchedStaffView(fitMap = false) {
      if (!watchedStaffCode || !map) return;
      const st = liveStaffLocations.find(s => s.staffCode === watchedStaffCode);
