@@ -5021,14 +5021,25 @@ let continuousRegCount = 0;
     return _origMarkDone(id, realName);
   };
 
-  // ★ QRコード読み込みを強化（座標 / 番地抽出 / 英語⇄カタカナ）
+    // ★ QRコード読み込み強化（104ピザ等の GoogleマップURL ?q= を正確に日本語デコード）
   if (typeof handleQrData === "function") {
     const _origHandleQr = handleQrData;
     window.handleQrData = function (rawText) {
-      const text = String(rawText || "").trim();
+      let text = String(rawText || "").trim();
       if (!text) return;
 
-      // 1) GoogleマップのURLやカッコ付き座標から緯度・経度を抽出
+      // 1) GoogleマップURL（?q=...）なら、q= の中身だけを取り出して日本語デコード
+      try {
+        if (/^https?:\/\//i.test(text)) {
+          const u = new URL(text);
+          const qParam = u.searchParams.get("q") || u.searchParams.get("query");
+          if (qParam) {
+            text = decodeURIComponent(qParam).replace(/\+/g, " ").trim();
+          }
+        }
+      } catch (e) {}
+
+      // 2) 緯度・経度が含まれている場合はその座標へ即ピン移動
       const cleaned = text.replace(/[（）\(\)［］\[\]]/g, " ");
       const coord = cleaned.match(/(-?\d{1,2}\.\d{3,})\s*[,、\s]\s*(-?\d{1,3}\.\d{3,})/);
       if (coord) {
@@ -5043,14 +5054,15 @@ let continuousRegCount = 0;
         }
       }
 
-      // 2) 改行や余計な記号を整理して、検索処理（番地自動抽出＋英語⇄カタカナ対応）へ渡す
+      // 3) 住所そのまま（例: 北海道倶知安町南4条東2丁目3-64）を記憶して検索へ渡す
       const compact = text.replace(/\r?\n/g, " ").trim();
       window._lastNavLabel = compact;
+      window._lastNavAddress = compact;
       if (typeof stopQrScan === "function") stopQrScan();
       if (typeof executeSearch === "function") {
         executeSearch(compact, false);
       } else {
-        _origHandleQr(text);
+        _origHandleQr(compact);
       }
     };
   }
