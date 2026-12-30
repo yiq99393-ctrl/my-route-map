@@ -284,6 +284,16 @@
        currentStaffCode = code;
        isStoreMode = Boolean(STAFF_LIST[code].isStore);
        isAdminMode = Boolean(STAFF_LIST[code].isAdmin) && !isStoreMode;
+       if (STAFF_LIST[code]) {
+  currentUser = STAFF_LIST[code].name;
+  currentStaffCode = code;
+  isStoreMode = Boolean(STAFF_LIST[code].isStore);
+  isAdminMode = Boolean(STAFF_LIST[code].isAdmin) && !isStoreMode;
+
+  if (isStoreMode) {
+    window.location.href = "dispatch.html";
+    return;
+  }
        knownCompletedPinIds = null;
        knownActivePinIds = null;
        knownAdhocCompleteIds = null;
