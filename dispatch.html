@@ -77,14 +77,14 @@
   <!-- 右側：指令センター 4分割パネル（40%） -->
   <aside class="w-[40%] h-full flex flex-col border-l-2 border-slate-700 bg-slate-900">
     <!-- ヘッダー -->
-    <header class="px-4 py-3 bg-slate-800/90 border-b border-slate-700 flex items-center justify-between shrink-0">
-      <div class="flex items-center gap-2">
-        <span class="text-lg">📡</span>
-        <h1 class="text-sm font-extrabold tracking-wide text-white">配達指令センター</h1>
+    <header class="px-4 py-3 bg-slate-800/90 border-b border-slate-700 flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="text-lg shrink-0">📡</span>
+        <h1 class="text-sm font-extrabold tracking-wide text-white whitespace-nowrap truncate">配達指令センター</h1>
       </div>
-      <div class="flex items-center gap-3 text-xs">
-        <span id="liveSummary" class="text-slate-300 font-semibold">稼働 0名</span>
-        <span id="clockText" class="font-mono font-bold text-sky-300 bg-slate-950/70 px-2.5 py-1 rounded-md border border-slate-700">--:--</span>
+      <div class="flex items-center gap-2.5 text-xs shrink-0">
+        <span id="liveSummary" class="text-slate-300 font-semibold whitespace-nowrap">稼働 0名</span>
+        <span id="clockText" class="font-mono font-bold text-sky-300 bg-slate-950/70 px-2.5 py-1 rounded-md border border-slate-700 whitespace-nowrap">--:--</span>
       </div>
     </header>
 
@@ -96,7 +96,40 @@
 
   <script>
     // =========================================================================
-    // 2. Firebase Realtime Database 接続設定
+    // 1. 地図の初期化 & マーカー管理変数
+    // =========================================================================
+    const staffMarkers = new Map();
+    let searchMarker = null;
+
+    const map = new maplibregl.Map({
+      container: "map",
+      style: {
+        version: 8,
+        sources: {
+          gsi: {
+            type: "raster",
+            // OpenStreetMapのブロックを避け、日本で確実に高速表示される国土地理院タイルを使用
+            tiles: ["https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png"],
+            tileSize: 256,
+            attribution: "地理院タイル"
+          }
+        },
+        layers: [
+          {
+            id: "gsi-tiles",
+            type: "raster",
+            source: "gsi",
+            minzoom: 0,
+            maxzoom: 18
+          }
+        ]
+      },
+      center: [140.758, 42.902], // 倶知安周辺
+      zoom: 13
+    });
+    map.addControl(new maplibregl.NavigationControl(), "bottom-right");
+    map.on("load", () => map.resize());
+    window.addEventListener("resize", () => map.resize());
     // =========================================================================
     const FIREBASE_DB_URL = "https://route-memo-364d5-default-rtdb.asia-southeast1.firebasedatabase.app";
     let staffData = [];
