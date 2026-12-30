@@ -41,10 +41,10 @@
     }
   </style>
 </head>
-<body class="flex h-screen w-screen overflow-hidden bg-slate-50 text-slate-900">
+<body class="flex flex-col lg:flex-row h-screen w-screen overflow-hidden bg-slate-50 text-slate-900">
 
-  <!-- 左側：地図エリア（70%に拡大） -->
-  <main class="relative w-[70%] h-full bg-slate-100">
+  <!-- 左側（スマホ時は上側）：地図エリア -->
+  <main class="relative w-full h-[55%] lg:w-[70%] lg:h-full bg-slate-900">
     <!-- 地図本体 -->
     <div id="map" class="w-full h-full"></div>
 
@@ -82,11 +82,14 @@
       <span class="flex items-center gap-1.5 font-semibold"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>稼働中</span>
       <span class="flex items-center gap-1.5 font-semibold"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>配達中</span>
       <span class="flex items-center gap-1.5 font-semibold"><span class="w-2.5 h-2.5 rounded-full bg-slate-400 inline-block"></span>待機</span>
+      <button id="satelliteToggleBtn" type="button" class="ml-1 px-2 py-0.5 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] transition">
+        🛰️ 航空写真
+      </button>
     </div>
   </main>
 
-  <!-- 右側：スタッフ＆配達リスト（30%・白ベース） -->
-  <aside class="w-[30%] h-full flex flex-col border-l border-slate-300 bg-white shadow-sm">
+  <!-- 右側（スマホ時は下側）：スタッフ＆配達リスト（白ベース） -->
+  <aside class="w-full h-[45%] lg:w-[30%] lg:h-full flex flex-col border-t lg:border-t-0 lg:border-l border-slate-300 bg-white shadow-sm">
     <!-- ヘッダー -->
     <header class="px-3 py-2.5 bg-white border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
       <div class="flex items-center gap-1.5 min-w-0">
@@ -125,40 +128,131 @@
 
   <script>
     // =========================================================================
-    // 1. 地図の初期化 & マーカー管理変数
+    // 1. 地図の初期化 & マーカー管理変数（ui_init.js と同じ構成）
     // =========================================================================
+    const ERASER_BG_COLOR = "#f2efe9";
+    const MAP_BUILDING_FILL_COLOR = "#d9d0c9";
+    const MAP_BUILDING_LINE_COLOR = "#c0b4ab";
     const staffMarkers = new Map();
     const memoMarkers = [];
     let searchMarker = null;
+    let isSatelliteMode = false;
 
     const map = new maplibregl.Map({
       container: "map",
       style: {
         version: 8,
         sources: {
-          gsi: {
+          osm: {
             type: "raster",
-            // ルートメモと同じ日本の標準地図（国土地理院タイル）を使用
-            tiles: ["https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png"],
+            tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
             tileSize: 256,
-            attribution: "地理院タイル"
+            attribution: "© OpenStreetMap"
           }
         },
-        layers: [
-          {
-            id: "gsi-tiles",
-            type: "raster",
-            source: "gsi",
-            minzoom: 0,
-            maxzoom: 18
-          }
-        ]
+        layers: [{ id: "osm", type: "raster", source: "osm" }]
       },
       center: [140.758, 42.902], // 倶知安周辺
-      zoom: 14
+      zoom: 15,
+      pitch: 0
     });
     map.addControl(new maplibregl.NavigationControl(), "bottom-right");
-    map.on("load", () => map.resize());
+
+    map.on("load", () => {
+      // 航空写真ソース＆レイヤー（初期は非表示）
+      map.addSource("satellite", {
+        type: "raster",
+        tiles: ["https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg"],
+        tileSize: 256,
+        maxzoom: 18,
+        attribution: "© 国土地理院"
+      });
+      map.addLayer({
+        id: "satellite",
+        type: "raster",
+        source: "satellite",
+        layout: { visibility: "none" }
+      });
+
+      // 消した道路・建物（背景色で塗りつぶし）
+      map.addSource("custom-erasers", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] }
+      });
+      map.addLayer({
+        id: "custom-erasers-fill",
+        type: "fill",
+        source: "custom-erasers",
+        paint: { "fill-color": ERASER_BG_COLOR, "fill-opacity": 1.0 }
+      });
+
+      // カスタム道路（OpenStreetMap白道路と同色：白塗り＋グレー縁取り）
+      map.addSource("custom-roads", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] }
+      });
+      map.addLayer({
+        id: "custom-roads-casing",
+        type: "line",
+        source: "custom-roads",
+        layout: { "line-join": "round", "line-cap": "butt" },
+        paint: {
+          "line-color": "#c8c4bc",
+          "line-width": ["interpolate", ["exponential", 2], ["zoom"], 13, 3, 15, 7, 17, 15, 19, 32]
+        }
+      });
+      map.addLayer({
+        id: "custom-roads-fill",
+        type: "line",
+        source: "custom-roads",
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: {
+          "line-color": "#ffffff",
+          "line-width": ["interpolate", ["exponential", 2], ["zoom"], 13, 1.8, 15, 5, 17, 12, 19, 27]
+        }
+      });
+
+      // カスタム建物（地図上の建物と同じ色・質感）
+      map.addSource("custom-buildings", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] }
+      });
+      map.addLayer({
+        id: "custom-buildings-fill",
+        type: "fill",
+        source: "custom-buildings",
+        paint: {
+          "fill-color": ["coalesce", ["get", "color"], MAP_BUILDING_FILL_COLOR],
+          "fill-opacity": 0.96
+        }
+      });
+      map.addLayer({
+        id: "custom-buildings-line",
+        type: "line",
+        source: "custom-buildings",
+        paint: {
+          "line-color": ["coalesce", ["get", "lineColor"], MAP_BUILDING_LINE_COLOR],
+          "line-width": 1.2
+        }
+      });
+
+      map.resize();
+    });
+
+    document.getElementById("satelliteToggleBtn").addEventListener("click", () => {
+      isSatelliteMode = !isSatelliteMode;
+      const btn = document.getElementById("satelliteToggleBtn");
+      btn.className = isSatelliteMode
+        ? "ml-1 px-2 py-0.5 rounded-lg border border-teal-600 bg-teal-600 text-white font-bold text-[11px] transition"
+        : "ml-1 px-2 py-0.5 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] transition";
+      if (map.getLayer("satellite")) {
+        map.setLayoutProperty("satellite", "visibility", isSatelliteMode ? "visible" : "none");
+      }
+      if (map.getLayer("custom-erasers-fill")) {
+        map.setLayoutProperty("custom-erasers-fill", "visibility", isSatelliteMode ? "none" : "visible");
+      }
+    });
+
     window.addEventListener("resize", () => map.resize());
 
     // =========================================================================
@@ -167,7 +261,7 @@
     const FIREBASE_DB_URL = "https://route-memo-364d5-default-rtdb.asia-southeast1.firebasedatabase.app";
     let staffData = [];
 
-    // ルートメモ側のピン・付箋・注意ポイントを地図に反映
+    // ルートメモ側のピン・付箋・注意ポイント・建物・道路・消しゴムを地図に反映
     function syncRouteMemoMapData(rawData) {
       if (!rawData || typeof rawData !== "object") return;
       // 既存マーカーをクリア
@@ -177,6 +271,9 @@
 
       const annotations = rawData.mapAnnotations || rawData.annotations || null;
       const savedPins = rawData.savedPins || rawData.pins || null;
+      const eraserFeatures = [];
+      const roadFeatures = [];
+      const buildingFeatures = [];
 
       const addMemoPin = (lat, lng, label, color) => {
         if (isNaN(lat) || isNaN(lng)) return;
@@ -200,8 +297,36 @@
           } else if (a.type === "stamp") {
             const txt = a.kind === "stop" ? "🛑止まれ" : a.kind === "crosswalk" ? "🚸横断" : (a.cautionText || "⚠️注意");
             addMemoPin(Number(a.lat), Number(a.lng), txt, "#ef4444");
+          } else if (a.type === "road" && Array.isArray(a.coords) && a.coords.length >= 2) {
+            roadFeatures.push({
+              type: "Feature",
+              properties: {},
+              geometry: { type: "LineString", coordinates: a.coords }
+            });
+          } else if ((a.type === "building" || a.type === "eraser") && Array.isArray(a.coords)) {
+            const isDefault = !a.color || a.color === MAP_BUILDING_FILL_COLOR || String(a.color).toLowerCase() === "#3b82f6";
+            const feat = {
+              type: "Feature",
+              properties: {
+                color: a.type === "eraser" ? ERASER_BG_COLOR : (isDefault ? MAP_BUILDING_FILL_COLOR : a.color),
+                lineColor: a.type === "eraser" ? ERASER_BG_COLOR : (isDefault ? MAP_BUILDING_LINE_COLOR : a.color)
+              },
+              geometry: { type: "Polygon", coordinates: [a.coords] }
+            };
+            if (a.type === "eraser") eraserFeatures.push(feat);
+            else buildingFeatures.push(feat);
           }
         });
+      }
+
+      if (map.getSource("custom-erasers")) {
+        map.getSource("custom-erasers").setData({ type: "FeatureCollection", features: eraserFeatures });
+      }
+      if (map.getSource("custom-roads")) {
+        map.getSource("custom-roads").setData({ type: "FeatureCollection", features: roadFeatures });
+      }
+      if (map.getSource("custom-buildings")) {
+        map.getSource("custom-buildings").setData({ type: "FeatureCollection", features: buildingFeatures });
       }
 
       if (savedPins) {
