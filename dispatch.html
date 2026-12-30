@@ -14,7 +14,7 @@
   <!-- Google Fonts: Inter -->
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <style>
-    /* 画面全体のスクロールを禁止し、横画面にピタッと収める */
+    /* 画面全体のスクロールを禁止し、横並びにピタッと収める */
     html, body {
       margin: 0;
       padding: 0;
@@ -27,7 +27,7 @@
     }
     /* スクロールバーの見た目をスッキリさせる（ライトテーマ用） */
     .thin-scroll::-webkit-scrollbar {
-      width: 6px;
+      width: 5px;
     }
     .thin-scroll::-webkit-scrollbar-track {
       background: #f1f5f9;
@@ -41,10 +41,10 @@
     }
   </style>
 </head>
-<body class="flex flex-col lg:flex-row h-screen w-screen overflow-hidden bg-slate-50 text-slate-900">
+<body class="flex flex-row h-screen w-screen overflow-hidden bg-slate-50 text-slate-900">
 
-  <!-- 左側（スマホ時は上側）：地図エリア -->
-  <main class="relative w-full h-[55%] lg:w-[70%] lg:h-full bg-slate-900">
+  <!-- 左側：地図エリア（常に横並びで左） -->
+  <main class="relative w-[65%] sm:w-[68%] lg:w-[70%] h-full bg-slate-900">
     <!-- 地図本体 -->
     <div id="map" class="w-full h-full"></div>
 
@@ -55,20 +55,20 @@
           id="searchInput"
           type="text"
           placeholder="住所・建物名・座標を検索"
-          class="flex-1 bg-transparent px-2.5 py-1.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none min-w-0"
+          class="flex-1 bg-transparent px-2 py-1.5 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none min-w-0"
         />
         <button
           id="qrScanBtn"
           type="button"
           title="QRコード読み取り"
-          class="bg-slate-100 hover:bg-slate-200 active:scale-95 transition text-slate-700 font-bold text-xs px-2.5 py-1.5 rounded-lg border border-slate-300 shrink-0 flex items-center gap-1"
+          class="bg-slate-100 hover:bg-slate-200 active:scale-95 transition text-slate-700 font-bold text-xs px-2 py-1.5 rounded-lg border border-slate-300 shrink-0 flex items-center gap-1"
         >
           <span>📷</span>
           <span class="hidden sm:inline">QR</span>
         </button>
         <button
           type="submit"
-          class="bg-teal-600 hover:bg-teal-500 active:scale-95 transition text-white font-bold text-sm px-3.5 py-1.5 rounded-lg shrink-0"
+          class="bg-teal-600 hover:bg-teal-500 active:scale-95 transition text-white font-bold text-xs sm:text-sm px-2.5 sm:px-3.5 py-1.5 rounded-lg shrink-0"
         >
           検索
         </button>
@@ -78,32 +78,32 @@
     </div>
 
     <!-- 左下：ステータス表示（簡易・白ベース） -->
-    <div class="absolute bottom-3 left-3 z-10 bg-white/95 backdrop-blur border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-700 shadow-md flex items-center gap-3">
-      <span class="flex items-center gap-1.5 font-semibold"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>稼働中</span>
-      <span class="flex items-center gap-1.5 font-semibold"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>配達中</span>
-      <span class="flex items-center gap-1.5 font-semibold"><span class="w-2.5 h-2.5 rounded-full bg-slate-400 inline-block"></span>待機</span>
-      <button id="satelliteToggleBtn" type="button" class="ml-1 px-2 py-0.5 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] transition">
+    <div class="absolute bottom-3 left-3 z-10 bg-white/95 backdrop-blur border border-slate-300 rounded-xl px-2.5 py-1.5 text-[11px] sm:text-xs text-slate-700 shadow-md flex flex-wrap items-center gap-2 sm:gap-3">
+      <span class="flex items-center gap-1 font-semibold"><span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>稼働中</span>
+      <span class="flex items-center gap-1 font-semibold"><span class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span>配達中</span>
+      <span class="flex items-center gap-1 font-semibold"><span class="w-2 h-2 rounded-full bg-slate-400 inline-block"></span>待機</span>
+      <button id="satelliteToggleBtn" type="button" class="px-2 py-0.5 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] sm:text-[11px] transition">
         🛰️ 航空写真
       </button>
     </div>
   </main>
 
-  <!-- 右側（スマホ時は下側）：スタッフ＆配達リスト（白ベース） -->
-  <aside class="w-full h-[45%] lg:w-[30%] lg:h-full flex flex-col border-t lg:border-t-0 lg:border-l border-slate-300 bg-white shadow-sm">
+  <!-- 右側：スタッフ＆配達リスト（常に横並びで右・白ベース） -->
+  <aside class="w-[35%] sm:w-[32%] lg:w-[30%] h-full flex flex-col border-l border-slate-300 bg-white shadow-sm">
     <!-- ヘッダー -->
-    <header class="px-3 py-2.5 bg-white border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
-      <div class="flex items-center gap-1.5 min-w-0">
-        <span class="text-base shrink-0">🗺️</span>
-        <h1 class="text-sm font-extrabold tracking-tight text-slate-900 whitespace-nowrap truncate">ルートメモ 店舗</h1>
+    <header class="px-2 sm:px-3 py-2 bg-white border-b border-slate-200 flex items-center justify-between gap-1 shrink-0">
+      <div class="flex items-center gap-1 min-w-0">
+        <span class="text-sm sm:text-base shrink-0">🗺️</span>
+        <h1 class="text-[11px] sm:text-sm font-extrabold tracking-tight text-slate-900 whitespace-nowrap truncate">ルートメモ 店舗</h1>
       </div>
-      <div class="flex items-center gap-2 text-xs shrink-0">
+      <div class="flex items-center gap-1 sm:gap-2 text-[10px] sm:text-xs shrink-0">
         <span id="liveSummary" class="text-slate-600 font-bold whitespace-nowrap">稼働 0名</span>
-        <span id="clockText" class="font-mono font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded border border-teal-200 whitespace-nowrap">--:--</span>
+        <span id="clockText" class="hidden sm:inline font-mono font-bold text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded border border-teal-200 whitespace-nowrap">--:--</span>
       </div>
     </header>
 
     <!-- 縦4分割のスタッフ＆配達リスト -->
-    <div id="staffSlots" class="flex-1 flex flex-col gap-2 p-2 overflow-y-auto thin-scroll min-h-0 bg-slate-50">
+    <div id="staffSlots" class="flex-1 flex flex-col gap-1.5 sm:gap-2 p-1.5 sm:p-2 overflow-y-auto thin-scroll min-h-0 bg-slate-50">
       <!-- JavaScriptで4枠を動的生成 -->
     </div>
   </aside>
@@ -243,8 +243,8 @@
       isSatelliteMode = !isSatelliteMode;
       const btn = document.getElementById("satelliteToggleBtn");
       btn.className = isSatelliteMode
-        ? "ml-1 px-2 py-0.5 rounded-lg border border-teal-600 bg-teal-600 text-white font-bold text-[11px] transition"
-        : "ml-1 px-2 py-0.5 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] transition";
+        ? "px-2 py-0.5 rounded-lg border border-teal-600 bg-teal-600 text-white font-bold text-[10px] sm:text-[11px] transition"
+        : "px-2 py-0.5 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] sm:text-[11px] transition";
       if (map.getLayer("satellite")) {
         map.setLayoutProperty("satellite", "visibility", isSatelliteMode ? "visible" : "none");
       }
@@ -264,7 +264,6 @@
     // ルートメモ側のピン・付箋・注意ポイント・建物・道路・消しゴムを地図に反映
     function syncRouteMemoMapData(rawData) {
       if (!rawData || typeof rawData !== "object") return;
-      // 既存マーカーをクリア
       while (memoMarkers.length) {
         memoMarkers.pop().remove();
       }
@@ -479,16 +478,16 @@
         const s = staffData[i];
         if (!s) {
           html += `
-            <section class="flex-1 min-h-[120px] bg-white border border-slate-200 rounded-xl flex flex-col overflow-hidden shadow-sm">
-              <div class="px-2.5 py-1.5 bg-slate-100 border-b border-slate-200 flex items-center justify-between text-xs font-bold shrink-0">
-                <span class="flex items-center gap-1.5 text-slate-500">
-                  <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-                  枠 ${i + 1}（待機）
+            <section class="flex-1 min-h-[100px] bg-white border border-slate-200 rounded-xl flex flex-col overflow-hidden shadow-sm">
+              <div class="px-2 py-1 bg-slate-100 border-b border-slate-200 flex items-center justify-between text-[11px] font-bold shrink-0">
+                <span class="flex items-center gap-1 text-slate-500 truncate">
+                  <span class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+                  枠 ${i + 1}
                 </span>
                 <span class="text-slate-400">---</span>
               </div>
-              <div class="flex-1 flex items-center justify-center text-xs text-slate-400">
-                ログイン待機中
+              <div class="flex-1 flex items-center justify-center text-[11px] text-slate-400 px-1 text-center">
+                待機中
               </div>
             </section>
           `;
@@ -501,19 +500,19 @@
         const dotColor = hasPending ? "bg-amber-500" : "bg-emerald-500";
 
         const itemsHtml = list.length === 0
-          ? `<div class="h-full flex items-center justify-center text-xs text-slate-400 py-3">配達予定なし</div>`
+          ? `<div class="h-full flex items-center justify-center text-[11px] text-slate-400 py-2">予定なし</div>`
           : list.map((d) => {
               const badgeCls = d.done
                 ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                 : "bg-amber-50 text-amber-700 border border-amber-200";
               return `
-                <div class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs ${d.done ? "opacity-60" : ""}">
-                  <span class="px-1.5 py-0.5 rounded-full font-extrabold text-[10px] shrink-0 ${badgeCls}">
+                <div class="flex items-center gap-1 px-1.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] ${d.done ? "opacity-60" : ""}">
+                  <span class="px-1 py-0.5 rounded-full font-extrabold text-[9px] shrink-0 ${badgeCls}">
                     ${d.done ? "済" : "未"}
                   </span>
-                  <div class="flex flex-col leading-tight shrink-0 w-[62px] font-mono text-[10px]">
-                    <span class="text-amber-700 font-bold">配 ${esc(d.schedTime || "--:--")}</span>
-                    <span class="text-slate-500">着 ${esc(d.arrivedTime || "--:--")}</span>
+                  <div class="flex flex-col leading-tight shrink-0 w-[48px] font-mono text-[9px]">
+                    <span class="text-amber-700 font-bold">配${esc(d.schedTime || "--:--")}</span>
+                    <span class="text-slate-500">着${esc(d.arrivedTime || "--:--")}</span>
                   </div>
                   <div class="flex-1 min-w-0 truncate text-slate-800 font-semibold" title="${esc(d.address)}">
                     ${esc(d.address || "住所未設定")}
@@ -526,16 +525,16 @@
           <section
             data-lat="${s.lat ?? ""}"
             data-lng="${s.lng ?? ""}"
-            class="dc-staff-slot flex-1 min-h-[120px] bg-white border border-slate-300 hover:border-teal-500 transition rounded-xl flex flex-col overflow-hidden shadow-sm cursor-pointer"
+            class="dc-staff-slot flex-1 min-h-[100px] bg-white border border-slate-300 hover:border-teal-500 transition rounded-xl flex flex-col overflow-hidden shadow-sm cursor-pointer"
           >
-            <div class="px-2.5 py-1.5 bg-slate-100 border-b border-slate-200 flex items-center justify-between text-xs font-bold shrink-0">
-              <span class="flex items-center gap-1.5 text-slate-900">
-                <span class="w-2 h-2 rounded-full ${dotColor}"></span>
-                ${esc(s.name)}
+            <div class="px-2 py-1 bg-slate-100 border-b border-slate-200 flex items-center justify-between text-[11px] font-bold shrink-0">
+              <span class="flex items-center gap-1 text-slate-900 truncate">
+                <span class="w-2 h-2 rounded-full ${dotColor} shrink-0"></span>
+                <span class="truncate">${esc(s.name)}</span>
               </span>
-              <span class="text-slate-600 font-mono text-[11px]">${doneCount} / ${list.length}件</span>
+              <span class="text-slate-600 font-mono text-[10px] shrink-0">${doneCount}/${list.length}</span>
             </div>
-            <div class="flex-1 overflow-y-auto thin-scroll p-1.5 flex flex-col gap-1">
+            <div class="flex-1 overflow-y-auto thin-scroll p-1 flex flex-col gap-1">
               ${itemsHtml}
             </div>
           </section>
