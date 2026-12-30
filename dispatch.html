@@ -256,10 +256,46 @@
     window.addEventListener("resize", () => map.resize());
 
     // =========================================================================
-    // 2. Firebase リアルタイム取得
+    // 2. Firebase リアルタイム取得（__LIVE_LOC__: と ||JSON: 形式に完全対応）
     // =========================================================================
     const FIREBASE_DB_URL = "https://route-memo-364d5-default-rtdb.asia-southeast1.firebasedatabase.app";
     let staffData = [];
+
+    function parsePinExtra(memoRaw) {
+      if (!memoRaw || typeof memoRaw !== "string") return { text: "" };
+      const idx = memoRaw.indexOf("||JSON:");
+      if (idx === -1) return { text: memoRaw };
+      try {
+        return { text: memoRaw.slice(0, idx), ...JSON.parse(memoRaw.slice(idx + 7)) };
+      } catch (e) {
+        return { text: memoRaw };
+      }
+    }
+
+    // ルートメモのすべてのピン配列を収集（どこにネストされていても見つける）
+    function collectAllPinObjects(rawData) {
+      const results = [];
+      const visited = new Set();
+      const walk = (node) => {
+        if (!node || typeof node !== "object" || visited.has(node)) return;
+        visited.add(node);
+        if (Array.isArray(node)) {
+          node.forEach(walk);
+          return;
+        }
+        // ピンオブジェクトっぽい判定（name と lat/lng がある）
+        if (
+          (typeof node.name === "string" || typeof node.id === "string") &&
+          (node.lat !== undefined || node.lng !== undefined || node.memo !== undefined)
+        ) {
+          results.push(node);
+          return;
+        }
+        Object.values(node).forEach(walk);
+      };
+      walk(rawData);
+      return results;
+    }
 
     // ルートメモ側のピン・付箋・注意ポイント・建物・道路・消しゴムを地図に反映
     function syncRouteMemoMapData(rawData) {
@@ -268,8 +304,24 @@
         memoMarkers.pop().remove();
       }
 
-      const annotations = rawData.mapAnnotations || rawData.annotations || null;
-      const savedPins = rawData.savedPins || rawData.pins || null;
+      const allPins = collectAllPinObjects(rawData);
+      let annotations = rawData.mapAnnotations || rawData.annotations || null;
+
+      // shared_annotations_v1 の中の memo から JSON を復元
+      if (!annotations) {
+        const annoPin = allPins.find(
+          (p) => p.id === "shared_annotations_v1" || String(p.name || "").includes("MAP_ANNOTATIONS")
+        );
+        if (annoPin && annoPin.memo) {
+          try {
+            const rawMemo = annoPin.memo.includes("||JSON:") ? annoPin.memo.split("||JSON:")[1] : annoPin.memo;
+            const parsed = JSON.parse(rawMemo);
+            if (Array.isArray(parsed)) annotations = parsed;
+            else if (Array.isArray(parsed.annotations)) annotations = parsed.annotations;
+          } catch (e) {}
+        }
+      }
+
       const eraserFeatures = [];
       const roadFeatures = [];
       const buildingFeatures = [];
@@ -328,75 +380,102 @@
         map.getSource("custom-buildings").setData({ type: "FeatureCollection", features: buildingFeatures });
       }
 
-      if (savedPins) {
-        const list = Array.isArray(savedPins) ? savedPins : Object.values(savedPins);
-        list.forEach((p) => {
-          if (!p || String(p.name || "").startsWith("__")) return;
-          addMemoPin(Number(p.lat), Number(p.lng), `📍 ${p.name || "登録地点"}`, "#0d9488");
-        });
-      }
+      // 通常ピン（__ で始まるシステム用ピン以外）を地図に表示
+      allPins.forEach((p) => {
+        const nameStr = String(p.name || "");
+        if (nameStr.startsWith("__") || p.id === "shared_annotations_v1" || p.id === "shared_jutaku_stamps_v1") return;
+        const lat = Number(p.lat);
+        const lng = Number(p.lng);
+        if (!isNaN(lat) && !isNaN(lng) && nameStr) {
+          addMemoPin(lat, lng, `📍 ${nameStr}`, "#0d9488");
+        }
+      });
     }
 
-    // Firebase から取得したデータを 4分割パネル用の配列に変換
+    // Firebase から取得したデータを 4分割パネル用の配列に変換（__LIVE_LOC__: 完全対応）
     function normalizeFirebaseStaff(rawData) {
       if (!rawData || typeof rawData !== "object") return [];
 
-      const source =
-        rawData.liveLocations ||
-        rawData.staffLocations ||
-        rawData.staff ||
-        rawData.users ||
-        rawData;
+      const staffMap = new Map();
+      const allPins = collectAllPinObjects(rawData);
 
-      const list = [];
-      Object.entries(source).forEach(([key, val]) => {
-        if (!val || typeof val !== "object") return;
-        const id = String(val.staffCode || val.id || key);
-        if (id === "9001") return;
+      // 1) __LIVE_LOC__: で保存されたログイン中スタッフの現在地を抽出
+      allPins.forEach((p) => {
+        const nameStr = String(p.name || "");
+        if (!nameStr.startsWith("__LIVE_LOC__:")) return;
 
-        const lat = Number(val.lat ?? (val.pos && val.pos.lat));
-        const lng = Number(val.lng ?? (val.pos && val.pos.lng));
-        if (isNaN(lat) && isNaN(lng) && !val.deliveries && !val.destName) return;
+        const codeFromName = nameStr.replace("__LIVE_LOC__:", "").trim();
+        const meta = parsePinExtra(p.memo);
+        const id = String(meta.staffCode || p.staffCode || codeFromName);
+        if (!id || id === "9001" || id === "1001") return;
 
-        let deliveries = [];
-        const rawDeliv = val.deliveries || val.assignedDeliveries || val.queue || null;
-        if (Array.isArray(rawDeliv)) {
-          deliveries = rawDeliv.filter(Boolean).map((d) => ({
-            done: Boolean(d.done || d.status === "done" || d.completed),
-            schedTime: d.schedTime || d.deliveryTime || d.time || "--:--",
-            arrivedTime: d.arrivedTime || d.arrivedAt || d.doneAt || (d.done ? "済" : "--:--"),
-            address: d.address || d.destName || d.label || d.name || "住所未設定"
-          }));
-        } else if (rawDeliv && typeof rawDeliv === "object") {
-          deliveries = Object.values(rawDeliv).filter(Boolean).map((d) => ({
-            done: Boolean(d.done || d.status === "done" || d.completed),
-            schedTime: d.schedTime || d.deliveryTime || d.time || "--:--",
-            arrivedTime: d.arrivedTime || d.arrivedAt || d.doneAt || (d.done ? "済" : "--:--"),
-            address: d.address || d.destName || d.label || d.name || "住所未設定"
-          }));
-        } else if (val.destName || val.address) {
-          deliveries = [
-            {
-              done: false,
-              schedTime: val.schedTime || val.eta || "--:--",
-              arrivedTime: "--:--",
-              address: val.destName || val.address
-            }
-          ];
+        const lat = Number(p.lat);
+        const lng = Number(p.lng);
+        const staffName = meta.staffName || p.staff || `スタッフ ${id}`;
+
+        const deliveries = [];
+        if (meta.destName) {
+          deliveries.push({
+            done: false,
+            schedTime: meta.eta || "--:--",
+            arrivedTime: "--:--",
+            address: meta.destName
+          });
         }
 
-        const hasPending = deliveries.some((d) => !d.done);
-        list.push({
+        staffMap.set(id, {
           id,
-          name: val.staffName || val.name || `スタッフ ${id}`,
-          status: hasPending ? "busy" : "online",
+          name: staffName,
+          status: deliveries.length > 0 ? "busy" : "online",
           lat: isNaN(lat) ? undefined : lat,
           lng: isNaN(lng) ? undefined : lng,
           deliveries
         });
       });
 
-      return list;
+      // 2) 各配達ピンに assignee（担当者名）が付いている場合はその人のリストへ追加
+      allPins.forEach((p) => {
+        const nameStr = String(p.name || "");
+        if (nameStr.startsWith("__") || p.id === "shared_annotations_v1" || p.id === "shared_jutaku_stamps_v1") return;
+        const meta = parsePinExtra(p.memo);
+        if (!meta.assignee) return;
+
+        const targetStaff = Array.from(staffMap.values()).find((s) => s.name === meta.assignee);
+        if (targetStaff) {
+          targetStaff.deliveries.push({
+            done: Boolean(meta.completed),
+            schedTime: meta.time || "--:--",
+            arrivedTime: meta.completedAt || (meta.completed ? "済" : "--:--"),
+            address: meta.address || nameStr || "配達先"
+          });
+          if (!meta.completed) targetStaff.status = "busy";
+        }
+      });
+
+      // 3) 従来の liveLocations / staffLocations 形式にも対応
+      const legacySource = rawData.liveLocations || rawData.staffLocations || rawData.staff || null;
+      if (legacySource && typeof legacySource === "object") {
+        Object.entries(legacySource).forEach(([key, val]) => {
+          if (!val || typeof val !== "object") return;
+          const id = String(val.staffCode || val.id || key);
+          if (id === "9001" || staffMap.has(id)) return;
+          const lat = Number(val.lat ?? (val.pos && val.pos.lat));
+          const lng = Number(val.lng ?? (val.pos && val.pos.lng));
+          if (isNaN(lat) && isNaN(lng) && !val.destName) return;
+          staffMap.set(id, {
+            id,
+            name: val.staffName || val.name || `スタッフ ${id}`,
+            status: val.destName ? "busy" : "online",
+            lat: isNaN(lat) ? undefined : lat,
+            lng: isNaN(lng) ? undefined : lng,
+            deliveries: val.destName
+              ? [{ done: false, schedTime: val.eta || "--:--", arrivedTime: "--:--", address: val.destName }]
+              : []
+          });
+        });
+      }
+
+      return Array.from(staffMap.values());
     }
 
     async function fetchFirebaseDispatchData() {
@@ -439,7 +518,7 @@
           el.className = "flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-extrabold shadow-md border-2 border-white cursor-pointer select-none";
           el.style.backgroundColor = s.status === "busy" ? "#f59e0b" : "#10b981";
           el.style.color = "#ffffff";
-          el.textContent = s.name;
+          el.textContent = `🚚 ${s.name}`;
           el.title = `${s.name}（クリックでズーム）`;
           el.addEventListener("click", () => {
             map.flyTo({ center: [s.lng, s.lat], zoom: 16, duration: 500 });
