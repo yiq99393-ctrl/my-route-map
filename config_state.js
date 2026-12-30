@@ -3496,6 +3496,9 @@ let continuousRegCount = 0;
     });
   }
 
+  window.rmSearchJutaku = searchJutakuBuildings;
+  window.rmJumpJutaku = jumpToJutakuBuilding;
+
   function jumpToJutakuBuilding(b) {
     if (!b) return;
     const label = `${b.area || ""}${b.name ? " " + b.name : ""} ${b.banchi || ""}`.trim();
@@ -5060,16 +5063,16 @@ let continuousRegCount = 0;
       if (typeof stopQrScan === "function") stopQrScan();
 
       // 3) まず登録済みの「住宅地図」で探す（全文 → 番地だけ抽出 例: 208-25）
-      if (typeof searchJutakuBuildings === "function" && typeof jumpToJutakuBuilding === "function") {
-        let jMatches = searchJutakuBuildings(compact);
+      if (typeof window.rmSearchJutaku === "function" && typeof window.rmJumpJutaku === "function") {
+        let jMatches = window.rmSearchJutaku(compact);
         if (jMatches.length === 0) {
           const banchiOnly = compact.match(/(\d+(?:-\d+)+)/);
           if (banchiOnly && banchiOnly[1]) {
-            jMatches = searchJutakuBuildings(banchiOnly[1]);
+            jMatches = window.rmSearchJutaku(banchiOnly[1]);
           }
         }
         if (jMatches.length > 0) {
-          jumpToJutakuBuilding(jMatches[0]);
+          window.rmJumpJutaku(jMatches[0]);
           return;
         }
       }
