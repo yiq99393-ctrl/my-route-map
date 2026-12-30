@@ -202,10 +202,22 @@
      await fetchRoadDataAroundArea(minLat - pad, minLng - pad, maxLat + pad, maxLng + pad);
    }
 
-   function updateNavigationProgress(lat, lng, speedKmh) {
+      function updateNavigationProgress(lat, lng, speedKmh) {
      if (!routeSteps.length) return;
 
-     // すでに通過済みの案内ポイントを後ろに残さないよう自動進行
+     // ルート全体から現在位置に一番近い座標の進捗を確認
+     const snap = snapToRoute(lat, lng, routeCoords);
+
+     // 1) すでに目的地に十分近い場合（直線35m以内）はステップを強制的に「到着」へ進める
+     if (navDestination) {
+       const directToDest = calcDistanceMeters(lat, lng, navDestination.lat, navDestination.lng);
+       if (directToDest <= 35) {
+         currentStepIndex = routeSteps.length - 1;
+         updateHudStepDisplay();
+       }
+     }
+
+     // 2) ステップの自動進行（15m制限をやめ、通過済み・次のステップの方が近い場合も確実に進める）
      while (currentStepIndex < routeSteps.length - 1) {
        const curStep = routeSteps[currentStepIndex];
        const nextStep = routeSteps[currentStepIndex + 1];
@@ -213,7 +225,15 @@
        const [nLng, nLat] = nextStep.maneuver.location;
        const dCur = calcDistanceMeters(lat, lng, cLat, cLng);
        const dNext = calcDistanceMeters(lat, lng, nLat, nLng);
-       if (dCur < 15) {
+
+       // 出発(depart)ステップは30m以上離れたらすぐ次の曲がり角へ
+       if (curStep.maneuver.type === "depart" && dCur > 25) {
+         currentStepIndex++;
+         updateHudStepDisplay();
+         continue;
+       }
+       // 曲がり角の35m以内に入った、または次のステップの方が明らかに近い場合は進行
+       if (dCur < 35 || (dNext + 20 < dCur && dCur > 60)) {
          currentStepIndex++;
          updateHudStepDisplay();
        } else {
@@ -235,33 +255,41 @@
        document.getElementById("navStepDistUnit").textContent = "m";
      }
 
-     // ルート外走行中でも現在地から目的地までの残距離・到着予定時刻をリアルタイムに減算更新
+     // 残距離・到着予定時刻をリアルタイムに更新
      const remainingMeters = calcRemainingDistanceAlongRoute(lat, lng, routeCoords);
      const remainingSteps = Math.max(1, routeSteps.length - currentStepIndex);
      updateEtaDisplay(remainingMeters, estimateRealisticSeconds(remainingMeters, remainingSteps));
 
-     if (step.maneuver.type === "arrive" && distToManeuver < 35 && !spokenFlags["arrive"]) {
-       spokenFlags["arrive"] = true;
-       updateEtaDisplay(0, 0);
-       const destTitle = (navDestination && navDestination.name) || "目的地";
-       const closeBtn = document.getElementById("centerWarningCloseBtn");
-       if (closeBtn) {
-         closeBtn.textContent = "✅ 宅配完了（閉じる）";
-         closeBtn.onclick = () => {
-           if (typeof sendAdhocCompletionNotification === "function") {
-             sendAdhocCompletionNotification(destTitle, "ナビ到着完了", navDestination ? navDestination.lat : null, navDestination ? navDestination.lng : null, false);
-           }
-           hideCenterWarning();
-           closeBtn.textContent = "閉じる";
-           closeBtn.onclick = null;
-           stopNavigation();
-         };
+     // 到着判定（ステップ名だけでなく目的地までの直線距離35m以内でも確実に発火）
+     const directDestDist = navDestination
+       ? calcDistanceMeters(lat, lng, navDestination.lat, navDestination.lng)
+       : distToManeuver;
+     if ((step.maneuver.type === "arrive" && distToManeuver < 40) || directDestDist <= 35) {
+       if (!spokenFlags["arrive"]) {
+         spokenFlags["arrive"] = true;
+         document.getElementById("navStepDistNum").textContent = "0";
+         document.getElementById("navStepDistUnit").textContent = "m";
+         updateEtaDisplay(0, 0);
+         const destTitle = (navDestination && navDestination.name) || "目的地";
+         const closeBtn = document.getElementById("centerWarningCloseBtn");
+         if (closeBtn) {
+           closeBtn.textContent = "✅ 宅配完了（閉じる）";
+           closeBtn.onclick = () => {
+             if (typeof sendAdhocCompletionNotification === "function") {
+               sendAdhocCompletionNotification(destTitle, "ナビ到着完了", navDestination ? navDestination.lat : null, navDestination ? navDestination.lng : null, false);
+             }
+             hideCenterWarning();
+             closeBtn.textContent = "閉じる";
+             closeBtn.onclick = null;
+             stopNavigation();
+           };
+         }
+         showCenterWarning("目的地に到着しました", {
+           subText: `${destTitle} ／ 完了したら下のボタンを押してください`,
+           persistent: true,
+           speakText: destTitle.includes("自宅") ? "お疲れさまでした。" : "目的地に到着しました。宅配完了ボタンを押してください。"
+         });
        }
-       showCenterWarning("目的地に到着しました", {
-         subText: `${destTitle} ／ 完了したら下のボタンを押してください`,
-         persistent: true,
-         speakText: destTitle.includes("自宅") ? "お疲れさまでした。" : "目的地に到着しました。宅配完了ボタンを押してください。"
-       });
        return;
      }
 
