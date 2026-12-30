@@ -280,39 +280,34 @@
      inputEl.value = "";
 
      if (STAFF_LIST[code]) {
-       currentUser = STAFF_LIST[code].name;
-       currentStaffCode = code;
-       isStoreMode = Boolean(STAFF_LIST[code].isStore);
-       isAdminMode = Boolean(STAFF_LIST[code].isAdmin) && !isStoreMode;
-       if (STAFF_LIST[code]) {
   currentUser = STAFF_LIST[code].name;
   currentStaffCode = code;
   isStoreMode = Boolean(STAFF_LIST[code].isStore);
   isAdminMode = Boolean(STAFF_LIST[code].isAdmin) && !isStoreMode;
+  knownCompletedPinIds = null;
+  knownActivePinIds = null;
+  knownAdhocCompleteIds = null;
+
+  document.getElementById("staffBadgeText").textContent = currentUser;
+  document.getElementById("drawModeBtn").style.display = isStoreMode ? "none" : "flex";
+  document.getElementById("bulkImportDictBtn").style.display = isAdminMode ? "inline-block" : "none";
+  document.getElementById("adminStaffTrackerBtn").style.display = (isAdminMode || isStoreMode) ? "inline-block" : "none";
+  document.getElementById("loginOverlay").style.display = "none";
+  document.getElementById("loginError").textContent = "";
 
   if (isStoreMode) {
     window.location.href = "dispatch.html";
     return;
   }
-       knownCompletedPinIds = null;
-       knownActivePinIds = null;
-       knownAdhocCompleteIds = null;
 
-       document.getElementById("staffBadgeText").textContent = currentUser;
-       document.getElementById("drawModeBtn").style.display = isStoreMode ? "none" : "flex";
-       document.getElementById("bulkImportDictBtn").style.display = isAdminMode ? "inline-block" : "none";
-       document.getElementById("adminStaffTrackerBtn").style.display = (isAdminMode || isStoreMode) ? "inline-block" : "none";
-       document.getElementById("loginOverlay").style.display = "none";
-       document.getElementById("loginError").textContent = "";
-
-       if (liveHeartbeatTimer) clearInterval(liveHeartbeatTimer);
-       if (!isAdminMode) {
-         liveHeartbeatTimer = setInterval(() => {
-           if (currentUser && !isAdminMode && userPos && document.visibilityState === "visible") {
-             pushLiveLocationToGas(userPos.lat, userPos.lng, userPos.speedKmh || 0, true);
-           }
-         }, 12000);
-       }
+  if (liveHeartbeatTimer) clearInterval(liveHeartbeatTimer);
+  if (!isAdminMode) {
+    liveHeartbeatTimer = setInterval(() => {
+      if (currentUser && !isAdminMode && userPos && document.visibilityState === "visible") {
+        pushLiveLocationToGas(userPos.lat, userPos.lng, userPos.speedKmh || 0, true);
+      }
+    }, 12000);
+  }
 
        initApp();
      } else {
