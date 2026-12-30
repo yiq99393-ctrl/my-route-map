@@ -198,15 +198,19 @@
   const CSS_ID = "rm-dispatch-center-css";
   const PANEL_ID = "rm-dispatch-center-panel";
 
-  // PC横画面かつ店舗モード(9001)か判定
+   // PC横画面かつ店舗モードか判定（画面上の店舗表示・スタッフ表示も確実に拾う）
   function isDispatchCenterActive() {
     const isWide = window.innerWidth >= 900;
+    const bodyText = document.body ? document.body.innerText : "";
     const isAdmin =
       (typeof window.isStoreAdmin !== "undefined" && Boolean(window.isStoreAdmin)) ||
       (typeof localStorage !== "undefined" && localStorage.getItem("rm_login_id") === "9001") ||
-      (typeof currentUser !== "undefined" && currentUser && String(currentUser.id) === "9001");
+      (typeof currentUser !== "undefined" && currentUser && String(currentUser.id) === "9001") ||
+      bodyText.includes("スタッフ現在地・ルート") ||
+      bodyText.includes("倶知安ニセコ店");
     return isWide && isAdmin;
   }
+
 
   // 指令センター用スタイルを注入
   function injectStyles() {
