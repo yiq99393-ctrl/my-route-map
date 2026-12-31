@@ -1,53 +1,728 @@
-e) {}
-}
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ルートメモ 店舗</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- MapLibre GL JS (軽量・高速な地図表示) -->
+  <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+  <!-- QRコード読み取り用ライブラリ (jsQR) -->
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .thin-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .thin-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="flex flex-row h-screen w-screen overflow-hidden bg-slate-50 text-slate-900">
 
-// 3. 現在地の即時送信
-async function pushLiveLocationToGas(lat, lng, speedKmh, forceImmediate = false) {
-  if (!currentUser || !currentStaffCode || isAdminMode || (typeof isStoreMode !== "undefined" && isStoreMode)) return;
-  if (document.visibilityState === "hidden") return;
-  if (!forceImmediate && Date.now() - lastLocationPushTime < 4000) return;
-  lastLocationPushTime = Date.now();
-  try {
-    await fbPut(`live_loc/${currentStaffCode}`, {
-      online: true,
-      staffName: currentUser,
-      staffCode: currentStaffCode,
-      lat: Number(lat),
-      lng: Number(lng),
-      speedKmh: speedKmh || 0,
-      isNavigating: isNavigating,
-      destName: navDestination ? navDestination.name : "",
-      destLat: navDestination ? navDestination.lat : null,
-      destLng: navDestination ? navDestination.lng : null,
-      updatedAt: new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
-      ts: Date.now()
+  <!-- 左側：地図エリア（常に横並びで左） -->
+  <main class="relative w-[65%] sm:w-[68%] lg:w-[70%] h-full bg-slate-900">
+    <div id="map" class="w-full h-full"></div>
+
+    <!-- 白ベースの検索バー ＋ QRコード読み取りボタン -->
+    <div class="absolute top-3 left-3 right-3 z-10 max-w-lg">
+      <form id="searchForm" class="flex items-center gap-1.5 bg-white/95 backdrop-blur border border-slate-300 rounded-xl p-1.5 shadow-lg">
+        <input
+          id="searchInput"
+          type="text"
+          placeholder="住所・建物名・座標を検索"
+          class="flex-1 bg-transparent px-2 py-1.5 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none min-w-0"
+        />
+        <button
+          id="qrScanBtn"
+          type="button"
+          title="QRコード読み取り"
+          class="bg-slate-100 hover:bg-slate-200 active:scale-95 transition text-slate-700 font-bold text-xs px-2 py-1.5 rounded-lg border border-slate-300 shrink-0 flex items-center gap-1"
+        >
+          <span>📷</span>
+          <span class="hidden sm:inline">QR</span>
+        </button>
+        <button
+          type="submit"
+          class="bg-teal-600 hover:bg-teal-500 active:scale-95 transition text-white font-bold text-xs sm:text-sm px-2.5 sm:px-3.5 py-1.5 rounded-lg shrink-0"
+        >
+          検索
+        </button>
+      </form>
+      <div id="searchMsg" class="hidden mt-2 text-xs font-semibold px-3 py-2 rounded-lg bg-white/95 border border-slate-300 text-slate-800 shadow-md"></div>
+    </div>
+
+    <!-- 左下：ステータス表示（簡易・白ベース） -->
+    <div class="absolute bottom-3 left-3 z-10 bg-white/95 backdrop-blur border border-slate-300 rounded-xl px-2.5 py-1.5 text-[11px] sm:text-xs text-slate-700 shadow-md flex flex-wrap items-center gap-2 sm:gap-3">
+      <span class="flex items-center gap-1 font-semibold"><span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>稼働中</span>
+      <span class="flex items-center gap-1 font-semibold"><span class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span>配達中</span>
+      <span class="flex items-center gap-1 font-semibold"><span class="w-2 h-2 rounded-full bg-slate-400 inline-block"></span>待機</span>
+      <button id="satelliteToggleBtn" type="button" class="px-2 py-0.5 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] sm:text-[11px] transition">
+        🛰️ 航空写真
+      </button>
+    </div>
+  </main>
+
+  <!-- 右側：スタッフ＆配達リスト（常に横並びで右・白ベース） -->
+  <aside class="w-[35%] sm:w-[32%] lg:w-[30%] h-full flex flex-col border-l border-slate-300 bg-white shadow-sm">
+    <header class="px-2 sm:px-3 py-2 bg-white border-b border-slate-200 flex items-center justify-between gap-1 shrink-0">
+      <div class="flex items-center gap-1 min-w-0">
+        <span class="text-sm sm:text-base shrink-0">🗺️</span>
+        <h1 class="text-[11px] sm:text-sm font-extrabold tracking-tight text-slate-900 whitespace-nowrap truncate">ルートメモ 店舗</h1>
+      </div>
+      <div class="flex items-center gap-1 sm:gap-2 text-[10px] sm:text-xs shrink-0">
+        <span id="liveSummary" class="text-slate-600 font-bold whitespace-nowrap">稼働 0名</span>
+        <span id="clockText" class="hidden sm:inline font-mono font-bold text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded border border-teal-200 whitespace-nowrap">--:--</span>
+      </div>
+    </header>
+
+    <div id="staffSlots" class="flex-1 flex flex-col gap-1.5 sm:gap-2 p-1.5 sm:p-2 overflow-y-auto thin-scroll min-h-0 bg-slate-50"></div>
+  </aside>
+
+  <!-- QRコード読み取りモーダル -->
+  <div id="qrModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden border border-slate-200">
+      <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+        <h2 class="text-sm font-extrabold text-slate-900">📷 QRコード読み取り</h2>
+        <button id="qrCloseBtn" type="button" class="text-slate-500 hover:text-slate-800 font-bold text-sm px-2 py-1 rounded-lg bg-slate-100">閉じる</button>
+      </div>
+      <div class="relative bg-black aspect-square w-full flex items-center justify-center">
+        <video id="qrVideo" class="w-full h-full object-cover" playsinline muted></video>
+        <canvas id="qrCanvas" class="hidden"></canvas>
+        <div class="absolute inset-8 border-2 border-teal-400 rounded-xl pointer-events-none"></div>
+      </div>
+      <div class="px-4 py-2.5 text-center text-xs text-slate-600 font-semibold">
+        伝票や住所のQRコードを枠内に映してください
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 地図の初期化 & マーカー管理変数（ui_init.js と同じ構成）
+    // =========================================================================
+    const ERASER_BG_COLOR = "#f2efe9";
+    const MAP_BUILDING_FILL_COLOR = "#d9d0c9";
+    const MAP_BUILDING_LINE_COLOR = "#c0b4ab";
+    const staffMarkers = new Map();
+    const memoMarkers = [];
+    let searchMarker = null;
+    let isSatelliteMode = false;
+
+    const map = new maplibregl.Map({
+      container: "map",
+      style: {
+        version: 8,
+        sources: {
+          osm: {
+            type: "raster",
+            tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+            tileSize: 256,
+            attribution: "© OpenStreetMap"
+          }
+        },
+        layers: [{ id: "osm", type: "raster", source: "osm" }]
+      },
+      center: [140.758, 42.902],
+      zoom: 15,
+      pitch: 0
     });
-  } catch (e) {}
-}
+    map.addControl(new maplibregl.NavigationControl(), "bottom-right");
 
-// 4. 全データの高速取得
-async function fetchPins(isBackgroundSync = false) {
-  try {
-    const db = await fbGet("");
-    if (!db) {
-      mapAnnotations = [];
-      savedPins = [];
-      liveStaffLocations = [];
-      renderAnnotations();
-      renderLiveStaffMarkers();
-      renderPinsOnMap();
-      return;
+    map.on("load", () => {
+      map.addSource("satellite", {
+        type: "raster",
+        tiles: ["https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg"],
+        tileSize: 256,
+        maxzoom: 18,
+        attribution: "© 国土地理院"
+      });
+      map.addLayer({
+        id: "satellite",
+        type: "raster",
+        source: "satellite",
+        layout: { visibility: "none" }
+      });
+
+      map.addSource("custom-erasers", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] }
+      });
+      map.addLayer({
+        id: "custom-erasers-fill",
+        type: "fill",
+        source: "custom-erasers",
+        paint: { "fill-color": ERASER_BG_COLOR, "fill-opacity": 1.0 }
+      });
+
+      map.addSource("custom-roads", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] }
+      });
+      map.addLayer({
+        id: "custom-roads-casing",
+        type: "line",
+        source: "custom-roads",
+        layout: { "line-join": "round", "line-cap": "butt" },
+        paint: {
+          "line-color": "#c8c4bc",
+          "line-width": ["interpolate", ["exponential", 2], ["zoom"], 13, 3, 15, 7, 17, 15, 19, 32]
+        }
+      });
+      map.addLayer({
+        id: "custom-roads-fill",
+        type: "line",
+        source: "custom-roads",
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: {
+          "line-color": "#ffffff",
+          "line-width": ["interpolate", ["exponential", 2], ["zoom"], 13, 1.8, 15, 5, 17, 12, 19, 27]
+        }
+      });
+
+      map.addSource("custom-buildings", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] }
+      });
+      map.addLayer({
+        id: "custom-buildings-fill",
+        type: "fill",
+        source: "custom-buildings",
+        paint: {
+          "fill-color": ["coalesce", ["get", "color"], MAP_BUILDING_FILL_COLOR],
+          "fill-opacity": 0.96
+        }
+      });
+      map.addLayer({
+        id: "custom-buildings-line",
+        type: "line",
+        source: "custom-buildings",
+        paint: {
+          "line-color": ["coalesce", ["get", "lineColor"], MAP_BUILDING_LINE_COLOR],
+          "line-width": 1.2
+        }
+      });
+
+      map.resize();
+    });
+
+    document.getElementById("satelliteToggleBtn").addEventListener("click", () => {
+      isSatelliteMode = !isSatelliteMode;
+      const btn = document.getElementById("satelliteToggleBtn");
+      btn.className = isSatelliteMode
+        ? "px-2 py-0.5 rounded-lg border border-teal-600 bg-teal-600 text-white font-bold text-[10px] sm:text-[11px] transition"
+        : "px-2 py-0.5 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] sm:text-[11px] transition";
+      if (map.getLayer("satellite")) {
+        map.setLayoutProperty("satellite", "visibility", isSatelliteMode ? "visible" : "none");
+      }
+      if (map.getLayer("custom-erasers-fill")) {
+        map.setLayoutProperty("custom-erasers-fill", "visibility", isSatelliteMode ? "none" : "visible");
+      }
+    });
+
+    window.addEventListener("resize", () => map.resize());
+
+    // =========================================================================
+    // 2. Firebase リアルタイム取得（live_loc & shared_annotations_v1 直結）
+    // =========================================================================
+    const FIREBASE_DB_URL = "https://route-memo-364d5-default-rtdb.asia-southeast1.firebasedatabase.app";
+    let staffData = [];
+
+    function parsePinExtra(memoRaw) {
+      if (!memoRaw || typeof memoRaw !== "string") return { text: "" };
+      const idx = memoRaw.indexOf("||JSON:");
+      if (idx === -1) return { text: memoRaw };
+      try {
+        return { text: memoRaw.slice(0, idx), ...JSON.parse(memoRaw.slice(idx + 7)) };
+      } catch (e) {
+        return { text: memoRaw };
+      }
     }
 
-    // 1) 図形データ
-    const annos = db.shared_annotations_v1;
-    if (Array.isArray(annos)) {
-      mapAnnotations = annos;
-      convertLegacyBlueBuildings();
-      saveAnnotationsLocal();
-      renderAnnotations();
-    } else if (annos === undefined || annos === null) {
-      mapAnnotations = [];
-      saveAnnotationsLocal();
-      renderAnnotations();
+    function collectAllPinObjects(rawData) {
+      const results = [];
+      const visited = new Set();
+      const walk = (node) => {
+        if (!node || typeof node !== "object" || visited.has(node)) return;
+        visited.add(node);
+        if (Array.isArray(node)) {
+          node.forEach(walk);
+          return;
+        }
+        if (
+          (typeof node.name === "string" || typeof node.id === "string") &&
+          (node.lat !== undefined || node.lng !== undefined || node.memo !== undefined)
+        ) {
+          results.push(node);
+          return;
+        }
+        Object.values(node).forEach(walk);
+      };
+      walk(rawData);
+      return results;
     }
+
+    function syncRouteMemoMapData(rawData) {
+      if (!rawData || typeof rawData !== "object") return;
+      while (memoMarkers.length) {
+        memoMarkers.pop().remove();
+      }
+
+      const annotations = Array.isArray(rawData.shared_annotations_v1)
+        ? rawData.shared_annotations_v1
+        : (rawData.mapAnnotations || rawData.annotations || null);
+
+      const eraserFeatures = [];
+      const roadFeatures = [];
+      const buildingFeatures = [];
+
+      const addMemoPin = (lat, lng, label, color) => {
+        if (isNaN(lat) || isNaN(lng)) return;
+        const el = document.createElement("div");
+        el.className = "px-1.5 py-0.5 rounded bg-white/95 border text-[10px] font-bold shadow-sm whitespace-nowrap cursor-pointer";
+        el.style.borderColor = color;
+        el.style.color = "#0f172a";
+        el.textContent = label;
+        const marker = new maplibregl.Marker({ element: el })
+          .setLngLat([lng, lat])
+          .addTo(map);
+        memoMarkers.push(marker);
+      };
+
+      if (annotations) {
+        const list = Array.isArray(annotations) ? annotations : Object.values(annotations);
+        list.forEach((a) => {
+          if (!a) return;
+          if (a.type === "sticky" && a.text) {
+            addMemoPin(Number(a.lat), Number(a.lng), `📝 ${a.text}`, "#eab308");
+          } else if (a.type === "stamp") {
+            const txt = a.kind === "stop" ? "🛑止まれ" : a.kind === "crosswalk" ? "🚸横断" : (a.cautionText || "⚠️注意");
+            addMemoPin(Number(a.lat), Number(a.lng), txt, "#ef4444");
+          } else if (a.type === "road" && Array.isArray(a.coords) && a.coords.length >= 2) {
+            roadFeatures.push({
+              type: "Feature",
+              properties: {},
+              geometry: { type: "LineString", coordinates: a.coords }
+            });
+          } else if ((a.type === "building" || a.type === "eraser") && Array.isArray(a.coords)) {
+            const isDefault = !a.color || a.color === MAP_BUILDING_FILL_COLOR || String(a.color).toLowerCase() === "#3b82f6";
+            const feat = {
+              type: "Feature",
+              properties: {
+                color: a.type === "eraser" ? ERASER_BG_COLOR : (isDefault ? MAP_BUILDING_FILL_COLOR : a.color),
+                lineColor: a.type === "eraser" ? ERASER_BG_COLOR : (isDefault ? MAP_BUILDING_LINE_COLOR : a.color)
+              },
+              geometry: { type: "Polygon", coordinates: [a.coords] }
+            };
+            if (a.type === "eraser") eraserFeatures.push(feat);
+            else buildingFeatures.push(feat);
+          }
+        });
+      }
+
+      if (map.getSource("custom-erasers")) {
+        map.getSource("custom-erasers").setData({ type: "FeatureCollection", features: eraserFeatures });
+      }
+      if (map.getSource("custom-roads")) {
+        map.getSource("custom-roads").setData({ type: "FeatureCollection", features: roadFeatures });
+      }
+      if (map.getSource("custom-buildings")) {
+        map.getSource("custom-buildings").setData({ type: "FeatureCollection", features: buildingFeatures });
+      }
+
+      const allPins = collectAllPinObjects(rawData);
+      allPins.forEach((p) => {
+        const nameStr = String(p.name || "");
+        if (nameStr.startsWith("__") || p.id === "shared_annotations_v1" || p.id === "shared_jutaku_stamps_v1") return;
+        const lat = Number(p.lat);
+        const lng = Number(p.lng);
+        if (!isNaN(lat) && !isNaN(lng) && nameStr) {
+          addMemoPin(lat, lng, `📍 ${nameStr}`, "#0d9488");
+        }
+      });
+    }
+
+    // sync_gas.js の live_loc/{staffCode} を直接読み取る
+    function normalizeFirebaseStaff(rawData) {
+      if (!rawData || typeof rawData !== "object") return [];
+
+      const staffMap = new Map();
+
+      // 1) ★メイン：live_loc から全稼働中スタッフを取得
+      const liveLoc = rawData.live_loc;
+      if (liveLoc && typeof liveLoc === "object") {
+        Object.entries(liveLoc).forEach(([code, val]) => {
+          if (!val || typeof val !== "object") return;
+          const id = String(val.staffCode || code);
+          if (!id || id === "9001" || id === "1001") return;
+
+          const lat = Number(val.lat);
+          const lng = Number(val.lng);
+          const deliveries = [];
+          if (val.destName) {
+            deliveries.push({
+              done: false,
+              schedTime: val.updatedAt ? String(val.updatedAt).slice(0, 5) : "--:--",
+              arrivedTime: "--:--",
+              address: val.destName
+            });
+          }
+
+          staffMap.set(id, {
+            id,
+            name: val.staffName || `スタッフ ${id}`,
+            status: (val.isNavigating || val.destName) ? "busy" : "online",
+            lat: isNaN(lat) ? undefined : lat,
+            lng: isNaN(lng) ? undefined : lng,
+            updatedAt: val.updatedAt || "",
+            deliveries
+          });
+        });
+      }
+
+      // 2) 各配達ピンに assignee（担当者名）が付いている場合はその人のリストへ追加
+      const allPins = collectAllPinObjects(rawData);
+      allPins.forEach((p) => {
+        const nameStr = String(p.name || "");
+        if (nameStr.startsWith("__") || p.id === "shared_annotations_v1" || p.id === "shared_jutaku_stamps_v1") return;
+        const meta = parsePinExtra(p.memo);
+        if (!meta.assignee) return;
+
+        const targetStaff = Array.from(staffMap.values()).find((s) => s.name === meta.assignee);
+        if (targetStaff) {
+          targetStaff.deliveries.push({
+            done: Boolean(meta.completed),
+            schedTime: meta.time || "--:--",
+            arrivedTime: meta.completedAt || (meta.completed ? "済" : "--:--"),
+            address: meta.address || nameStr || "配達先"
+          });
+          if (!meta.completed) targetStaff.status = "busy";
+        }
+      });
+
+      return Array.from(staffMap.values());
+    }
+
+    async function fetchFirebaseDispatchData() {
+      try {
+        const res = await fetch(`${FIREBASE_DB_URL}/.json?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const json = await res.json();
+        staffData = normalizeFirebaseStaff(json);
+        syncRouteMemoMapData(json);
+        renderSlots();
+      } catch (err) {
+        console.warn("Firebase取得エラー:", err);
+      }
+    }
+
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function syncStaffMarkers() {
+      const seenIds = new Set();
+      staffData.forEach((s) => {
+        if (typeof s.lat !== "number" || typeof s.lng !== "number") return;
+        seenIds.add(s.id);
+
+        if (staffMarkers.has(s.id)) {
+          staffMarkers.get(s.id).setLngLat([s.lng, s.lat]);
+        } else {
+          const el = document.createElement("div");
+          el.className = "flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-extrabold shadow-md border-2 border-white cursor-pointer select-none";
+          el.style.backgroundColor = s.status === "busy" ? "#f59e0b" : "#10b981";
+          el.style.color = "#ffffff";
+          el.textContent = `🚚 ${s.name}`;
+          el.title = `${s.name}（クリックでズーム）`;
+          el.addEventListener("click", () => {
+            map.flyTo({ center: [s.lng, s.lat], zoom: 16, duration: 500 });
+          });
+
+          const marker = new maplibregl.Marker({ element: el })
+            .setLngLat([s.lng, s.lat])
+            .addTo(map);
+          staffMarkers.set(s.id, marker);
+        }
+      });
+
+      staffMarkers.forEach((marker, id) => {
+        if (!seenIds.has(id)) {
+          marker.remove();
+          staffMarkers.delete(id);
+        }
+      });
+    }
+
+    function renderSlots() {
+      const container = document.getElementById("staffSlots");
+      const summaryEl = document.getElementById("liveSummary");
+      if (!container) return;
+
+      const onlineCount = staffData.length;
+      if (summaryEl) summaryEl.textContent = `稼働 ${onlineCount}名`;
+
+      const totalSlots = Math.max(4, staffData.length);
+      let html = "";
+
+      for (let i = 0; i < totalSlots; i++) {
+        const s = staffData[i];
+        if (!s) {
+          html += `
+            <section class="flex-1 min-h-[100px] bg-white border border-slate-200 rounded-xl flex flex-col overflow-hidden shadow-sm">
+              <div class="px-2 py-1 bg-slate-100 border-b border-slate-200 flex items-center justify-between text-[11px] font-bold shrink-0">
+                <span class="flex items-center gap-1 text-slate-500 truncate">
+                  <span class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+                  枠 ${i + 1}
+                </span>
+                <span class="text-slate-400">---</span>
+              </div>
+              <div class="flex-1 flex items-center justify-center text-[11px] text-slate-400 px-1 text-center">
+                待機中
+              </div>
+            </section>
+          `;
+          continue;
+        }
+
+        const list = Array.isArray(s.deliveries) ? s.deliveries : [];
+        const doneCount = list.filter((d) => d.done).length;
+        const hasPending = list.some((d) => !d.done);
+        const dotColor = hasPending ? "bg-amber-500" : "bg-emerald-500";
+
+        const itemsHtml = list.length === 0
+          ? `<div class="h-full flex items-center justify-center text-[11px] text-slate-400 py-2">待機中（${esc(s.updatedAt || "接続済")}）</div>`
+          : list.map((d) => {
+              const badgeCls = d.done
+                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                : "bg-amber-50 text-amber-700 border border-amber-200";
+              return `
+                <div class="flex items-center gap-1 px-1.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] ${d.done ? "opacity-60" : ""}">
+                  <span class="px-1 py-0.5 rounded-full font-extrabold text-[9px] shrink-0 ${badgeCls}">
+                    ${d.done ? "済" : "未"}
+                  </span>
+                  <div class="flex flex-col leading-tight shrink-0 w-[48px] font-mono text-[9px]">
+                    <span class="text-amber-700 font-bold">配${esc(d.schedTime || "--:--")}</span>
+                    <span class="text-slate-500">着${esc(d.arrivedTime || "--:--")}</span>
+                  </div>
+                  <div class="flex-1 min-w-0 truncate text-slate-800 font-semibold" title="${esc(d.address)}">
+                    ${esc(d.address || "住所未設定")}
+                  </div>
+                </div>
+              `;
+            }).join("");
+
+        html += `
+          <section
+            data-lat="${s.lat ?? ""}"
+            data-lng="${s.lng ?? ""}"
+            class="dc-staff-slot flex-1 min-h-[100px] bg-white border border-slate-300 hover:border-teal-500 transition rounded-xl flex flex-col overflow-hidden shadow-sm cursor-pointer"
+          >
+            <div class="px-2 py-1 bg-slate-100 border-b border-slate-200 flex items-center justify-between text-[11px] font-bold shrink-0">
+              <span class="flex items-center gap-1 text-slate-900 truncate">
+                <span class="w-2 h-2 rounded-full ${dotColor} shrink-0"></span>
+                <span class="truncate">${esc(s.name)}</span>
+              </span>
+              <span class="text-slate-600 font-mono text-[10px] shrink-0">${doneCount}/${list.length}</span>
+            </div>
+            <div class="flex-1 overflow-y-auto thin-scroll p-1 flex flex-col gap-1">
+              ${itemsHtml}
+            </div>
+          </section>
+        `;
+      }
+
+      container.innerHTML = html;
+
+      container.querySelectorAll(".dc-staff-slot").forEach((el) => {
+        el.addEventListener("click", () => {
+          const lat = parseFloat(el.getAttribute("data-lat"));
+          const lng = parseFloat(el.getAttribute("data-lng"));
+          if (!isNaN(lat) && !isNaN(lng)) {
+            map.flyTo({ center: [lng, lat], zoom: 16, duration: 500 });
+          }
+        });
+      });
+
+      syncStaffMarkers();
+    }
+
+    function showSearchMsg(text, isError = false) {
+      const el = document.getElementById("searchMsg");
+      if (!el) return;
+      el.textContent = text;
+      el.className = `mt-2 text-xs font-semibold px-3 py-2 rounded-lg shadow-md border ${
+        isError
+          ? "bg-rose-50 border-rose-300 text-rose-700"
+          : "bg-white/95 border-slate-300 text-slate-800"
+      }`;
+      el.classList.remove("hidden");
+      clearTimeout(window._searchMsgTimer);
+      window._searchMsgTimer = setTimeout(() => el.classList.add("hidden"), 4500);
+    }
+
+    function placeSearchPin(lat, lng, label) {
+      if (searchMarker) searchMarker.remove();
+      searchMarker = new maplibregl.Marker({ color: "#ef4444" })
+        .setLngLat([lng, lat])
+        .setPopup(new maplibregl.Popup({ offset: 20 }).setText(label))
+        .addTo(map)
+        .togglePopup();
+      map.flyTo({ center: [lng, lat], zoom: 17, duration: 600 });
+    }
+
+    async function executeSearch(rawQuery) {
+      let query = String(rawQuery || "").trim();
+      if (!query) return;
+
+      try {
+        if (/^https?:\/\//i.test(query)) {
+          const u = new URL(query);
+          const qParam = u.searchParams.get("q") || u.searchParams.get("query");
+          if (qParam) query = decodeURIComponent(qParam).replace(/\+/g, " ").trim();
+        }
+      } catch (err) {}
+
+      const coord = query.match(/(-?\d{1,2}\.\d{3,})\s*[,、\s]\s*(-?\d{1,3}\.\d{3,})/);
+      if (coord) {
+        const lat = parseFloat(coord[1]);
+        const lng = parseFloat(coord[2]);
+        placeSearchPin(lat, lng, `座標: ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+        showSearchMsg(`📍 座標へ移動しました（${lat.toFixed(5)}, ${lng.toFixed(5)}）`);
+        return;
+      }
+
+      showSearchMsg("検索中...");
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=jp&q=${encodeURIComponent(query)}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          const lat = parseFloat(data[0].lat);
+          const lng = parseFloat(data[0].lon);
+          placeSearchPin(lat, lng, query);
+          showSearchMsg(`📍 ${query} を表示しました`);
+        } else {
+          showSearchMsg(`「${query}」は見つかりませんでした`, true);
+        }
+      } catch (err) {
+        showSearchMsg("検索中にエラーが発生しました", true);
+      }
+    }
+
+    document.getElementById("searchForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      executeSearch(document.getElementById("searchInput").value);
+    });
+
+    let qrStream = null;
+    let qrAnimId = null;
+
+    function stopQrScanner() {
+      if (qrAnimId) {
+        cancelAnimationFrame(qrAnimId);
+        qrAnimId = null;
+      }
+      if (qrStream) {
+        qrStream.getTracks().forEach((t) => t.stop());
+        qrStream = null;
+      }
+      document.getElementById("qrModal").classList.add("hidden");
+    }
+
+    async function startQrScanner() {
+      const modal = document.getElementById("qrModal");
+      const video = document.getElementById("qrVideo");
+      const canvas = document.getElementById("qrCanvas");
+      const ctx = canvas.getContext("2d");
+
+      modal.classList.remove("hidden");
+      try {
+        qrStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment" }
+        });
+        video.srcObject = qrStream;
+        await video.play();
+
+        const tick = () => {
+          if (video.readyState === video.HAVE_ENOUGH_DATA) {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            if (typeof jsQR === "function") {
+              const code = jsQR(imageData.data, imageData.width, imageData.height, {
+                inversionAttempts: "dontInvert"
+              });
+              if (code && code.data) {
+                stopQrScanner();
+                document.getElementById("searchInput").value = code.data;
+                executeSearch(code.data);
+                return;
+              }
+            }
+          }
+          qrAnimId = requestAnimationFrame(tick);
+        };
+        qrAnimId = requestAnimationFrame(tick);
+      } catch (err) {
+        stopQrScanner();
+        showSearchMsg("カメラを起動できませんでした（HTTPS環境・権限を確認してください）", true);
+      }
+    }
+
+    document.getElementById("qrScanBtn").addEventListener("click", startQrScanner);
+    document.getElementById("qrCloseBtn").addEventListener("click", stopQrScanner);
+
+    function updateClock() {
+      const el = document.getElementById("clockText");
+      if (!el) return;
+      el.textContent = new Date().toLocaleTimeString("ja-JP", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      });
+    }
+
+    window.updateDispatchData = function (newStaffArray) {
+      if (Array.isArray(newStaffArray)) {
+        staffData = newStaffArray;
+        renderSlots();
+      }
+    };
+
+    window.addEventListener("load", () => {
+      updateClock();
+      setInterval(updateClock, 1000);
+      renderSlots();
+      fetchFirebaseDispatchData();
+      setInterval(fetchFirebaseDispatchData, 3000);
+    });
+  </script>
+</body>
+</html>
