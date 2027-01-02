@@ -37,12 +37,9 @@
      });
    }
 
-   async function speakWithChime(text, interrupt = false, withPon = true) {
-     if (!voiceEnabled || !("speechSynthesis" in window)) return;
-     if (interrupt) window.speechSynthesis.cancel();
-     if (withPon) await playChimePon();
-     async function speakWithChime(text, interrupt = false, withPon = true) {
-  if (!voiceEnabled || !("speechSynthesis" in window)) return;
+   
+ async function speakWithChime(text, interrupt = false, withPon = true) {
+    if (!voiceEnabled || !("speechSynthesis" in window)) return;
   if (interrupt) window.speechSynthesis.cancel();
   if (withPon) await playChimePon();
 
