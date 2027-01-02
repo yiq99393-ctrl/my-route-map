@@ -41,16 +41,19 @@
      if (!voiceEnabled || !("speechSynthesis" in window)) return;
      if (interrupt) window.speechSynthesis.cancel();
      if (withPon) await playChimePon();
-     if (!selectedFemaleVoice) loadPreferredJapaneseVoice();
+     async function speakWithChime(text, interrupt = false, withPon = true) {
+  if (!voiceEnabled || !("speechSynthesis" in window)) return;
+  if (interrupt) window.speechSynthesis.cancel();
+  if (withPon) await playChimePon();
 
-     const u = new SpeechSynthesisUtterance(text);
-     u.lang = "ja-JP";
-     if (selectedFemaleVoice) u.voice = selectedFemaleVoice;
-     u.rate = 0.98;
-     u.pitch = 1.08;
-     u.volume = 1.0;
-     window.speechSynthesis.speak(u);
-   }
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "ja-JP";
+  // ↓ u.voice を指定しないことで、iPhoneの「設定 → アクセシビリティ → 声」がそのまま使われます
+  u.rate = 0.98;
+  u.pitch = 1.0; // 1.08 → 1.0 に下げると、カーナビっぽい落ち着いたトーンになります
+  u.volume = 1.0;
+  window.speechSynthesis.speak(u);
+}
 
    function showLiveToast(message, isDispatch = false, speakText = "") {
      const banner = document.getElementById("liveToastBanner");
