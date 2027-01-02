@@ -37,12 +37,18 @@
     .thin-scroll::-webkit-scrollbar-thumb:hover {
       background: #94a3b8;
     }
+    .maplibregl-popup-content {
+      border-radius: 14px;
+      padding: 12px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.18);
+      border: 1px solid #cbd5e1;
+    }
   </style>
 </head>
 <body class="flex flex-row h-screen w-screen overflow-hidden bg-slate-50 text-slate-900">
 
-  <!-- 左側：地図エリア（常に横並びで左） -->
-  <main class="relative w-[65%] sm:w-[68%] lg:w-[70%] h-full bg-slate-900">
+  <!-- 左側：地図エリア（画像2と同じスッキリ表示） -->
+  <main class="relative w-[65%] sm:w-[68%] lg:w-[70%] h-full bg-slate-200">
     <div id="map" class="w-full h-full"></div>
 
     <!-- 白ベースの検索バー ＋ QRコード読み取りボタン -->
@@ -120,13 +126,12 @@
 
   <script>
     // =========================================================================
-    // 1. 地図の初期化 & マーカー管理変数（ui_init.js と同じ構成）
+    // 1. 地図の初期化（画像2と同じスッキリ表示）
     // =========================================================================
     const ERASER_BG_COLOR = "#f2efe9";
     const MAP_BUILDING_FILL_COLOR = "#d9d0c9";
     const MAP_BUILDING_LINE_COLOR = "#c0b4ab";
     const staffMarkers = new Map();
-    const memoMarkers = [];
     let searchMarker = null;
     let isSatelliteMode = false;
 
@@ -227,6 +232,12 @@
       map.resize();
     });
 
+    // 地図をタップした場所にピンを立てて転送ポップアップを開く
+    map.on("click", (e) => {
+      const { lat, lng } = e.lngLat;
+      placeTransferPin(lat, lng, `指定地点 (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
+    });
+
     document.getElementById("satelliteToggleBtn").addEventListener("click", () => {
       isSatelliteMode = !isSatelliteMode;
       const btn = document.getElementById("satelliteToggleBtn");
@@ -244,7 +255,7 @@
     window.addEventListener("resize", () => map.resize());
 
     // =========================================================================
-    // 2. Firebase リアルタイム取得（live_loc & shared_annotations_v1 直結）
+    // 2. Firebase リアルタイム取得 & スタッフへの配達先転送
     // =========================================================================
     const FIREBASE_DB_URL = "https://route-memo-364d5-default-rtdb.asia-southeast1.firebasedatabase.app";
     let staffData = [];
@@ -283,11 +294,9 @@
       return results;
     }
 
+    // 店舗画面では「カスタム道路・建物・消しゴム」のみ地図に反映（止まれ・横断・付箋・詳細ピンは管理モードのみ）
     function syncRouteMemoMapData(rawData) {
       if (!rawData || typeof rawData !== "object") return;
-      while (memoMarkers.length) {
-        memoMarkers.pop().remove();
-      }
 
       const annotations = Array.isArray(rawData.shared_annotations_v1)
         ? rawData.shared_annotations_v1
@@ -297,29 +306,11 @@
       const roadFeatures = [];
       const buildingFeatures = [];
 
-      const addMemoPin = (lat, lng, label, color) => {
-        if (isNaN(lat) || isNaN(lng)) return;
-        const el = document.createElement("div");
-        el.className = "px-1.5 py-0.5 rounded bg-white/95 border text-[10px] font-bold shadow-sm whitespace-nowrap cursor-pointer";
-        el.style.borderColor = color;
-        el.style.color = "#0f172a";
-        el.textContent = label;
-        const marker = new maplibregl.Marker({ element: el })
-          .setLngLat([lng, lat])
-          .addTo(map);
-        memoMarkers.push(marker);
-      };
-
       if (annotations) {
         const list = Array.isArray(annotations) ? annotations : Object.values(annotations);
         list.forEach((a) => {
           if (!a) return;
-          if (a.type === "sticky" && a.text) {
-            addMemoPin(Number(a.lat), Number(a.lng), `📝 ${a.text}`, "#eab308");
-          } else if (a.type === "stamp") {
-            const txt = a.kind === "stop" ? "🛑止まれ" : a.kind === "crosswalk" ? "🚸横断" : (a.cautionText || "⚠️注意");
-            addMemoPin(Number(a.lat), Number(a.lng), txt, "#ef4444");
-          } else if (a.type === "road" && Array.isArray(a.coords) && a.coords.length >= 2) {
+          if (a.type === "road" && Array.isArray(a.coords) && a.coords.length >= 2) {
             roadFeatures.push({
               type: "Feature",
               properties: {},
@@ -350,17 +341,6 @@
       if (map.getSource("custom-buildings")) {
         map.getSource("custom-buildings").setData({ type: "FeatureCollection", features: buildingFeatures });
       }
-
-      const allPins = collectAllPinObjects(rawData);
-      allPins.forEach((p) => {
-        const nameStr = String(p.name || "");
-        if (nameStr.startsWith("__") || p.id === "shared_annotations_v1" || p.id === "shared_jutaku_stamps_v1") return;
-        const lat = Number(p.lat);
-        const lng = Number(p.lng);
-        if (!isNaN(lat) && !isNaN(lng) && nameStr) {
-          addMemoPin(lat, lng, `📍 ${nameStr}`, "#0d9488");
-        }
-      });
     }
 
     // sync_gas.js の live_loc/{staffCode} を直接読み取る
@@ -369,7 +349,6 @@
 
       const staffMap = new Map();
 
-      // 1) ★メイン：live_loc から全稼働中スタッフを取得
       const liveLoc = rawData.live_loc;
       if (liveLoc && typeof liveLoc === "object") {
         Object.entries(liveLoc).forEach(([code, val]) => {
@@ -401,7 +380,6 @@
         });
       }
 
-      // 2) 各配達ピンに assignee（担当者名）が付いている場合はその人のリストへ追加
       const allPins = collectAllPinObjects(rawData);
       allPins.forEach((p) => {
         const nameStr = String(p.name || "");
@@ -437,6 +415,36 @@
       }
     }
 
+    // 店舗からスタッフへ配達先を転送する（Firebase dispatch_cmd/{staffCode} へ送信）
+    async function sendDispatchToStaff(staffCode, staffName, lat, lng, destLabel) {
+      if (!staffCode) {
+        showSearchMsg("転送先のスタッフを選択してください", true);
+        return;
+      }
+      try {
+        const cmdPayload = {
+          type: "route_transfer",
+          targetCode: String(staffCode),
+          targetName: staffName || "",
+          from: "店舗",
+          lat: Number(lat),
+          lng: Number(lng),
+          destName: String(destLabel || "店舗指定配達先"),
+          createdAt: new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+          ts: Date.now()
+        };
+        const res = await fetch(`${FIREBASE_DB_URL}/dispatch_cmd/${encodeURIComponent(staffCode)}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(cmdPayload)
+        });
+        if (!res.ok) throw new Error("Firebase PUT error");
+        showSearchMsg(`📡 ${staffName || staffCode}さんへ「${destLabel}」を転送しました`);
+      } catch (err) {
+        showSearchMsg("転送に失敗しました（通信環境を確認してください）", true);
+      }
+    }
+
     function esc(str) {
       return String(str ?? "")
         .replace(/&/g, "&amp;")
@@ -460,7 +468,8 @@
           el.style.color = "#ffffff";
           el.textContent = `🚚 ${s.name}`;
           el.title = `${s.name}（クリックでズーム）`;
-          el.addEventListener("click", () => {
+          el.addEventListener("click", (ev) => {
+            ev.stopPropagation();
             map.flyTo({ center: [s.lng, s.lat], zoom: 16, duration: 500 });
           });
 
@@ -586,14 +595,47 @@
       window._searchMsgTimer = setTimeout(() => el.classList.add("hidden"), 4500);
     }
 
-    function placeSearchPin(lat, lng, label) {
+    // 検索・タップ時に表示する「配達先転送」ポップアップ
+    function placeTransferPin(lat, lng, label) {
       if (searchMarker) searchMarker.remove();
+
+      const popupEl = document.createElement("div");
+      popupEl.className = "min-w-[200px] text-slate-900";
+
+      const optionsHtml = staffData.length > 0
+        ? staffData.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("")
+        : `<option value="">稼働中スタッフがいません</option>`;
+
+      popupEl.innerHTML = `
+        <div class="text-[11px] font-bold text-teal-700 mb-1">📡 配達先を転送</div>
+        <div class="text-xs font-extrabold text-slate-900 mb-2 break-all">${esc(label)}</div>
+        <select class="transfer-staff-sel w-full text-xs font-bold border border-slate-300 rounded-lg px-2 py-1.5 mb-2 bg-white">
+          ${optionsHtml}
+        </select>
+        <button type="button" class="transfer-send-btn w-full bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold py-1.5 rounded-lg transition">
+          この地点をスタッフへ転送
+        </button>
+      `;
+
+      const popup = new maplibregl.Popup({ offset: 28, closeOnClick: false }).setDOMContent(popupEl);
+
+      popupEl.querySelector(".transfer-send-btn").addEventListener("click", async () => {
+        const sel = popupEl.querySelector(".transfer-staff-sel");
+        const code = sel.value;
+        const staffName = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].textContent : "";
+        if (!code) {
+          showSearchMsg("転送先のスタッフが見つかりません", true);
+          return;
+        }
+        await sendDispatchToStaff(code, staffName, lat, lng, label);
+        popup.remove();
+      });
+
       searchMarker = new maplibregl.Marker({ color: "#ef4444" })
         .setLngLat([lng, lat])
-        .setPopup(new maplibregl.Popup({ offset: 20 }).setText(label))
+        .setPopup(popup)
         .addTo(map)
         .togglePopup();
-      map.flyTo({ center: [lng, lat], zoom: 17, duration: 600 });
     }
 
     async function executeSearch(rawQuery) {
@@ -612,8 +654,9 @@
       if (coord) {
         const lat = parseFloat(coord[1]);
         const lng = parseFloat(coord[2]);
-        placeSearchPin(lat, lng, `座標: ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
-        showSearchMsg(`📍 座標へ移動しました（${lat.toFixed(5)}, ${lng.toFixed(5)}）`);
+        placeTransferPin(lat, lng, `座標: ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+        map.flyTo({ center: [lng, lat], zoom: 17, duration: 600 });
+        showSearchMsg(`📍 座標へ移動しました`);
         return;
       }
 
@@ -625,7 +668,8 @@
         if (Array.isArray(data) && data.length > 0) {
           const lat = parseFloat(data[0].lat);
           const lng = parseFloat(data[0].lon);
-          placeSearchPin(lat, lng, query);
+          placeTransferPin(lat, lng, query);
+          map.flyTo({ center: [lng, lat], zoom: 17, duration: 600 });
           showSearchMsg(`📍 ${query} を表示しました`);
         } else {
           showSearchMsg(`「${query}」は見つかりませんでした`, true);
