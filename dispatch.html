@@ -57,7 +57,7 @@
         <input
           id="searchInput"
           type="text"
-          placeholder="住所・建物名・座標を検索"
+          placeholder="住所・建物名・付箋・座標を検索"
           class="flex-1 bg-transparent px-2 py-1.5 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none min-w-0"
         />
         <button
@@ -77,6 +77,7 @@
         </button>
       </form>
       <div id="searchMsg" class="hidden mt-2 text-xs font-semibold px-3 py-2 rounded-lg bg-white/95 border border-slate-300 text-slate-800 shadow-md"></div>
+      <div id="searchResults" class="hidden mt-1.5 bg-white/95 backdrop-blur border border-slate-300 rounded-xl shadow-lg max-h-60 overflow-y-auto thin-scroll divide-y divide-slate-200"></div>
     </div>
 
     <!-- 左下：ステータス表示（簡易・白ベース） -->
@@ -134,6 +135,7 @@
     const staffMarkers = new Map();
     let searchMarker = null;
     let isSatelliteMode = false;
+    let searchableLocalItems = []; // ルートメモ本体の登録ピン・建物住所・付箋を保持
 
     const map = new maplibregl.Map({
       container: "map",
@@ -234,6 +236,7 @@
 
     // 地図をタップした場所にピンを立てて転送ポップアップを開く
     map.on("click", (e) => {
+      hideSearchResults();
       const { lat, lng } = e.lngLat;
       placeTransferPin(lat, lng, `指定地点 (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
     });
@@ -259,6 +262,13 @@
     // =========================================================================
     const FIREBASE_DB_URL = "https://route-memo-364d5-default-rtdb.asia-southeast1.firebasedatabase.app";
     let staffData = [];
+
+    function normalizeText(str) {
+      return String(str || "").toLowerCase()
+        .replace(/[Ａ-Ｚａ-ｚ０-９]/g, (s) => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
+        .replace(/[ー－―‐−–—]/g, "-")
+        .replace(/[\u30a1-\u30f6]/g, (s) => String.fromCharCode(s.charCodeAt(0) - 0x60));
+    }
 
     function parsePinExtra(memoRaw) {
       if (!memoRaw || typeof memoRaw !== "string") return { text: "" };
@@ -294,10 +304,11 @@
       return results;
     }
 
-    // 店舗画面では「カスタム道路・建物・消しゴム」のみ地図に反映（止まれ・横断・付箋・詳細ピンは管理モードのみ）
+    // 店舗画面では「カスタム道路・建物・消しゴム」のみ地図に反映し、検索用インデックスを構築
     function syncRouteMemoMapData(rawData) {
       if (!rawData || typeof rawData !== "object") return;
 
+      const localItems = [];
       const annotations = Array.isArray(rawData.shared_annotations_v1)
         ? rawData.shared_annotations_v1
         : (rawData.mapAnnotations || rawData.annotations || null);
@@ -326,11 +337,53 @@
               },
               geometry: { type: "Polygon", coordinates: [a.coords] }
             };
-            if (a.type === "eraser") eraserFeatures.push(feat);
-            else buildingFeatures.push(feat);
+            if (a.type === "eraser") {
+              eraserFeatures.push(feat);
+            } else {
+              buildingFeatures.push(feat);
+              // 建物に登録された住所を検索対象に追加
+              if (a.address && String(a.address).trim() && a.centerLat && a.centerLng) {
+                localItems.push({
+                  kind: "建物",
+                  title: String(a.address).trim(),
+                  sub: "登録建物",
+                  lat: Number(a.centerLat),
+                  lng: Number(a.centerLng)
+                });
+              }
+            }
+          } else if (a.type === "sticky" && a.text && a.lat && a.lng) {
+            // 付箋を検索対象に追加
+            localItems.push({
+              kind: "付箋",
+              title: String(a.text).trim(),
+              sub: "地図付箋",
+              lat: Number(a.lat),
+              lng: Number(a.lng)
+            });
           }
         });
       }
+
+      // 登録済み配達ピンも検索対象に追加
+      const allPins = collectAllPinObjects(rawData);
+      allPins.forEach((p) => {
+        const nameStr = String(p.name || "").trim();
+        if (!nameStr || nameStr.startsWith("__") || p.id === "shared_annotations_v1" || p.id === "shared_jutaku_stamps_v1") return;
+        const lat = Number(p.lat);
+        const lng = Number(p.lng);
+        if (isNaN(lat) || isNaN(lng)) return;
+        const meta = parsePinExtra(p.memo);
+        localItems.push({
+          kind: "ピン",
+          title: nameStr,
+          sub: meta.address || meta.text || "登録ピン",
+          lat,
+          lng
+        });
+      });
+
+      searchableLocalItems = localItems;
 
       if (map.getSource("custom-erasers")) {
         map.getSource("custom-erasers").setData({ type: "FeatureCollection", features: eraserFeatures });
@@ -597,6 +650,49 @@
       window._searchMsgTimer = setTimeout(() => el.classList.add("hidden"), 4500);
     }
 
+    function hideSearchResults() {
+      const box = document.getElementById("searchResults");
+      if (box) {
+        box.classList.add("hidden");
+        box.innerHTML = "";
+      }
+    }
+
+    function showSearchResults(items) {
+      const box = document.getElementById("searchResults");
+      if (!box) return;
+      if (!items.length) {
+        hideSearchResults();
+        return;
+      }
+      box.innerHTML = items.slice(0, 15).map((item, idx) => `
+        <button type="button" data-idx="${idx}" class="w-full text-left px-3 py-2 hover:bg-teal-50 transition flex items-center gap-2">
+          <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold shrink-0 ${
+            item.kind === "建物" ? "bg-teal-100 text-teal-800" :
+            item.kind === "付箋" ? "bg-amber-100 text-amber-800" :
+            "bg-slate-100 text-slate-700"
+          }">${esc(item.kind)}</span>
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-bold text-slate-900 truncate">${esc(item.title)}</div>
+            <div class="text-[10px] text-slate-500 truncate">${esc(item.sub)}</div>
+          </div>
+        </button>
+      `).join("");
+      box.classList.remove("hidden");
+
+      box.querySelectorAll("button[data-idx]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const item = items[Number(btn.getAttribute("data-idx"))];
+          hideSearchResults();
+          if (item) {
+            placeTransferPin(item.lat, item.lng, item.title);
+            map.flyTo({ center: [item.lng, item.lat], zoom: 17, duration: 600 });
+            showSearchMsg(`📍 ${item.title} を表示しました`);
+          }
+        });
+      });
+    }
+
     // 検索・タップ時に表示する「配達先転送」ポップアップ
     function placeTransferPin(lat, lng, label) {
       if (searchMarker) searchMarker.remove();
@@ -642,6 +738,7 @@
 
     async function executeSearch(rawQuery) {
       let query = String(rawQuery || "").trim();
+      hideSearchResults();
       if (!query) return;
 
       try {
@@ -662,6 +759,25 @@
         return;
       }
 
+      // 1. まずルートメモ本体の登録ピン・カスタム建物・付箋を検索
+      const normQ = normalizeText(query);
+      const localHits = searchableLocalItems.filter((item) => {
+        return normalizeText(item.title).includes(normQ) || normalizeText(item.sub).includes(normQ);
+      });
+
+      if (localHits.length === 1) {
+        const hit = localHits[0];
+        placeTransferPin(hit.lat, hit.lng, hit.title);
+        map.flyTo({ center: [hit.lng, hit.lat], zoom: 17, duration: 600 });
+        showSearchMsg(`📍 [${hit.kind}] ${hit.title} を表示しました`);
+        return;
+      } else if (localHits.length > 1) {
+        showSearchMsg(`登録データから ${localHits.length}件 ヒットしました`);
+        showSearchResults(localHits);
+        return;
+      }
+
+      // 2. 見つからなければ OpenStreetMap (Nominatim) を検索
       showSearchMsg("検索中...");
       try {
         const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=jp&q=${encodeURIComponent(query)}`;
