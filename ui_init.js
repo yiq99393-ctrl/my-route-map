@@ -3,7 +3,7 @@
      const voices = window.speechSynthesis.getVoices();
      const jaVoices = voices.filter(v => v.lang && v.lang.toLowerCase().includes("ja"));
      if (!jaVoices.length) return;
-     const preferredNames = ["kyoko", "o-ren", "nanami", "haruka", "sayaka", "female", "google 日本語"];
+     const preferredNames = ["o-ren", "kyoko", "nanami", "haruka", "sayaka", "female", "google 日本語"];
      for (const kw of preferredNames) {
        const found = jaVoices.find(v => v.name.toLowerCase().includes(kw));
        if (found) { selectedFemaleVoice = found; return; }
