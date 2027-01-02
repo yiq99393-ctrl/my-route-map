@@ -415,20 +415,22 @@
       }
     }
 
-    // 店舗からスタッフへ配達先を転送する（Firebase dispatch_cmd/{staffCode} へ送信）
+    // 店舗からスタッフへ配達先を転送する（applyIncomingDispatchCommand の形式に完全一致）
     async function sendDispatchToStaff(staffCode, staffName, lat, lng, destLabel) {
       if (!staffCode) {
         showSearchMsg("転送先のスタッフを選択してください", true);
         return;
       }
       try {
+        const cmdId = `cmd_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         const cmdPayload = {
-          type: "route_transfer",
+          cmdId,
+          cmdType: "transfer_dest",
+          from: "店舗",
           targetCode: String(staffCode),
           targetName: staffName || "",
-          from: "店舗",
-          lat: Number(lat),
-          lng: Number(lng),
+          destLat: Number(lat),
+          destLng: Number(lng),
           destName: String(destLabel || "店舗指定配達先"),
           createdAt: new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
           ts: Date.now()
